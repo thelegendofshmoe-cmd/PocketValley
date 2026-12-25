@@ -4,8 +4,8 @@
 const W=112,H=76,N=W*H,TS=16;
 const G=0,FO=1,HI=2,MO=3,WA=4,SA=5,TU=6,BR=7,RU=8,FA=9;
 const BASE=[1,1.7,2.6,Infinity,Infinity,1.3,1.1,1,1.4,1.25];
-const P_DIG=1,P_BRIDGE=2,P_PAVE=3,P_HOUSE=4,P_WELL=5,P_FARM=6;
-const S_HOUSE=1,S_CENTER=2,S_WELL=3,S_DRY=4;
+const P_DIG=1,P_BRIDGE=2,P_PAVE=3,P_HOUSE=4,P_WELL=5,P_FARM=6,P_GRAN=7,P_DOCK=8,P_WALL=9,P_TEMPLE=10;
+const S_HOUSE=1,S_CENTER=2,S_WELL=3,S_DRY=4,S_GRAN=5,S_DOCK=6,S_WALL=7,S_TEMPLE=8;
 const DX=[1,-1,0,0,1,1,-1,-1],DY=[0,0,1,-1,1,-1,1,-1],DD=[1,1,1,1,1.4142,1.4142,1.4142,1.4142];
 const HOURS_PER_DAY=24,DAYS_PER_SEASON=6,SEASONS=['Spring','Summer','Autumn','Winter'];
 const SEASON_T=[14,27,12,-3];
@@ -19,17 +19,18 @@ const inb=(x,y)=>x>=0&&y>=0&&x<W&&y<H;
 
 // ---------- world state ----------
 let ter,wear,road,trailSt,bush,berry,woodA,fish,fire,burn,plan,planTown,struct,structTown,crop,cropSt,prog,houseLvl,berrySt;
+let floodT=new Float32Array(1),floodOrig=new Uint8Array(1);
 function alloc(){
   ter=new Uint8Array(N);wear=new Float32Array(N);road=new Uint8Array(N);trailSt=new Uint8Array(N);
   bush=new Uint8Array(N);berry=new Float32Array(N);berrySt=new Uint8Array(N);woodA=new Float32Array(N);fish=new Float32Array(N);
   fire=new Float32Array(N);burn=new Float32Array(N);plan=new Uint8Array(N);planTown=new Int16Array(N).fill(-1);
   struct=new Uint8Array(N);structTown=new Int16Array(N).fill(-1);crop=new Float32Array(N);cropSt=new Uint8Array(N);
-  prog=new Float32Array(N);houseLvl=new Uint8Array(N);
+  prog=new Float32Array(N);houseLvl=new Uint8Array(N);floodT=new Float32Array(N);floodOrig=new Uint8Array(N);
 }
 alloc();
 const S={time:6,day:0,speed:1,paused:false,weather:'clear',wxMode:'auto',tempOff:0,deerAmt:1,wolves:true,
   showRoutes:true,showPlans:true,nextId:1,shake:0,flash:0,scenario:'wall'};
-let people=[],animals=[],towns=[],particles=[],graves=[],strikes=[];
+let people=[],animals=[],towns=[],particles=[],graves=[],strikes=[],clouds=[];
 let WF=new Float32Array(N); // distance to drinkable water
 let fieldsDirty=true,dirtyTimer=0;
 const dirtyTiles=new Set();
@@ -110,6 +111,19 @@ function nearestPassable(i){
 const TA=['Oak','Fern','Mill','Brook','Stone','Ash','Willow','Clover','Bramble','Hazel','Pine','Moss','Thistle','Barley','Copper','Elder','Rush','Wren','Maple','Heather'];
 const TB=['vale','ford','stead','hollow','field','wick','dell','combe','mere','bury','haven','croft'];
 const FN=['Ada','Bo','Cy','Dot','Eli','Fay','Gus','Hal','Ivy','Jo','Kit','Lu','Mo','Ned','Ola','Pip','Quin','Rue','Sid','Tam','Uma','Vic','Wes','Xia','Yen','Zed','Ari','Bea','Cal','Dee','Ezra','Fin','Gil','Hana','Isa','Jem','Kai','Lin','Mae','Nia','Odo','Pia','Ren','Sol','Tia','Ulf','Vera','Wim'];
+const FAM=['Millward','Thorne','Ashby','Reed','Fletcher','Hale','Brook','Carver','Dale','Finch','Holt','Marsh','Pike','Rowe','Stone','Tanner','Wells','Woods','Yarrow','Cobb','Larkin','Moss'];
+const TRAITS={brave:['Brave','Hunts more and stands up to wolves'],lazy:['Lazy','Works slowly and naps more'],hard:['Hard-working','Works faster'],curious:['Curious','Helps the village think up new ideas'],
+  quick:['Quick','Walks faster'],hardy:['Hardy','Gets thirsty, hungry, cold and sick more slowly'],strong:['Strong','Carries more wood'],green:['Green thumb','Brings home more food']};
+const TKEYS=Object.keys(TRAITS);
+function rollTraits(from){
+  const out=[];for(const k of from||[])if(Math.random()<.5&&!out.includes(k))out.push(k);
+  const n=Math.random()<.45?2:1;let g=0;while(out.length<n&&g++<20){const k=pick(TKEYS);if(out.includes(k)||(k==='lazy'&&out.includes('hard'))||(k==='hard'&&out.includes('lazy')))continue;out.push(k)}
+  return out.slice(0,2);
+}
+const hasTrait=(p,k)=>!!(p&&p.traits&&p.traits.includes(k));
+const workRate=p=>(hasTrait(p,'lazy')?.7:1)*(hasTrait(p,'hard')?1.3:1);
+const fullName=p=>p.fam?p.name+' '+p.fam:p.name;
+const byId=id=>id==null?null:people.find(q=>q.id===id)||null;
 const SHIRTS=['#e5533d','#3f7fe0','#f2c23a','#8a5bd6','#3cb38a','#f07fb0','#ef8a2e','#2fb7c9','#d9d9d9','#7d9c3a'];
 const SKIN=['#f1c9a5','#e0ac7e','#c68a5a','#8d5a3b','#f7d9bd','#a8714a'];
 const HAIR=['#3b2a1e','#1e1a17','#7a4a24','#c9a24a','#a33b20','#d8d2c4','#5a3a24'];
@@ -130,7 +144,12 @@ const TECH=[
   {id:'bridges',name:'Bridges',dom:['travel','food'],cost:170,req:['carpentry'],what:'Build bridges over water'},
   {id:'masonry',name:'Stone houses',dom:['build'],cost:220,req:['mining'],what:'Bigger, warmer stone homes'},
   {id:'clothing',name:'Warm clothes',dom:['cold'],cost:90,req:[],what:'Lose warmth more slowly'},
+  {id:'granary',name:'Granaries',dom:['food'],cost:150,req:['pottery'],what:'Store food so it stops spoiling'},
+  {id:'boats',name:'Boats',dom:['food','travel'],cost:200,req:['fishing','carpentry'],what:'Fish from a dock and a boat, for bigger catches'},
+  {id:'walls',name:'Palisades',dom:['safety'],cost:120,req:['carpentry'],what:'Fence the village to keep wolves out'},
+  {id:'temple',name:'Temples',dom:['spirit'],cost:260,req:['masonry'],what:'A holy place: faster ideas, quicker healing'},
 ];
+const DOMS=['water','food','travel','build','cold','safety','spirit'];
 const TECHBY=Object.fromEntries(TECH.map(t=>[t.id,t]));
 const has=(t,id)=>t&&t.tech.includes(id);
 
@@ -152,7 +171,7 @@ const isNight=()=>S.time<6||S.time>=20.5;
 const raining=()=>S.weather==='rain'||S.weather==='storm';
 function temp(){
   let T=SEASON_T[season()]+S.tempOff+3*Math.sin((S.time-9)/24*2*Math.PI);
-  if(S.weather==='drought')T+=7;if(raining())T-=2;if(S.weather==='snow')T=Math.min(T,-1);
+  if(S.weather==='drought')T+=7;if(raining())T-=2;if(S.weather==='snow')T=Math.min(T,-1);if(S.coldSnap>0)T-=9;
   return T;
 }
 const isCold=()=>temp()<8;
@@ -177,13 +196,18 @@ function makeTown(c,founded,inherit){
 function makePerson(ti,town,age){
   const p={id:S.nextId++,name:pick(FN),x:ti%W+.5,y:((ti/W)|0)+.5,ti,town,age:age??rnd(6,22),life:rnd(55,80),
     thirst:rnd(70,95),hunger:rnd(70,95),energy:rnd(70,100),warmth:100,health:100,task:null,think:Math.random(),carry:null,
-    shirt:pick(SHIRTS),skin:pick(SKIN),hair:pick(HAIR),ox:rnd(-.22,.22),oy:rnd(-.18,.18),walk:0,act:'',home:-1,face:1,path:null,pi:0,nx:-1};
+    shirt:pick(SHIRTS),skin:pick(SKIN),hair:pick(HAIR),ox:rnd(-.22,.22),oy:rnd(-.18,.18),walk:0,act:'',home:-1,face:1,path:null,pi:0,nx:-1,
+    fam:pick(FAM),traits:rollTraits(),partner:null,parents:[],kids:[],sick:0,immune:0};
   people.push(p);return p;
 }
 function makeAnimal(kind,ti){
   const a={id:S.nextId++,kind,x:ti%W+.5,y:((ti/W)|0)+.5,ti,tx:-1,ty:-1,t:0,fed:rnd(0,20),flee:0,face:1,walk:0,target:null};
   animals.push(a);return a;
 }
+function histInit(){if(!S.hist||!Array.isArray(S.hist.pop))S.hist={pop:[],vil:[],born:0,died:0,every:1};if(!Array.isArray(S.tl))S.tl=[]}
+function tl(txt,k){histInit();S.tl.push({d:S.day+1,h:Math.floor(S.time),txt,k:k||'event'});if(S.tl.length>300)S.tl.splice(0,S.tl.length-300)}
+function histDay(){histInit();const H=S.hist;if(S.day%H.every!==0)return;H.pop.push(people.length);H.vil.push(towns.filter(t=>t.founded).length);
+  if(H.pop.length>240){H.pop=H.pop.filter((_,k)=>k%2===0);H.vil=H.vil.filter((_,k)=>k%2===0);H.every*=2}}
 function log(t,msg){t.log.unshift('Day '+(S.day+1)+': '+msg);if(t.log.length>6)t.log.pop()}
 
 // ---------- movement ----------
@@ -191,7 +215,7 @@ function moveTo(a,j,dt,mult=1){
   const tx=j%W+.5,ty=((j/W)|0)+.5,dx=tx-a.x,dy=ty-a.y,d=Math.hypot(dx,dy);
   const c=cost(j);if(c===Infinity)return 'blocked';
   const ci=pass(a.ti)?cost(a.ti):1;
-  const sp=SPD*mult/((ci+c)/2)*dt;a.walk+=dt;
+  const sp=SPD*mult*(a.traits&&a.traits.includes('quick')?1.15:1)/((ci+c)/2)*dt;a.walk+=dt;
   if(Math.abs(dx)>.01)a.face=dx<0?-1:1;
   if(d<=sp){a.x=tx;a.y=ty;if(a.ti!==j){a.ti=j;if(a.town!==undefined)wear[j]=Math.min(wear[j]+1,250)}return true}
   a.x+=dx/d*sp;a.y+=dy/d*sp;return false;
@@ -250,16 +274,22 @@ function townMembers(t){return people.filter(p=>p.town===t)}
 function updPerson(a,dt){
   const t=a.town,T=temp(),cold=T<8,outside=!(a.act==='sleep'&&a.inHouse);
   let tr=3.2;if(S.weather==='drought')tr*=1.7;if(T>28)tr*=1.25;if(raining()&&outside)tr*=.35;if(a.age<5)tr*=.85;
-  a.thirst-=tr*dt;a.hunger-=1.7*dt*(a.age<5?.85:1);
-  if(a.act!=='sleep')a.energy-=4.2*dt;
+  const hk=hasTrait(a,'hardy')?.85:1;
+  a.thirst-=tr*dt*hk;a.hunger-=1.7*dt*(a.age<5?.85:1)*hk;
+  if(a.act!=='sleep')a.energy-=4.2*dt*(hasTrait(a,'lazy')?1.2:hasTrait(a,'hard')?1.08:1);
   const nearFire=t&&t.founded&&t.fire&&dist2(a,t.c)<2.6;
-  if(cold&&!nearFire&&!(a.act==='sleep'&&a.inHouse))a.warmth-=(8-T)*.42*(has(t,'clothing')?.5:1)*dt;else a.warmth+=12*dt;
+  if(cold&&!nearFire&&!(a.act==='sleep'&&a.inHouse))a.warmth-=(8-T)*.42*(has(t,'clothing')?.5:1)*hk*dt;else a.warmth+=12*dt;
   if(nearFire)a.warmth+=18*dt;
   let hd=0;if(a.thirst<=0)hd+=2.5;if(a.hunger<=0)hd+=2;if(a.warmth<=0)hd+=3;
+  if(a.immune>0)a.immune-=dt;
+  if(a.sick>0){const hosp=t&&countStruct2(t,S_TEMPLE);a.sick-=dt*(hosp?1.6:1)*(t&&t.blessed>0?3:1);hd+=1.25*(hasTrait(a,'hardy')?.6:1)*(a.age<5||a.age>a.life*.85?1.5:1);a.energy-=1.5*dt;
+    a.sp=(a.sp||0)+dt;if(a.sp>1){a.sp=0;for(const q of nearPeople(a.x,a.y,1.6))if(q!==a&&!(q.sick>0)&&!(q.immune>0)&&Math.random()<(hasTrait(q,'hardy')?.06:.13))q.sick=rnd(18,34)}
+    if(a.sick<=0){a.sick=0;a.immune=150}}
+  if(t&&t.blessed>0)a.health=Math.min(100,a.health+3*dt);
   a.health+=hd?-hd*dt:1.5*dt;
   a.thirst=clamp(a.thirst,0,100);a.hunger=clamp(a.hunger,0,100);a.energy=clamp(a.energy,0,100);a.warmth=clamp(a.warmth,0,100);a.health=Math.min(100,a.health);
   a.age+=dt/24;if(a.scared>0)a.scared-=dt;
-  if(a.health<=0||a.age>a.life){die(a,a.health<=0?(a.thirst<=0?'thirst':a.hunger<=0?'hunger':'cold'):'age');return}
+  if(a.health<=0||a.age>a.life){die(a,a.health<=0?(a.thirst<=0?'thirst':a.hunger<=0?'hunger':a.warmth<=0?'cold':a.sick>0?'sickness':'injuries'):'age');return}
   if(t&&a.carry&&atCenter(a,t))deposit(a);
   a.think-=dt;if(a.think<=0||!a.task){a.think=.4+Math.random()*.5;decide(a)}
   if(a.task)runTask(a,dt);
@@ -269,6 +299,8 @@ function die(a,why){
   people.splice(people.indexOf(a),1);
   if(sel===a)selectPerson(null);
   const t=a.town;if(t&&why!=='age')log(t,a.name+' died of '+why);
+  if(t)t.grief=(t.grief||0)+1;histInit();S.hist.died++;
+  tl(fullName(a)+(why==='age'?' died of old age at '+Math.floor(a.age):' died of '+why)+(t&&t.founded?' in '+t.name:''),'death');
 }
 
 function runTask(a,dt){
@@ -294,12 +326,12 @@ function runTask(a,dt){
   }
   if(k==='sleep'){
     if(T.st===0){
-      if(a.home>=0&&struct[a.home]===S_HOUSE){const h=a.home;const p=seek(a.ti,i=>i===h,3000);if(p){setPath(a,p);T.st='home'}else T.st='camp'}
+      if(a.home>=0&&struct[a.home]===S_HOUSE){const h=a.home;const p=a.ti===h?[]:seek(a.ti,i=>i===h,3000);if(p){setPath(a,p);T.st='home'}else T.st='camp'}
       else T.st='camp';
     }
     if(T.st==='home'){const r=followPath(a,dt);if(r!=='moving'){T.st='zz';a.inHouse=r==='done'}}
     else if(T.st==='camp'){if(t&&t.founded){const r=followField(a,t.hf,dt,2);if(r!=='moving'){T.st='zz';a.inHouse=false}}else{T.st='zz';a.inHouse=false}}
-    else{a.act='sleep';a.energy+=(a.inHouse?16:11)*dt;if(a.inHouse)a.warmth+=14*dt;if(a.energy>=98||(!isNight()&&a.energy>65)){a.inHouse=false;endTask(a)}}
+    else{a.act='sleep';a.energy+=(a.inHouse?16:11)*dt;if(a.inHouse)a.warmth+=14*dt;if((a.energy>=98&&(!isNight()||a.thirst<30||a.hunger<30||a.warmth<30))||(!isNight()&&a.energy>65)){a.inHouse=false;endTask(a)}else if(a.energy>100)a.energy=100}
     return;
   }
   if(k==='warm'){
@@ -313,7 +345,8 @@ function runTask(a,dt){
     return;
   }
   if(k==='play'){
-    if(T.st===0){const c=t&&t.founded?t.c:a.ti;const tg=randNear(c,4);const p=tg>=0?seek(a.ti,i=>i===tg,400):null;if(p)setPath(a,p);T.st=1}
+    if(T.st===0){const par=byId(a.parents&&a.parents[0])||byId(a.parents&&a.parents[1]);const near=par&&par.town===t&&Math.hypot(par.x-a.x,par.y-a.y)<14;
+      const c=near?par.ti:t&&t.founded?t.c:a.ti;const tg=randNear(c,near?2:4);const p=tg>=0?seek(a.ti,i=>i===tg,400):null;if(p)setPath(a,p);T.st=1}
     if(T.st===1){if(followPath(a,dt)!=='moving'){T.st=2;T.t=0}}
     else{a.act='play';if(T.t>rnd(.5,1.5))endTask(a)}
     return;
@@ -335,7 +368,7 @@ function assignJob(a){
   if(!t.founded){T.job={type:'travel'};return}
   const mem=townMembers(t),pop=mem.length,cnt={};
   for(const p of mem)if(p.task&&p.task.job&&p!==a)cnt[p.task.job.type]=(cnt[p.task.job.type]||0)+1;
-  const c=[];const add=(type,w,cap=99)=>{if(w>0&&(cnt[type]||0)<cap)c.push([type,w/(1+(cnt[type]||0)*.6)])};
+  const c=[],now=S.day*24+S.time,jf=t.jobFail||{};const add=(type,w,cap=99)=>{if(w>0&&(cnt[type]||0)<cap&&!(jf[type]>now))c.push([type,w/(1+(cnt[type]||0)*.6)])};
   add('food',t.food<pop*6?.6+2.6*(1-t.food/(pop*6)):.15);
   add('wood',(t.wood<20?1.2:t.wood<60?.35:.03)+((hasPlan(t,P_BRIDGE)&&t.wood<6)?1:0));
   if(has(t,'pottery')&&t.wd>3&&t.wd<Infinity)add('haul',t.water<pop*4?(.4+2.4*(1-t.water/(pop*4)))*clamp(t.wd/20,.3,2):.03);
@@ -345,6 +378,10 @@ function assignJob(a){
   if(hasPlan(t,P_HOUSE))add('house',1.5,3);
   if(hasPlan(t,P_WELL))add('well',2,3);
   if(hasPlan(t,P_FARM))add('farm',1.2,2);
+  if(hasPlan(t,P_GRAN))add('granary',1.3,2);
+  if(hasPlan(t,P_DOCK))add('dock',1.3,2);
+  if(hasPlan(t,P_WALL))add('wall',.9,4);
+  if(hasPlan(t,P_TEMPLE))add('temple',1,4);
   let sum=0;for(const x of c)sum+=x[1];let r=Math.random()*sum,type='food';
   for(const x of c){r-=x[1];if(r<=0){type=x[0];break}}
   T.job={type,st:0,t:0};
@@ -359,9 +396,9 @@ function runJob(a,dt){
   switch(J.type){
     case 'food':return jobFood(a,J,t,dt);
     case 'wood':{
-      if(J.st===0){const p=seek(a.ti,i=>ter[i]===FO&&woodA[i]>.2,2200);if(!p)return endTask(a);setPath(a,p);J.st=1}
+      if(J.st===0){const p=seek(a.ti,i=>ter[i]===FO&&woodA[i]>.2,2200);if(!p){jobFailed(t,'wood');return endTask(a)}setPath(a,p);J.st=1}
       if(J.st===1){const r=followPath(a,dt);if(r==='done'){J.st=2;J.t=0}else if(r==='blocked')J.st=0;return}
-      a.act='chop';if(J.t>1.2){if(ter[a.ti]===FO){woodA[a.ti]-=.34;if(woodA[a.ti]<=.05){ter[a.ti]=G;woodA[a.ti]=0;markTile(a.ti);terrainChanged()}else markTile(a.ti)}a.carry={type:'wood',amt:3,look:'log'};a.act='';J.st='home'}
+      a.act='chop';if(J.t>1.2/workRate(a)){if(ter[a.ti]===FO){woodA[a.ti]-=.34;if(woodA[a.ti]<=.05){ter[a.ti]=G;woodA[a.ti]=0;markTile(a.ti);terrainChanged()}else markTile(a.ti)}a.carry={type:'wood',amt:hasTrait(a,'strong')?5:3,look:'log'};a.act='';J.st='home'}
       return;
     }
     case 'haul':{
@@ -379,7 +416,7 @@ function runJob(a,dt){
         if(!hasPlan(t,P_BRIDGE)){notify(t.name+' finished a bridge','bridge',J.tile);log(t,'Finished a bridge')}endTask(a)}
       return;
     }
-    case 'pave':case 'house':case 'well':case 'farm':return jobBuild(a,J,t,dt);
+    case 'pave':case 'house':case 'well':case 'farm':case 'granary':case 'dock':case 'wall':case 'temple':return jobBuild(a,J,t,dt);
   }
   endTask(a);
 }
@@ -391,12 +428,12 @@ function redrawAround(i){const x=i%W,y=(i/W)|0;for(let d=0;d<8;d++){const X=x+DX
 function jobFood(a,J,t,dt){
   if(J.st===0){
     const opts=[];
-    const ripe=seek(a.ti,i=>ter[i]===FA&&structTown[i]===t.id&&crop[i]>=1,1500);
+    const now=S.day*24+S.time,ripe=(t.noRipe>now)?null:seek(a.ti,i=>ter[i]===FA&&structTown[i]===t.id&&crop[i]>=1,1500);if(!ripe&&!(t.noRipe>now))t.noRipe=now+.25;
     if(ripe){setPath(a,ripe);J.st='harvest';return}
     let deer=null,bd=16;for(const an of animals)if(an.kind==='deer'){const d=Math.hypot(an.x-a.x,an.y-a.y);if(d<bd){bd=d;deer=an}}
     // hunters leave the last few deer so the herd can grow back
     if(deer&&animals.reduce((n,an)=>n+(an.kind==='deer'),0)<6)deer=null;
-    if(deer&&Math.random()<.6)opts.push('hunt');
+    if(deer&&Math.random()<(hasTrait(a,'brave')?.85:.6))opts.push('hunt');
     if(has(t,'fishing'))opts.push('fish');
     opts.push('berry');if(deer)opts.push('hunt');
     for(const o of opts){
@@ -408,15 +445,15 @@ function jobFood(a,J,t,dt){
   }
   if(J.st==='none'){a.act='';wanderNear(a,dt,t.c,5);if(J.t>1.5)endTask(a);return}
   if(J.st==='harvest'){const r=followPath(a,dt);if(r==='done'){J.st='harvest2';J.t=0}else if(r==='blocked')J.st=0;return}
-  if(J.st==='harvest2'){a.act='farm';if(J.t>1){if(ter[a.ti]===FA&&crop[a.ti]>=1){crop[a.ti]=0;cropSt[a.ti]=0;markTile(a.ti);a.carry={type:'food',amt:10,look:'grain'}}a.act='';J.st='home'}return}
+  if(J.st==='harvest2'){a.act='farm';if(J.t>1){if(ter[a.ti]===FA&&crop[a.ti]>=1){crop[a.ti]=0;cropSt[a.ti]=0;markTile(a.ti);a.carry={type:'food',amt:hasTrait(a,'green')?14:10,look:'grain'}}a.act='';J.st='home'}return}
   if(J.st==='berry'){const r=followPath(a,dt);if(r==='done'){J.st='berry2';J.t=0}else if(r==='blocked')J.st=0;return}
-  if(J.st==='berry2'){a.act='pick';if(J.t>.5){const g=Math.min(3,Math.floor(berry[a.ti]));if(g>0){berry[a.ti]-=g;a.carry={type:'food',amt:g,look:'berry'};J.st='home'}else J.st=0;a.act=''}return}
+  if(J.st==='berry2'){a.act='pick';if(J.t>.5){const g=Math.min(3,Math.floor(berry[a.ti]));if(g>0){berry[a.ti]-=g;a.carry={type:'food',amt:g+(hasTrait(a,'green')?1:0),look:'berry'};J.st='home'}else J.st=0;a.act=''}return}
   if(J.st==='fish'){const r=followPath(a,dt);if(r==='done'){J.st='fish2';J.t=0}else if(r==='blocked')J.st=0;return}
-  if(J.st==='fish2'){a.act='fish';const w=waterAdj4(a.ti);if(w<0){J.st=0;return}if(J.t>1){if(Math.random()<.65&&fish[w]>=1){fish[w]-=1;a.carry={type:'food',amt:3,look:'fish'};a.act='';J.st='home'}else J.t=.4}return}
+  if(J.st==='fish2'){a.act='fish';const w=waterAdj4(a.ti);if(w<0){J.st=0;return}if(J.t>1){if(Math.random()<.65&&fish[w]>=1){fish[w]-=1;a.carry={type:'food',amt:(countDock(t)?5:3)+(hasTrait(a,'green')?1:0),look:'fish'};a.act='';J.st='home'}else J.t=.4}return}
   if(J.st==='hunt'){
     const d=J.deer;if(!d||d.dead||Math.hypot(d.x-a.x,d.y-a.y)>18||J.t>6){endTask(a);return}
     const dd=Math.hypot(d.x-a.x,d.y-a.y);
-    if(dd<1.15){a.act='hunt';J.k=(J.k||0)+dt;if(J.k>.25){J.k=0;if(Math.random()<(has(t,'spears')?.75:.4)){killAnimal(d);a.carry={type:'food',amt:has(t,'spears')?10:8,look:'meat'};a.act='';J.st='home'}else{d.flee=1.5;d.fx=d.x-a.x;d.fy=d.y-a.y}}return}
+    if(dd<1.15){a.act='hunt';J.k=(J.k||0)+dt;if(J.k>.25){J.k=0;if(Math.random()<(has(t,'spears')?.75:.4)){killAnimal(d);a.carry={type:'food',amt:(has(t,'spears')?10:8)+(hasTrait(a,'green')?2:0),look:'meat'};a.act='';J.st='home'}else{d.flee=1.5;d.fx=d.x-a.x;d.fy=d.y-a.y}}return}
     a.act='';J.re-=dt;
     if(!a.path||J.re<=0||a.pi>=a.path.length){J.re=.4;const di=d.ti;const p=seek(a.ti,i=>i===di,2500);if(!p){endTask(a);return}setPath(a,p)}
     if(moveSpeedBoost(a,dt)==='blocked')J.re=0;
@@ -457,18 +494,29 @@ function explode(b){
   if(!t.blasted){t.blasted=true;notify('BOOM! '+t.name+' used blasting powder','boom',b.i)}
   if(t&&!hasPlan(t,P_DIG)){notify(t.name+' blasted a way through!','pick',b.i);log(t,'Blasted a passage through')}
 }
+const NEED={[P_PAVE]:.7,[P_HOUSE]:4,[P_WELL]:7,[P_FARM]:1,[P_GRAN]:5,[P_DOCK]:4,[P_WALL]:.6,[P_TEMPLE]:12};
+// a job nobody can reach is skipped for a while; after three misses in a row, plans out of reach are dropped
+function jobFailed(t,job,ptype){
+  const now=S.day*24+S.time;t.jobFail=t.jobFail||{};t.failN=t.failN||{};t.jobFail[job]=now+1.5;t.failN[job]=(t.failN[job]||0)+1;
+  if(ptype&&t.failN[job]>=3&&t.hf){let n=0;for(let i=0;i<N;i++)if(plan[i]===ptype&&planTown[i]===t.id&&!(t.hf[i]<60)){plan[i]=0;planTown[i]=-1;prog[i]=0;markTile(i);n++}
+    if(n){t.pc[ptype]=Math.max(0,(t.pc[ptype]||0)-n);t.failN[job]=0}}
+}
 function jobBuild(a,J,t,dt){
-  const type={pave:P_PAVE,house:P_HOUSE,well:P_WELL,farm:P_FARM}[J.type];
-  if(J.st===0){const p=seek(a.ti,i=>plan[i]===type&&planTown[i]===t.id,3000);if(!p)return endTask(a);setPath(a,p);J.st=1}
+  const type={pave:P_PAVE,house:P_HOUSE,well:P_WELL,farm:P_FARM,granary:P_GRAN,dock:P_DOCK,wall:P_WALL,temple:P_TEMPLE}[J.type];
+  if(J.st===0){const p=seek(a.ti,i=>plan[i]===type&&planTown[i]===t.id,3000);if(!p){jobFailed(t,J.type,type);return endTask(a)}if(t.failN)t.failN[J.type]=0;setPath(a,p);J.st=1}
   if(J.st===1){const r=followPath(a,dt);if(r==='done'){J.tile=a.ti;J.st=2}else if(r==='blocked')J.st=0;return}
   const i=J.tile;if(plan[i]!==type){J.st=0;J.n=(J.n||0)+1;if(J.n>2)endTask(a);return}
-  a.act=type===P_FARM?'farm':type===P_PAVE?'dig':'build';prog[i]+=dt;
-  const need={[P_PAVE]:.7,[P_HOUSE]:4,[P_WELL]:7,[P_FARM]:1}[type];
+  a.act=type===P_FARM?'farm':type===P_PAVE?'dig':'build';prog[i]+=dt*workRate(a);
+  const need=NEED[type];
   if(prog[i]>=need){
     plan[i]=0;prog[i]=0;planTown[i]=-1;t.pc[type]=Math.max(0,(t.pc[type]||1)-1);
     if(type===P_PAVE){road[i]=2;terrainChanged()}
     else if(type===P_HOUSE){struct[i]=S_HOUSE;structTown[i]=t.id;houseLvl[i]=has(t,'masonry')?2:has(t,'carpentry')?1:0}
     else if(type===P_FARM){ter[i]=FA;crop[i]=0;cropSt[i]=0;structTown[i]=t.id;terrainChanged()}
+    else if(type===P_GRAN){struct[i]=S_GRAN;structTown[i]=t.id;if(countStruct(t,S_GRAN)===1){notify(t.name+' built a granary: its food keeps now','farm',i);log(t,'Built a granary')}}
+    else if(type===P_DOCK){struct[i]=S_DOCK;structTown[i]=t.id;notify(t.name+' launched a fishing boat','bridge',i);log(t,'Built a dock and a boat')}
+    else if(type===P_WALL){struct[i]=S_WALL;structTown[i]=t.id}
+    else if(type===P_TEMPLE){struct[i]=S_TEMPLE;structTown[i]=t.id;notify(t.name+' finished its temple','bulb',i);log(t,'Built a temple');tl(t.name+' built a temple','build')}
     else if(type===P_WELL){
       let gw=99;const x0=i%W,y0=(i/W)|0;for(let dy=-16;dy<=16;dy++)for(let dx=-16;dx<=16;dx++){const X=x0+dx,Y=y0+dy;if(inb(X,Y)&&ter[idx(X,Y)]===WA)gw=Math.min(gw,Math.hypot(dx,dy))}
       if(gw<=15){struct[i]=S_WELL;structTown[i]=t.id;t.wellDone=true;terrainChanged();notify(t.name+' struck water with a well!','well',i);log(t,'Dug a well and found water')}
@@ -479,21 +527,24 @@ function jobBuild(a,J,t,dt){
 }
 function foundTown(t){
   if(t.founded)return;t.founded=true;struct[t.c]=S_CENTER;structTown[t.c]=t.id;markTile(t.c);fieldsDirty=true;
-  notify('A new village: '+t.name,'flag',t.c);log(t,'Founded the village');
+  notify('A new village: '+t.name,'flag',t.c);log(t,'Founded the village');tl('A new village was founded: '+t.name,'village');
 }
 
 // ---------- towns ----------
+function countStruct2(t,s){const k='_c'+s;if(t[k+'d']===S.day&&t[k+'h']===Math.floor(S.time))return t[k];t[k+'d']=S.day;t[k+'h']=Math.floor(S.time);t[k]=countStruct(t,s);return t[k]}
+function countDock(t){if(t.dockT===S.day)return t.dockN;t.dockT=S.day;t.dockN=countStruct(t,S_DOCK);return t.dockN}
+function countStruct(t,s){let c=0;for(let i=0;i<N;i++)if(struct[i]===s&&structTown[i]===t.id)c++;return c}
 function townCap(t){let c=0;for(let i=0;i<N;i++)if(struct[i]===S_HOUSE&&structTown[i]===t.id)c+=[4,4,6][houseLvl[i]];return c}
 function nextTech(t,dom){return TECH.find(x=>x.dom.includes(dom)&&!has(t,x.id)&&x.req.every(r=>has(t,r))&&(!x.dug||t.dug>=x.dug))}
 function learn(t,x){
-  t.tech.push(x.id);t.bulb=4;t.planNow=true;log(t,'Invented '+x.name);
+  t.tech.push(x.id);t.bulb=4;t.planNow=true;log(t,'Invented '+x.name);tl(t.name+' invented '+x.name,'idea');
   notify(t.name+' invented '+x.name+'! '+x.what,'bulb',t.c);
 }
 function townHour(t){
   const mem=townMembers(t);t.pop=mem.length;
   if(!t.pop){killTown(t);return}
   if(!t.founded){unstickBand(t,mem);return}
-  if(t.bulb>0)t.bulb--;
+  if(t.bulb>0)t.bulb--;if(t.blessed>0)t.blessed--;
   t.wd=WF[t.c];
   if((isCold()||isNight())&&t.wood>0){t.wood=Math.max(0,t.wood-.1*(isCold()?1.6:.5))}
   t.fire=t.wood>0;
@@ -504,8 +555,11 @@ function townHour(t){
   let sw=wd===Infinity?4.5:clamp((wd-10)/25,0,2)+fr(p=>p.thirst<40)*2;if(has(t,'pottery')&&t.water>pop*2)sw*=.5;
   const homeless=Math.max(0,pop-t.cap)/pop;
   const st={water:sw,food:fr(p=>p.hunger<40)*2+(t.food<pop*2?.6:0),travel:(wd===Infinity?1.2:clamp((wd-15)/30,0,1.5))+(t.blockedFood?.8:0),
-    cold:isCold()?fr(p=>p.warmth<45)*2+.3:0,build:homeless*1.5+(t.wood>40?.2:0)};
-  t.stress=st;const brains=Math.sqrt(pop)*.3;
+    cold:isCold()?fr(p=>p.warmth<45)*2+.3:0,build:homeless*1.5+(t.wood>40?.2:0),
+    safety:Math.min(2,(t.wolfHits||0)*.5),spirit:pop>=12?.2+Math.min(1.2,(t.grief||0)*.25)+(t.wood>120?.3:0):0};
+  if(t.spoiled>2)st.food+=.8;
+  t.stress=st;let brains=Math.sqrt(pop)*.3+mem.filter(p=>p.age>=5&&hasTrait(p,'curious')).length*.06;
+  if(countStruct(t,S_TEMPLE))brains*=1.3;if(t.blessed>0)brains*=1.5;
   for(const dom in st){const x=nextTech(t,dom);if(!x)continue;t.prog[x.id]=(t.prog[x.id]||0)+(.1+st[dom])*brains;if(t.prog[x.id]>=x.cost)learn(t,x)}
   const h=Math.floor(S.time);
   if(h%6===0||t.planNow){t.planNow=false;townPlan(t,mem)}
@@ -528,7 +582,7 @@ function killTown(t){
   towns.splice(towns.indexOf(t),1);
   if(struct[t.c]===S_CENTER){struct[t.c]=0;markTile(t.c)}
   for(let i=0;i<N;i++){if(planTown[i]===t.id){plan[i]=0;planTown[i]=-1;prog[i]=0}if(structTown[i]===t.id)structTown[i]=-1}
-  if(t.founded)notify(t.name+' is now empty','flag',t.c);
+  if(t.founded){notify(t.name+' is now empty','flag',t.c);tl(t.name+' is now empty','village')}
 }
 function countPlans(t){t.pc={};for(let i=0;i<N;i++)if(plan[i]&&planTown[i]===t.id)t.pc[plan[i]]=(t.pc[plan[i]]||0)+1}
 function ringFind(c,r0,r1,ok){
@@ -553,7 +607,23 @@ function townPlan(t,mem){
   if(t.pop+1>t.cap+(t.pc[P_HOUSE]||0)*4&&t.wood>=8&&(t.pc[P_HOUSE]||0)<2){const i=ringFind(t.c,2,7,freeLand);if(i>=0){plan[i]=P_HOUSE;planTown[i]=t.id;t.pc[P_HOUSE]=(t.pc[P_HOUSE]||0)+1;t.wood-=8}}
   if(has(t,'farming')){let farms=0;for(let i=0;i<N;i++)if(ter[i]===FA&&structTown[i]===t.id)farms++;
     if(farms<Math.ceil(t.pop/3)&&(t.pc[P_FARM]||0)<2){const i=ringFind(t.c,3,8,j=>freeLand(j)&&ter[j]===G);if(i>=0){plan[i]=P_FARM;planTown[i]=t.id;t.pc[P_FARM]=(t.pc[P_FARM]||0)+1;if(!t.farmMsg){t.farmMsg=true;notify(t.name+' is planting its first fields','farm',i)}}}}
+  planBigBuilds(t);
 }
+function planOne(t,type,i,wood,msg,icon){plan[i]=type;planTown[i]=t.id;t.pc[type]=(t.pc[type]||0)+1;t.wood-=wood;if(msg)notify(msg,icon,i)}
+function planBigBuilds(t){
+  if(has(t,'granary')&&t.pop>=6&&!hasPlan(t,P_GRAN)&&t.wood>=20&&countStruct(t,S_GRAN)<Math.ceil(t.pop/20)){
+    const i=ringFind(t.c,1,4,freeLand);if(i>=0)planOne(t,P_GRAN,i,20,countStruct(t,S_GRAN)?'':t.name+' is building a granary','farm')}
+  if(has(t,'boats')&&!hasPlan(t,P_DOCK)&&t.wood>=15&&!countStruct(t,S_DOCK)){
+    const i=ringFind(t.c,1,12,j=>freeLand(j)&&waterAdj4(j)>=0);if(i>=0)planOne(t,P_DOCK,i,15,t.name+' is building a dock and a boat','bridge')}
+  if(has(t,'walls')&&!t.wallR&&t.wood>=30){
+    const R=clamp(Math.round(3+Math.sqrt(t.pop)),5,8),x0=t.c%W,y0=(t.c/W)|0;let n=0;
+    for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){const d=Math.hypot(dx,dy);if(d<R-.5||d>=R+.5)continue;const X=x0+dx,Y=y0+dy;if(!inb(X,Y))continue;const j=idx(X,Y);
+      if(freeLand(j)&&!trailSt[j]){plan[j]=P_WALL;planTown[j]=t.id;n++}}
+    if(n){t.wallR=R;t.pc[P_WALL]=(t.pc[P_WALL]||0)+n;t.wood-=Math.min(t.wood,n);notify(t.name+' is putting up a palisade against wolves','flag',t.c);log(t,'Started a palisade')}}
+  if(has(t,'temple')&&t.pop>=12&&!hasPlan(t,P_TEMPLE)&&t.wood>=60&&!countStruct(t,S_TEMPLE)){
+    const i=ringFind(t.c,2,5,freeLand);if(i>=0){t.stone-=Math.min(t.stone,15);planOne(t,P_TEMPLE,i,60,t.name+' is building a temple','bulb')}}
+}
+const walledAt=(x,y)=>{for(const t of towns)if(t.wallUp&&Math.hypot(t.c%W+.5-x,((t.c/W)|0)+.5-y)<t.wallR+.3)return t;return null};
 function planTunnel(t,wd){
   const mc=has(t,'blasting')?2.2:3.5;
   const cf=i=>{const b=ter[i];if(b===MO)return fire[i]>0?Infinity:mc;return cost(i)};
@@ -583,20 +653,51 @@ function planBridge(t){
 }
 function townDay(t,mem){
   const pop=mem.length,adults=mem.filter(p=>p.age>=5);
+  // food spoils and spare wood rots unless there is somewhere to keep it
+  const gr=countStruct(t,S_GRAN),safe=pop*6+gr*150;
+  if(t.food>safe){const lose=(t.food-safe)*(gr?.02:.08);t.food-=lose;t.spoiled=lose}else t.spoiled=0;
+  const wsafe=150+pop*4;if(t.wood>wsafe)t.wood-=(t.wood-wsafe)*.05;
+  t.wolfHits=(t.wolfHits||0)*.7;t.grief=(t.grief||0)*.8;
+  if(t.wallR&&!t.wallUp&&!hasPlan(t,P_WALL)){t.wallUp=true;notify(t.name+' finished its palisade','flag',t.c);log(t,'Finished a palisade: wolves stay out')}
   // births
-  if(adults.length>=2&&pop<t.cap&&people.length<200&&t.food>pop*3&&(t.wd<60||t.water>pop)){
-    const n=pop>8&&Math.random()<.5?2:1;for(let k=0;k<n;k++){const b=makePerson(t.c,t,0);b.thirst=b.hunger=90}
+  pairUp(t,adults);
+  const couples=coupleList(adults);
+  if(couples.length&&pop<t.cap&&people.length<200&&t.food>pop*3&&(t.wd<60||t.water>pop)){
+    const n=pop>8&&Math.random()<.5?2:1;for(let k=0;k<n;k++){const c=pickCouple(couples);if(c)bornTo(t,c)}
   }
   // crisis: no water at all
   if(t.wd===Infinity)t.crisis++;else t.crisis=0;
   if(t.crisis>=2&&!hasPlan(t,P_DIG)&&adults.length>=4&&Math.random()<.6){
-    const site=chooseSite(t.c,10,true);if(site>=0)migrate(t,adults.slice(0,Math.ceil(adults.length/2)),site,'Thirsty families left '+t.name+' to find water');
+    const site=chooseSite(t.c,10,true);if(site>=0)migrate(t,withFamilies(t,adults.slice(0,Math.ceil(adults.length/3)),Math.ceil(pop*.6)),site,'Thirsty families left '+t.name+' to find water');
   }
   // split when crowded
   else if(pop>=16&&adults.length>=10&&towns.length<8&&people.length<190&&S.day-(t.lastSplit??t.born??0)>=5&&(pop-t.cap>=2||pop>=22)&&Math.random()<.45){
     const site=chooseSite(t.c,18,false);
-    if(site>=0){t.lastSplit=S.day;const grp=adults.slice().sort(()=>Math.random()-.5).slice(0,Math.min(6,Math.floor(adults.length/3)));migrate(t,grp,site,'Settlers left '+t.name+' to start a new village')}
+    if(site>=0){t.lastSplit=S.day;const grp=withFamilies(t,adults.slice().sort(()=>Math.random()-.5).slice(0,Math.min(4,Math.floor(adults.length/4))),Math.floor(pop/2));migrate(t,grp,site,'Settlers left '+t.name+' to start a new village')}
   }
+}
+function pairUp(t,adults){
+  const single=adults.filter(p=>p.age>=8&&!(byId(p.partner)&&byId(p.partner).town===t)).sort(()=>Math.random()-.5);
+  for(let k=0;k+1<single.length;k+=2){const a=single[k],b=single[k+1];
+    if((a.parents||[]).some(x=>(b.parents||[]).includes(x)))continue;
+    if(Math.random()<.35){a.partner=b.id;b.partner=a.id;tl(fullName(a)+' and '+fullName(b)+' became partners in '+t.name,'family')}}
+}
+function coupleList(adults){const out=[];for(const p of adults){const q=byId(p.partner);if(q&&q.town===p.town&&p.id<q.id&&q.age>=5)out.push([p,q])}return out}
+// couples with fewer children are likelier to have the next one, and births stop past middle age
+function pickCouple(cs){let sum=0;const w=cs.map(([a,b])=>{const k=Math.max((a.kids||[]).filter(x=>byId(x)).length,(b.kids||[]).filter(x=>byId(x)).length);const v=Math.min(a.age,b.age)>40?0:1/(1+k*k*.6);sum+=v;return v});
+  if(sum<=0)return null;let r=Math.random()*sum;for(let k=0;k<cs.length;k++){r-=w[k];if(r<=0)return cs[k]}return cs[cs.length-1]}
+function bornTo(t,c){
+  const [a,b]=c,b0=makePerson(t.c,t,0);b0.thirst=b0.hunger=90;
+  b0.fam=Math.random()<.5?a.fam:b.fam;b0.parents=[a.id,b.id];b0.traits=rollTraits([...(a.traits||[]),...(b.traits||[])]);
+  b0.hair=Math.random()<.5?a.hair:b.hair;b0.skin=Math.random()<.5?a.skin:b.skin;
+  for(const p of c){p.kids=p.kids||[];p.kids.push(b0.id);if(p.kids.length>12)p.kids.shift()}
+  S.hist.born++;tl(fullName(b0)+' was born to '+a.name+' and '+b.name+' in '+t.name,'birth');return b0;
+}
+function withFamilies(t,grp,max){
+  const out=new Set(grp);
+  for(const p of grp){const q=byId(p.partner);if(q&&q.town===t)out.add(q)}
+  for(const p of [...out])for(const id of p.kids||[]){const k=byId(id);if(k&&k.town===t&&k.age<5)out.add(k)}
+  return [...out].slice(0,max);
 }
 function migrate(t,group,site,msg){
   const nt=makeTown(site,false,t);nt.food=Math.min(12,t.food);t.food-=nt.food;nt.wood=Math.min(12,t.wood);t.wood-=nt.wood;nt.lastSplit=S.day;
@@ -636,6 +737,7 @@ function killAnimal(a){a.dead=true;const k=animals.indexOf(a);if(k>=0)animals.sp
 function animalStep(a,dt,sp,dx,dy){
   const d=Math.hypot(dx,dy)||1,nx=a.x+dx/d*sp*dt,ny=a.y+dy/d*sp*dt;
   if(nx<0||ny<0||nx>=W||ny>=H)return false;const j=idx(nx|0,ny|0);if(!pass(j))return false;
+  if(a.kind==='wolf'&&walledAt(nx,ny)&&!walledAt(a.x,a.y))return false;
   a.x=nx;a.y=ny;a.ti=j;a.walk+=dt;if(Math.abs(dx)>.01)a.face=dx<0?-1:1;return true;
 }
 function updAnimal(a,dt){
@@ -651,14 +753,14 @@ function updAnimal(a,dt){
   if(a.fed<0){
     if(!a.target||a.target.dead||Math.hypot(a.target.x-a.x,a.target.y-a.y)>22){
       a.target=null;let bd=a.fed<-20?20:12;for(const d of animals)if(d.kind==='deer'){const q=Math.hypot(d.x-a.x,d.y-a.y);if(q<bd){bd=q;a.target=d}}
-      if(!a.target&&isNight()&&a.fed<-8){const ps=nearPeople(a.x,a.y,7);if(ps.length)a.target=ps[0]}
+      if(!a.target&&isNight()&&a.fed<-8){const ps=nearPeople(a.x,a.y,7).filter(q=>!walledAt(q.x,q.y));if(ps.length)a.target=ps[0]}
     }
     const tg=a.target;
     if(tg){const d=Math.hypot(tg.x-a.x,tg.y-a.y);
       if(d<.6){
         if(tg.kind==='deer'){killAnimal(tg);a.fed=30;a.target=null}
-        else{tg.health-=28;tg.scared=1.5;a.fed=14;a.target=null;
-          if(has(tg.town,'spears')&&Math.random()<.55){killAnimal(a);if(tg.town)log(tg.town,tg.name+' fought off a wolf')}
+        else{tg.health-=28;tg.scared=1.5;a.fed=14;a.target=null;if(tg.town)tg.town.wolfHits=(tg.town.wolfHits||0)+1;
+          if(Math.random()<(has(tg.town,'spears')?.55:0)+(hasTrait(tg,'brave')?.3:0)){killAnimal(a);if(tg.town)log(tg.town,tg.name+' fought off a wolf')}
           else{a.flee=1;a.fx=a.x-tg.x;a.fy=a.y-tg.y}}
         return;
       }
@@ -696,6 +798,35 @@ function animalsDay(){
   if(!S.wolves)for(const w of wolves)killAnimal(w);
 }
 // ---------- world ticks ----------
+// ---------- surprise events ----------
+function farSpot(t,d0,d1){for(let k=0;k<400;k++){const i=ri(0,N-1);const h=t.hf[i];if(h>=d0&&h<=d1&&pass(i)&&ter[i]!==WA)return i}return -1}
+function eventsDay(){
+  if(S.events===false||S.day<4)return;
+  const live=towns.filter(t=>t.founded&&t.pop>0);if(!live.length)return;
+  if(S.day-(S.lastEvent||0)<3||Math.random()>.32)return;
+  const t=pick(live),c=t.c,opts=[];
+  const farms=()=>{let n=0;for(let i=0;i<N;i++)if(ter[i]===FA&&structTown[i]===t.id)n++;return n};
+  opts.push(['harvest',3],['berries',2],['deer',2],['wanderers',2]);
+  if(t.pop>=8)opts.push(['sickness',countStruct(t,S_TEMPLE)?1:2]);
+  if(S.wolves)opts.push(['wolves',t.wallUp?1:2]);
+  if(S.wxMode==='auto')opts.push(['storm',1.5]);
+  if(season()>=2)opts.push(['cold',1.5]);
+  let sum=0;for(const o of opts)sum+=o[1];let r=Math.random()*sum,k=opts[0][0];for(const o of opts){r-=o[1];if(r<=0){k=o[0];break}}
+  S.lastEvent=S.day;
+  const say=(msg,icon,tile)=>{notify(msg,icon,tile);tl(msg,'event');log(t,msg)};
+  if(k==='harvest'){const n=farms();for(let i=0;i<N;i++)if(ter[i]===FA&&structTown[i]===t.id){crop[i]=1.05;cropSt[i]=3;markTile(i)}t.food+=t.pop*3;say(n?'A good harvest in '+t.name+': every field is ripe':'A good year for gathering in '+t.name+': extra food came in','farm',c)}
+  else if(k==='berries'){for(let i=0;i<N;i++)if(bush[i]){berry[i]=4;if(berrySt[i]!==2){berrySt[i]=2;markTile(i)}}notify('Berry bushes all over the valley are heavy with fruit','farm',-1);tl('Berry bushes all over the valley were heavy with fruit','event')}
+  else if(k==='deer'){const i=wildSpot(j=>ter[j]===G||ter[j]===FO);if(i>=0){for(let n=0;n<6;n++)makeAnimal('deer',i).x+=rnd(-.5,.5);notify('A big herd of deer moved into the valley','deer',i);tl('A big herd of deer moved into the valley','event')}}
+  else if(k==='wanderers'){const i=people.length<190?farSpot(t,16,45):-1;if(i<0)return;const n=ri(2,4),fam=pick(FAM);
+    const ma=makePerson(i,t,rnd(10,22)),pa=makePerson(i,t,rnd(10,22));ma.partner=pa.id;pa.partner=ma.id;
+    for(const p of [ma,pa]){p.fam=fam;p.x+=rnd(-.4,.4)}
+    for(let q=2;q<n;q++){const k=makePerson(i,t,rnd(1,4));k.fam=fam;k.parents=[ma.id,pa.id];ma.kids.push(k.id);pa.kids.push(k.id)}
+    say('A family of '+n+' wanderers is walking to '+t.name+' to join it','people',i)}
+  else if(k==='sickness'){const mem=people.filter(p=>p.town===t&&!(p.immune>0));for(let q=0;q<Math.min(3,mem.length);q++)pick(mem).sick=rnd(20,36);say('A sickness is spreading in '+t.name,'plague',c)}
+  else if(k==='wolves'){const i=farSpot(t,14,26);if(i<0)return;for(let q=0;q<ri(3,5);q++){const w=makeAnimal('wolf',i);w.x+=rnd(-.5,.5);w.fed=-25}say('A wolf pack is prowling near '+t.name,'wolf',i)}
+  else if(k==='storm'){S.weather='storm';notify('A big storm is rolling in','bolt',-1);tl('A big storm rolled in','event')}
+  else if(k==='cold'){S.coldSnap=36;notify('A cold snap: two days of bitter cold','drop',-1);tl('A cold snap brought two days of bitter cold','event')}
+}
 function hourly(){
   const s=season(),wx=S.weather;
   if(Math.floor(S.time)%8===0)rollWeather();
@@ -712,6 +843,10 @@ function hourly(){
     if(burn[i]>0){burn[i]-=1;if(burn[i]<=0)markTile(i)}
   }
   if(trailChange)terrainChanged();
+  if(S.coldSnap>0)S.coldSnap--;
+  if(S.floods>0){let left=0,changed=false;for(let i=0;i<N;i++){if(floodT[i]<=0)continue;floodT[i]-=1;
+      if(floodT[i]<=0){floodT[i]=0;if(ter[i]===WA&&floodOrig[i]){ter[i]=floodOrig[i]-1;if(ter[i]===FA){crop[i]=0;cropSt[i]=0}if(ter[i]===FO)woodA[i]=Math.max(woodA[i],.4);if(bush[i])berry[i]=Math.max(berry[i],2.5);markTile(i);redrawAround(i);changed=true}floodOrig[i]=0}else left++}
+    S.floods=left;if(changed){terrainChanged();painted=true;afterPaint();if(!left)notify('The flood waters went down','drop',-1)}}
   if(wx==='storm'&&Math.random()<.45){const i=ri(0,N-1);strike(i,true)}
   if(wx==='drought'&&Math.random()<.05){const i=ri(0,N-1);if(ter[i]===FO)fire[i]=rnd(3,6)}
   for(const t of towns.slice())townHour(t);
@@ -733,12 +868,13 @@ function fireTick(dt){
 }
 function step(dt){
   S.time+=dt;S.hacc=(S.hacc||0)+dt;
-  if(S.time>=24){S.time-=24;S.day++;animalsDay()}
+  if(S.time>=24){S.time-=24;S.day++;animalsDay();histDay();eventsDay()}
   while(S.hacc>=1){S.hacc-=1;hourly()}
   buildGrid();
   for(const p of people.slice())if(!p.dead)updPerson(p,dt);
   for(const a of animals.slice())if(!a.dead)updAnimal(a,dt);
   for(let k=graves.length-1;k>=0;k--){graves[k].t-=dt;if(graves[k].t<=0)graves.splice(k,1)}
+  if(clouds.length)cloudsTick(dt);
   for(const b of bombs.slice()){b.fuse-=dt;if(b.fuse<=0){bombs.splice(bombs.indexOf(b),1);explode(b)}}
   fireTick(dt);
 }
@@ -746,7 +882,7 @@ function step(dt){
 // ---------- world generation ----------
 function resetWorld(){
   alloc();people=[];animals=[];towns=[];particles=[];graves=[];strikes=[];bombs=[];UNDO.length=0;stroke=null;
-  Object.assign(S,{time:7,day:0,hacc:0,weather:'clear',nextId:1,shake:0,flash:0});
+  Object.assign(S,{time:7,day:0,hacc:0,weather:'clear',nextId:1,shake:0,flash:0,hist:null,tl:null,lastEvent:0,coldSnap:0});histInit();clouds=[];
   if(S.wxMode!=='auto')S.weather=S.wxMode;
   sel=null;
 }
@@ -907,7 +1043,7 @@ function render(rdt){
       ctx.strokeStyle=col;ctx.strokeRect(x+.08,y+.08,.84,.84);
       if(p===P_HOUSE){ctx.globalAlpha=.35;drawHouse(x,y,0);ctx.globalAlpha=1}
       if(p===P_WELL){ctx.beginPath();ctx.arc(x+.5,y+.5,.25,0,7);ctx.stroke()}
-      if(prog[i]>0){const need={1:4.2,2:1.6,3:.7,4:4,5:7,6:1}[p];ctx.setLineDash([]);ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillRect(x+.1,y-.08,.8,.12);ctx.fillStyle='#ffd166';ctx.fillRect(x+.1,y-.08,.8*Math.min(1,prog[i]/need),.12);ctx.setLineDash([.18,.12])}}
+      if(prog[i]>0){const need=p===1?4.2:p===2?1.6:NEED[p];ctx.setLineDash([]);ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillRect(x+.1,y-.08,.8,.12);ctx.fillStyle='#ffd166';ctx.fillRect(x+.1,y-.08,.8*Math.min(1,prog[i]/need),.12);ctx.setLineDash([.18,.12])}}
     ctx.setLineDash([]);
   }
   // water routes
@@ -919,7 +1055,7 @@ function render(rdt){
   }
   // structures
   for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const i=idx(x,y),s=struct[i];if(!s)continue;
-    if(s===S_HOUSE)drawHouse(x,y,houseLvl[i]);else if(s===S_CENTER)drawCenter(x,y,towns.find(t=>t.c===i));else drawWell(x,y,s===S_WELL)}
+    if(s===S_HOUSE)drawHouse(x,y,houseLvl[i]);else if(s===S_CENTER)drawCenter(x,y,towns.find(t=>t.c===i));else if(s===S_GRAN)drawGranary(x,y);else if(s===S_DOCK)drawDock(x,y,i);else if(s===S_WALL)drawPost(x,y,i);else if(s===S_TEMPLE)drawTemple(x,y);else drawWell(x,y,s===S_WELL)}
   for(const t of towns)if(!t.founded){const x=t.c%W,y=(t.c/W)|0;ctx.globalAlpha=.6+.3*Math.sin(RT*3);drawFlag(x+.5,y+.9,t.col);ctx.globalAlpha=1}
   for(const g of graves){if(g.x<x0-1||g.x>x1+1||g.y<y0-1||g.y>y1+1)continue;ctx.globalAlpha=Math.min(1,g.t/6);ctx.fillStyle='#8f8a82';ctx.beginPath();ctx.arc(g.x,g.y-.12,.13,Math.PI,0);ctx.lineTo(g.x+.13,g.y+.08);ctx.lineTo(g.x-.13,g.y+.08);ctx.fill();ctx.globalAlpha=1}
   // fire
@@ -941,9 +1077,17 @@ function render(rdt){
     for(const t of towns)if(t.founded&&t.fire){const x=t.c%W+.5,y=((t.c/W)|0)+.6;const r=2.6+Math.sin(RT*9)*.08;const gr=ctx.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,`rgba(255,160,60,${na*.9})`);gr.addColorStop(1,'rgba(255,120,40,0)');ctx.fillStyle=gr;ctx.fillRect(x-r,y-r,r*2,r*2)}
     for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const i=idx(x,y);
       if(fire[i]>0){const gr=ctx.createRadialGradient(x+.5,y+.5,0,x+.5,y+.5,1.6);gr.addColorStop(0,`rgba(255,140,40,${na})`);gr.addColorStop(1,'rgba(255,100,20,0)');ctx.fillStyle=gr;ctx.fillRect(x-1.1,y-1.1,3.2,3.2)}
-      if(struct[i]===S_HOUSE){ctx.fillStyle=`rgba(255,210,120,${na*1.3})`;ctx.fillRect(x+.56,y+.6,.14,.14)}}
+      if(struct[i]===S_HOUSE){ctx.fillStyle=`rgba(255,210,120,${na*1.3})`;ctx.fillRect(x+.56,y+.6,.14,.14)}
+      else if(struct[i]===S_TEMPLE){const gr=ctx.createRadialGradient(x+.5,y+.4,0,x+.5,y+.4,1.4);gr.addColorStop(0,`rgba(255,230,150,${na*.8})`);gr.addColorStop(1,'rgba(255,220,120,0)');ctx.fillStyle=gr;ctx.fillRect(x-1,y-1,3,3)}}
     ctx.globalCompositeOperation='source-over';
   }
+  // god rain clouds
+  for(const c of clouds){const a=Math.min(1,c.t/1.5,(10-c.t+.3)/1.5);ctx.globalAlpha=a*.85;
+    ctx.strokeStyle='rgba(190,215,255,.55)';ctx.lineWidth=.05;ctx.beginPath();for(let k=0;k<26;k++){const h=hash(k*31+((c.x*3)|0)),px=c.x+(h-.5)*c.r*1.7,py=c.y-1+((RT*2.2+h*5)%1)*(c.r*.9+1);ctx.moveTo(px,py);ctx.lineTo(px-.12,py+.45)}ctx.stroke();
+    ctx.fillStyle='rgba(120,130,150,.9)';for(let k=0;k<6;k++){const h=hash(k+7);ctx.beginPath();ctx.ellipse(c.x+(k-2.5)*c.r*.28,c.y-1.6+Math.sin(k*2)*.35,c.r*.32+h*.6,c.r*.18+h*.3,0,0,7);ctx.fill()}
+    ctx.globalAlpha=1}
+  for(const t of towns)if(t.blessed>0&&t.founded){const x=t.c%W+.5,y=((t.c/W)|0)+.5,r=3.2+Math.sin(RT*2)*.2;ctx.strokeStyle='rgba(255,226,122,.55)';ctx.lineWidth=.12;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.stroke();
+    if(Math.random()<.15)particles.push({x:x+rnd(-r,r),y:y+rnd(-r,r)*.6,vx:0,vy:-.5,life:1,max:1,col:'#ffe27a',r:.07,g:0})}
   // lightning
   for(let k=strikes.length-1;k>=0;k--){const s=strikes[k];s.t-=rdt;if(s.t<=0){strikes.splice(k,1);continue}
     ctx.strokeStyle=`rgba(255,255,210,${s.t/.35})`;ctx.lineWidth=.14;ctx.beginPath();let yy=s.y-14,xx=s.x+rnd(-2,2);ctx.moveTo(xx,yy);while(yy<s.y){yy+=rnd(.8,1.8);xx+=rnd(-.7,.7)+(s.x-xx)*.25;ctx.lineTo(xx,Math.min(yy,s.y))}ctx.stroke()}
@@ -987,6 +1131,20 @@ function drawCenter(x,y,t){
   if(t.fire)flame(cx,cy,.45,t.c);
   drawFlag(x+.92,y+.85,t.col);
 }
+function drawGranary(x,y){ctx.fillStyle='rgba(0,0,0,.2)';ctx.fillRect(x+.2,y+.86,.62,.08);ctx.fillStyle='#c99a55';ctx.fillRect(x+.24,y+.4,.52,.48);ctx.strokeStyle='#8a5f2c';ctx.lineWidth=.04;for(let k=1;k<4;k++){ctx.beginPath();ctx.moveTo(x+.24,y+.4+k*.12);ctx.lineTo(x+.76,y+.4+k*.12);ctx.stroke()}
+  ctx.fillStyle='#d9b24a';ctx.beginPath();ctx.ellipse(x+.5,y+.4,.3,.24,0,Math.PI,0);ctx.fill();ctx.fillStyle='#4a3020';ctx.fillRect(x+.44,y+.66,.12,.22)}
+function drawDock(x,y,i){const w=waterAdj4(i);ctx.fillStyle='#8a5a32';
+  if(w>=0){const wx=w%W,wy=(w/W)|0,dx=wx-x,dy=wy-y;ctx.fillRect(Math.min(x,wx)+(dx?0:.35),Math.min(y,wy)+(dy?0:.35),dx?1.6:.3,dy?1.6:.3);
+    const bob=Math.sin(RT*2+i)*.04,bx=wx+.5+dy*.45,by=wy+.55+dx*.4+bob;ctx.fillStyle='#6b4226';ctx.beginPath();ctx.moveTo(bx-.32,by-.06);ctx.lineTo(bx+.32,by-.06);ctx.lineTo(bx+.2,by+.1);ctx.lineTo(bx-.2,by+.1);ctx.closePath();ctx.fill();
+    ctx.strokeStyle='#5a3a22';ctx.lineWidth=.03;ctx.beginPath();ctx.moveTo(bx,by-.06);ctx.lineTo(bx,by-.5);ctx.stroke();ctx.fillStyle='#f2efe6';ctx.beginPath();ctx.moveTo(bx+.02,by-.48);ctx.lineTo(bx+.26,by-.12);ctx.lineTo(bx+.02,by-.12);ctx.fill()}
+  ctx.fillStyle='#a8723f';ctx.fillRect(x+.3,y+.3,.4,.4)}
+function drawPost(x,y,i){const id=structTown[i],xx=i%W,yy=(i/W)|0;ctx.strokeStyle='#7a5230';ctx.lineWidth=.07;
+  for(const d of [0,2,4,6]){const X=xx+DX[d],Y=yy+DY[d];if(!inb(X,Y))continue;const j=idx(X,Y);if(struct[j]===S_WALL&&structTown[j]===id){ctx.beginPath();ctx.moveTo(x+.5,y+.55);ctx.lineTo(x+.5+DX[d],y+.55+DY[d]);ctx.stroke();ctx.beginPath();ctx.moveTo(x+.5,y+.35);ctx.lineTo(x+.5+DX[d],y+.35+DY[d]);ctx.stroke()}}
+  ctx.fillStyle='#8a5a32';ctx.fillRect(x+.42,y+.12,.16,.72);ctx.fillStyle='#6b4226';ctx.beginPath();ctx.moveTo(x+.42,y+.12);ctx.lineTo(x+.5,y);ctx.lineTo(x+.58,y+.12);ctx.fill()}
+function drawTemple(x,y){ctx.fillStyle='rgba(0,0,0,.22)';ctx.fillRect(x+.04,y+.9,.92,.08);ctx.fillStyle='#d9d3c6';ctx.fillRect(x+.1,y+.82,.8,.1);ctx.fillRect(x+.16,y+.42,.68,.42);
+  ctx.fillStyle='#b8b0a2';for(let k=0;k<4;k++)ctx.fillRect(x+.2+k*.17,y+.44,.07,.38);ctx.fillStyle='#4a3020';ctx.fillRect(x+.43,y+.6,.14,.24);
+  ctx.fillStyle='#e2bf5a';ctx.beginPath();ctx.moveTo(x+.08,y+.44);ctx.lineTo(x+.5,y+.12);ctx.lineTo(x+.92,y+.44);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#ffe27a';ctx.beginPath();ctx.arc(x+.5,y+.02,.07+.015*Math.sin(RT*3),0,7);ctx.fill()}
 function drawWell(x,y,ok){ctx.fillStyle='#9a958c';ctx.beginPath();ctx.arc(x+.5,y+.6,.3,0,7);ctx.fill();ctx.fillStyle=ok?'#2f7fd0':'#6b5640';ctx.beginPath();ctx.arc(x+.5,y+.6,.19,0,7);ctx.fill();
   ctx.strokeStyle='#6a4a2a';ctx.lineWidth=.06;ctx.beginPath();ctx.moveTo(x+.2,y+.6);ctx.lineTo(x+.2,y+.15);ctx.lineTo(x+.8,y+.15);ctx.lineTo(x+.8,y+.6);ctx.stroke();
   if(!ok){ctx.strokeStyle='#3a2a1a';ctx.lineWidth=.04;ctx.beginPath();ctx.moveTo(x+.4,y+.52);ctx.lineTo(x+.5,y+.62);ctx.lineTo(x+.6,y+.55);ctx.stroke()}}
@@ -997,6 +1155,7 @@ function drawPerson(p,z){
   const x=p.x+p.ox,y=p.y+p.oy+.3,kid=p.age<5,s=(kid?.7:1)*1.2;
   if(p.act==='sleep'&&p.inHouse)return;
   if(sel===p){ctx.strokeStyle='#ffd166';ctx.lineWidth=.07;ctx.beginPath();ctx.ellipse(x,y,.36,.16,0,0,7);ctx.stroke()}
+  if(p.sick>0){ctx.fillStyle=`rgba(143,209,79,${.55+.35*Math.sin(RT*4+p.id)})`;ctx.beginPath();ctx.arc(x+.18,y-1.05*s,.07,0,7);ctx.arc(x-.1,y-1.15*s,.05,0,7);ctx.fill()}
   if(z<7){ctx.fillStyle=p.shirt;ctx.beginPath();ctx.arc(x,y-.3,.36*s,0,7);ctx.fill();ctx.fillStyle=p.skin;ctx.beginPath();ctx.arc(x,y-.62*s,.17*s,0,7);ctx.fill();return}
   ctx.save();ctx.translate(x,y);ctx.scale(s*p.face,s);
   ctx.fillStyle='rgba(0,0,0,.2)';ctx.beginPath();ctx.ellipse(0,0,.18,.06,0,0,7);ctx.fill();
@@ -1088,6 +1247,11 @@ const ICONS={
   road:'<path d="M8 3L4 21M16 3l4 18M12 4v3M12 11v3M12 18v3"/>',boom:'<path d="M12 2l2 6 6-3-3 6 6 2-6 2 3 6-6-3-2 6-2-6-6 3 3-6-6-2 6-2-3-6 6 3z"/>',
   drop:'<path d="M12 3c4 5 6 8 6 11a6 6 0 01-12 0c0-3 2-6 6-11z"/>',
   undo:'<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>',
+  rain:'<path d="M7 15a4 4 0 010-8 5 5 0 019.6-1A4 4 0 0117 15z"/><path d="M8 18l-1 3M12 18l-1 3M16 18l-1 3"/>',
+  bless:'<path d="M12 3l1.8 5.4L19 10l-5.2 1.6L12 17l-1.8-5.4L5 10l5.2-1.6z"/><path d="M19 17l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/>',
+  plague:'<circle cx="12" cy="12" r="5"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.9 2.9M15.5 15.5l2.9 2.9M5.6 18.4l2.9-2.9M15.5 8.5l2.9-2.9"/>',
+  flood:'<path d="M2 9c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2M2 14c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2M2 19c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/>',
+  quake:'<path d="M2 12h4l2-5 3 10 3-12 3 9 2-2h3"/>',
 };
 const ic=(n,s)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"${s?` style="width:${s}px;height:${s}px"`:''}>${ICONS[n]||''}</svg>`;
 const $=id=>document.getElementById(id);
@@ -1109,7 +1273,7 @@ function notify(msg,icon,tile){
 const CATS={
   land:{name:'Land',icon:'mountain',tools:[['mountain','Mountain'],['hill','Hills'],['water','Water'],['forest','Forest'],['grass','Plains'],['sand','Sand'],['berry','Berries']]},
   life:{name:'Life',icon:'people',tools:[['people','People'],['deer','Deer'],['wolf','Wolves']]},
-  powers:{name:'Powers',icon:'bolt',tools:[['bolt','Lightning']]},
+  powers:{name:'Powers',icon:'bolt',tools:[['bolt','Lightning'],['rain','Rain'],['bless','Bless'],['plague','Plague'],['flood','Flood'],['quake','Quake']]},
 };
 let tool='look',openCat=null;S.brush=2;
 const catOf=t=>{for(const k in CATS)if(CATS[k].tools.some(x=>x[0]===t))return k;return null};
@@ -1157,7 +1321,7 @@ function applyTile(i){
   if(tool==='berry'){if(pass(i)&&ter[i]!==FA&&ter[i]!==TU&&ter[i]!==BR&&!struct[i]&&!bush[i]){remember(i);bush[i]=1;berry[i]=Math.max(berry[i],2);berrySt[i]=1;markTile(i)}return}
   const to=TMAP[tool];if(to===undefined)return;
   if(ter[i]===to&&!(to===G&&(road[i]||bush[i]||trailSt[i])))return;
-  remember(i);ter[i]=to;
+  remember(i);ter[i]=to;if(floodT[i]>0){floodT[i]=0;floodOrig[i]=0}
   if(to===FO)woodA[i]=1;
   if(to===WA)fish[i]=3;
   if(to===MO||to===WA||to===G){bush[i]=0;road[i]=0;trailSt[i]=0;wear[i]=0}
@@ -1177,9 +1341,63 @@ function afterPaint(){
   for(const a of animals.slice())if(!pass(a.ti)){const j=nearestPassable(a.ti);if(j>=0){a.ti=j;a.x=j%W+.5;a.y=((j/W)|0)+.5;a.tx=-1}else killAnimal(a)}
   for(const p of people)if(p.task&&p.path)p.path=null;
 }
+const POWERS=['bolt','rain','bless','plague','flood','quake'];
+function nearestTown(x,y,r){let best=null,bd=r;for(const t of towns){if(!t.founded)continue;const d=Math.hypot(t.c%W+.5-x,((t.c/W)|0)+.5-y);if(d<bd){bd=d;best=t}}return best}
+function sparkle(x,y,col,n){for(let k=0;k<n;k++)particles.push({x:x+rnd(-1.5,1.5),y:y+rnd(-1,1),vx:rnd(-.3,.3),vy:rnd(-1.2,-.4),life:rnd(.8,1.6),max:1.6,col,r:rnd(.06,.12),g:0})}
+function godPower(k,wx,wy){
+  const x=clamp(wx,0,W-.01),y=clamp(wy,0,H-.01),i=idx(x|0,y|0);
+  if(k==='bolt'){strike(i,false);return}
+  if(k==='rain'){clouds.push({x,y,t:10,vx:rnd(-.25,.25),vy:rnd(-.12,.12),r:5});notify('A rain cloud gathers','rain',i);tl('You sent a rain cloud','power');return}
+  if(k==='bless'){
+    const t=nearestTown(x,y,9);
+    if(t){const hasT=countStruct(t,S_TEMPLE);t.blessed=(hasT?108:72);t.food+=Math.max(20,t.pop*3);for(const p of people)if(p.town===t){p.health=100;if(p.sick>0){p.sick=0;p.immune=150}}
+      sparkle(t.c%W+.5,((t.c/W)|0)+.5,'#ffe27a',40);notify(t.name+' is blessed: health, food and bright ideas for a few days','bless',t.c);log(t,'Was blessed');tl('You blessed '+t.name,'power')}
+    else{const x0=x|0,y0=y|0;for(let dy=-5;dy<=5;dy++)for(let dx=-5;dx<=5;dx++){const X=x0+dx,Y=y0+dy;if(!inb(X,Y)||dx*dx+dy*dy>25)continue;const j=idx(X,Y);
+        if(bush[j]){berry[j]=4;berrySt[j]=2;markTile(j)}if(ter[j]===FA){crop[j]=1.05;cropSt[j]=3;markTile(j)}if(ter[j]===FO)woodA[j]=1}
+      sparkle(x,y,'#ffe27a',30);notify('The land here is blessed: bushes and fields are full','bless',i);tl('You blessed the land','power')}
+    return}
+  if(k==='plague'){let n=0;for(const p of people)if(Math.hypot(p.x-x,p.y-y)<5&&!(p.immune>0)){p.sick=rnd(24,44);n++}
+    sparkle(x,y,'#8fd14f',24);const t=nearestTown(x,y,10);notify(n?(t?'Sickness strikes '+t.name:'Sickness strikes'):'The sickness found no one to strike','plague',i);if(n)tl('You sent a plague'+(t?' on '+t.name:''),'power');return}
+  if(k==='flood'){floodAt(i,S.brush*2+3);return}
+  if(k==='quake'){quakeAt(i,6);return}
+}
+function floodAt(c,r){
+  const x0=c%W,y0=(c/W)|0;let n=0;
+  for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const X=x0+dx,Y=y0+dy;if(!inb(X,Y))continue;const d=Math.hypot(dx,dy);if(d>r+hash(idx(X,Y))*1.2-.6)continue;const j=idx(X,Y),b=ter[j];
+    if(b===MO||b===WA||b===TU||b===BR||struct[j])continue;
+    floodOrig[j]=b+1;floodT[j]=rnd(40,60);ter[j]=WA;fish[j]=Math.max(fish[j],1);fire[j]=0;berry[j]=0;road[j]=road[j];
+    if(plan[j]){const t=towns.find(t=>t.id===planTown[j]);if(t)t.pc[plan[j]]=Math.max(0,(t.pc[plan[j]]||1)-1);plan[j]=0;planTown[j]=-1;prog[j]=0}
+    markTile(j);redrawAround(j);n++}
+  if(!n){notify('The flood found nowhere to go here','drop',c);return}
+  S.floods=(S.floods||0)+n;painted=true;afterPaint();terrainChanged();
+  const t=nearestTown(x0+.5,y0+.5,r+8);notify(t?'A flood swept toward '+t.name+'. It goes down in two days':'A flood covered the land. It goes down in two days','drop',c);tl('You sent a flood'+(t?' near '+t.name:''),'power');
+}
+function quakeAt(c,r){
+  const x0=c%W,y0=(c/W)|0;let rock=0,fell=0,spring=false;S.shake=1.6;S.flash=Math.max(S.flash,.15);
+  for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const X=x0+dx,Y=y0+dy;if(!inb(X,Y)||dx*dx+dy*dy>r*r)continue;const j=idx(X,Y);
+    if(ter[j]===MO&&Math.random()<.5){ter[j]=RU;rock++;markTile(j);redrawAround(j)}
+    else if(ter[j]===FO&&Math.random()<.3){woodA[j]=Math.max(.1,woodA[j]-.5);markTile(j)}
+    if(struct[j]===S_HOUSE&&Math.random()<.3){struct[j]=0;const tt=structTown[j];structTown[j]=-1;if(ter[j]!==WA)ter[j]=RU;markTile(j);fell++;for(const p of people)if(p.home===j)p.home=-1;const T=towns.find(q=>q.id===tt);if(T)log(T,'A house fell in an earthquake')}
+    else if(struct[j]===S_DRY&&Math.random()<.5){struct[j]=S_WELL;spring=true;markTile(j)}
+    puff(X+.5,Y+.5,'#b9a88a',1)}
+  if(!spring&&WF[c]>14&&ter[c]!==MO&&Math.random()<.5){for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const X=x0+dx,Y=y0+dy;if(!inb(X,Y))continue;const j=idx(X,Y);if(!struct[j]&&ter[j]!==MO&&Math.abs(dx)+Math.abs(dy)<2){ter[j]=WA;fish[j]=1;bush[j]=0;road[j]=0;markTile(j);redrawAround(j)}}spring=true}
+  for(const p of people)if(Math.hypot(p.x-x0,p.y-y0)<r+1){p.scared=1.5;p.health-=rnd(0,12)}
+  for(const t of towns)t.cap=townCap(t);
+  painted=true;afterPaint();terrainChanged();
+  const t=nearestTown(x0+.5,y0+.5,r+6),bits=[];if(rock)bits.push('rock crumbled');if(fell)bits.push(fell+(fell>1?' houses':' house')+' fell');if(spring)bits.push('a spring opened');
+  notify('Earthquake'+(t?' near '+t.name:'')+(bits.length?': '+bits.join(', '):''),'quake',c);tl('You sent an earthquake'+(t?' near '+t.name:'')+(bits.length?': '+bits.join(', '):''),'power');
+}
+function cloudsTick(dt){
+  for(let k=clouds.length-1;k>=0;k--){const c=clouds[k];c.t-=dt;c.x=clamp(c.x+c.vx*dt,0,W);c.y=clamp(c.y+c.vy*dt,0,H);if(c.t<=0){clouds.splice(k,1);continue}
+    const x0=c.x|0,y0=c.y|0,r=c.r;
+    for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const X=x0+dx,Y=y0+dy;if(!inb(X,Y)||dx*dx+dy*dy>r*r)continue;const j=idx(X,Y);
+      if(fire[j]>0)fire[j]-=dt*6;if(bush[j])berry[j]=Math.min(4,berry[j]+dt*.15);if(ter[j]===FA)crop[j]=Math.min(1.05,crop[j]+dt*.05)}
+    for(const p of nearPeople(c.x,c.y,r)){p.thirst=Math.min(100,p.thirst+14*dt);if(p.task&&p.task.k==='drink'&&p.thirst>90)endTask(p)}
+    for(const t of towns)if(t.founded&&has(t,'pottery')&&Math.hypot(t.c%W-c.x,((t.c/W)|0)-c.y)<r)t.water=Math.min(t.water+dt*1.2,t.pop*6)}
+}
 function spawnAt(wx,wy){
   const i=idx(clamp(wx|0,0,W-1),clamp(wy|0,0,H-1));
-  if(tool==='bolt'){strike(i,false);return}
+  if(POWERS.includes(tool)){godPower(tool,wx,wy);return}
   const j=nearestPassable(i);if(j<0)return;
   if(tool==='people')newBand(j,4);
   else if(tool==='deer'){for(let k=0;k<3;k++)makeAnimal('deer',j).x+=rnd(-.4,.4)}
@@ -1209,7 +1427,7 @@ cv.addEventListener('pointermove',e=>{
   if(Math.hypot(p.x-gest.sx,p.y-gest.sy)>8)gest.moved=true;
   if(gest.mode==='pan'){if(gest.moved){follow=false;cam.x=gest.cx-(p.x-gest.sx)/cam.z;cam.y=gest.cy-(p.y-gest.sy)/cam.z}}
   else if(gest.mode==='paint'){if(!gest.moved)return;if(!gest.started){gest.started=true;gest.lx=gest.sx;gest.ly=gest.sy;const[sx,sy]=toWorld(gest.sx,gest.sy);paintAt(sx,sy)}const[ax,ay]=toWorld(gest.lx,gest.ly),[bx,by]=toWorld(p.x,p.y);const n=Math.ceil(Math.hypot(bx-ax,by-ay)/.5);for(let k=1;k<=n;k++)paintAt(ax+(bx-ax)*k/n,ay+(by-ay)*k/n);afterPaint()}
-  else if(gest.mode==='spawn'&&tool!=='bolt'&&performance.now()-lastSpawn>350&&gest.moved){const[wx,wy]=toWorld(p.x,p.y);spawnAt(wx,wy);lastSpawn=performance.now()}
+  else if(gest.mode==='spawn'&&!POWERS.includes(tool)&&performance.now()-lastSpawn>350&&gest.moved){const[wx,wy]=toWorld(p.x,p.y);spawnAt(wx,wy);lastSpawn=performance.now()}
   gest.lx=p.x;gest.ly=p.y;
 });
 function pend(e){
@@ -1233,7 +1451,7 @@ function tapAt(wx,wy){
 
 // ---------- info card ----------
 const ACTS={work:'Working',drink:'Getting water',eat:'Eating',sleep:'Sleeping',warm:'Warming up by the fire',flee:'Running away',play:'Playing'};
-const JOBS={food:'Finding food',wood:'Chopping wood',haul:'Carrying water home in jugs',dig:'Digging a tunnel',bridge:'Building a bridge',pave:'Paving a road',house:'Building a house',well:'Digging a well',farm:'Planting a field',travel:'Walking to a new home',roam:'Wandering'};
+const JOBS={food:'Finding food',wood:'Chopping wood',haul:'Carrying water home in jugs',dig:'Digging a tunnel',bridge:'Building a bridge',pave:'Paving a road',house:'Building a house',well:'Digging a well',farm:'Planting a field',granary:'Building a granary',dock:'Building a dock',wall:'Building a palisade',temple:'Building a temple',travel:'Walking to a new home',roam:'Wandering'};
 function taskText(p){
   const T=p.task;if(!T)return 'Thinking';
   if(T.k==='work'&&T.job){const J=T.job;if(J.type==='food'){return{hunt:'Hunting deer',berry:'Picking berries',berry2:'Picking berries',fish:'Going fishing',fish2:'Fishing',harvest:'Harvesting the field',harvest2:'Harvesting the field',home:'Bringing food home',none:'Looking for food'}[J.st]||'Looking for food'}
@@ -1242,22 +1460,46 @@ function taskText(p){
   if(T.k==='eat'&&T.st==='none')return 'Hungry, and can find no food';
   return ACTS[T.k]||'Busy';
 }
-function selectPerson(p){sel=p;follow=!!p;renderInfo()}
+let lastInfo='',infoPress=false;
+function selectPerson(p){sel=p;follow=!!p;lastInfo='';infoPress=false;renderInfo()}
 function bar(lbl,v,col){return `<div class="bar"><span>${lbl}</span><i><b style="width:${Math.round(clamp(v,0,100))}%;background:${v<25?'var(--bad)':v<50?'var(--acc)':col||'var(--good)'}"></b></i></div>`}
 function renderInfo(){
   const el=$('info');if(!sel||sel.dead){el.style.display='none';return}
   const p=sel,t=p.town;el.style.display='block';
-  el.innerHTML=`<h3><span class="dot" style="background:${p.shirt}"></span>${esc(p.name)}</h3>
+  const pb=q=>`<button class="pl" data-pid="${q.id}">${esc(q.name)}</button>`;
+  const par=(p.parents||[]).map(byId).filter(Boolean),pt=byId(p.partner),kids=(p.kids||[]).map(byId).filter(Boolean);
+  const fam=[pt?'Partner '+pb(pt):'',par.length?'Parents '+par.map(pb).join(' '):'',kids.length?'Children '+kids.slice(0,4).map(pb).join(' ')+(kids.length>4?' +'+(kids.length-4):''):''].filter(Boolean);
+  const html=`<h3><span class="dot" style="background:${p.shirt}"></span>${esc(fullName(p))}</h3>
   <div class="sub">${p.age<5?'Child':'Adult'}, age ${Math.floor(p.age)} · ${t?esc(t.founded?t.name:'Looking for a home'):'Wanderer'}</div>
-  <div class="sub" style="color:var(--ink)">${esc(taskText(p))}</div>
+  ${(p.traits||[]).length?`<div class="chips">${p.traits.map(k=>`<span class="chip" title="${esc(TRAITS[k][1])}">${esc(TRAITS[k][0])}</span>`).join('')}</div>`:''}
+  ${fam.length?`<div class="fam">${fam.join('<br>')}</div>`:''}
+  <div class="sub" style="color:var(--ink)">${p.sick>0?'<b style="color:var(--bad)">Sick</b> · ':''}${esc(taskText(p))}</div>
   ${bar('Water',p.thirst)}${bar('Food',p.hunger)}${bar('Energy',p.energy)}${bar('Warmth',p.warmth)}${bar('Health',p.health)}
   <div class="row"><button id="iFollow" class="${follow?'on':''}">${follow?'Following':'Follow'}</button><button id="iClose">Close</button></div>`;
-  $('iFollow').onclick=()=>{follow=!follow;renderInfo()};$('iClose').onclick=()=>selectPerson(null);
+  if(html!==lastInfo&&!infoPress){lastInfo=html;el.innerHTML=html}
 }
 
 // ---------- sheet ----------
 let sheetTab=null,pendingScen=null;
-let sheetFocus=null,sheetPress=false,lastTownsHtml='';
+let sheetFocus=null,sheetPress=false,lastTownsHtml='',histFilter='all';
+const TLK={all:'All',birth:'Births',death:'Deaths',idea:'Inventions',family:'Families',village:'Villages',event:'Events',power:'Your powers',build:'Buildings'};
+function historyHtml(){
+  histInit();const H=S.hist,P=H.pop.concat([people.length]),V=H.vil.concat([towns.filter(t=>t.founded).length]);
+  const mx=Math.max(10,...P),n=P.length,Wc=320,Hc=120,X=k=>n<2?Wc:k/(n-1)*Wc,Y=v=>Hc-4-v/mx*(Hc-14);
+  const line=P.map((v,k)=>`${X(k).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
+  const vmx=Math.max(1,...V),vline=V.map((v,k)=>`${X(k).toFixed(1)},${(Hc-4-v/Math.max(8,vmx)*(Hc-14)).toFixed(1)}`).join(' ');
+  const inv=S.tl.filter(e=>e.k==='idea').length;
+  const ev=S.tl.filter(e=>histFilter==='all'||e.k===histFilter).slice(-60).reverse();
+  return `<h4>People over time</h4>
+  <svg viewBox="0 0 ${Wc} ${Hc}" class="chart" role="img" aria-label="Population chart, now ${people.length} people">
+    <line x1="0" y1="${Y(mx)}" x2="${Wc}" y2="${Y(mx)}" class="gl"/><line x1="0" y1="${Y(0)}" x2="${Wc}" y2="${Y(0)}" class="gl"/>
+    <polygon points="0,${Y(0)} ${line} ${X(n-1)},${Y(0)}" class="pa"/><polyline points="${line}" class="pl1"/><polyline points="${vline}" class="pl2"/>
+    <text x="4" y="${Y(mx)+12}" class="ct">${mx} people</text></svg>
+  <div class="lbl"><span>Day 1</span><span><b class="k1">People</b> · <b class="k2">Villages</b></span><span>Day ${S.day+1}</span></div>
+  <div class="stats"><span>Now <b>${people.length}</b></span><span>Villages <b>${towns.filter(t=>t.founded).length}</b></span><span>Born <b>${H.born}</b></span><span>Died <b>${H.died}</b></span><span>Inventions <b>${inv}</b></span></div>
+  <h4>Timeline</h4><div class="seg wrap">${Object.keys(TLK).map(k=>`<button data-hf="${k}" class="${histFilter===k?'on':''}">${TLK[k]}</button>`).join('')}</div>
+  ${ev.length?`<ul class="tl">${ev.map(e=>`<li class="k-${e.k}"><span>Day ${e.d}</span>${esc(e.txt)}</li>`).join('')}</ul>`:'<p>Nothing here yet.</p>'}`;
+}
 function openSheet(tab,focus){sheetTab=tab;sheetFocus=focus??null;lastTownsHtml='';$('sheet').classList.add('open');renderSheet();if(tab==='towns')$('shBody').scrollTop=0}
 function closeSheet(){sheetTab=null;$('sheet').classList.remove('open')}
 const SCEN=[['wall','Mountain wall','A village with water behind a mountain ridge'],['valley','River valley','A wandering band, a river and hills'],['islands','Islands','Land scattered across the sea'],['meadow','Dry meadow','No water anywhere. Paint some in'],['random','Surprise me','A random new world']];
@@ -1277,6 +1519,7 @@ function renderSheet(){
     <h4>Temperature</h4><div class="lbl"><span>Colder</span><span id="tLbl">${S.tempOff>0?'+':''}${S.tempOff}°</span><span>Hotter</span></div><input id="tOff" type="range" min="-15" max="15" step="1" value="${S.tempOff}">
     <h4>Wildlife</h4><div class="lbl"><span>Fewer deer</span><span>More deer</span></div><input id="deer" type="range" min="0" max="2.5" step=".1" value="${S.deerAmt}">
     <div class="seg"><button id="wolfT" class="${S.wolves?'on':''}">Wolves ${S.wolves?'on':'off'}</button></div>
+    <h4>Surprises</h4><div class="seg"><button id="evT" class="${S.events!==false?'on':''}">Surprise events ${S.events!==false?'on':'off'}</button></div>
     <h4>Show on map</h4><div class="seg"><button id="rtT" class="${S.showRoutes?'on':''}">Paths to water</button><button id="plT" class="${S.showPlans?'on':''}">Building plans</button></div>
     <h4>New world</h4><div class="grid">${SCEN.map(s=>`<button data-scen="${s[0]}" class="${pendingScen===s[0]?'on':''}">${s[1]}</button>`).join('')}</div>
     ${pendingScen?`<p>This replaces your current world.</p><div class="row"><button id="scGo" class="on">Start ${esc(SCEN.find(s=>s[0]===pendingScen)[1])}</button><button id="scNo">Keep this one</button></div>`:''}`;
@@ -1284,6 +1527,7 @@ function renderSheet(){
     $('tOff').oninput=e=>{S.tempOff=+e.target.value;$('tLbl').textContent=(S.tempOff>0?'+':'')+S.tempOff+'°';updTop()};
     $('deer').oninput=e=>{S.deerAmt=+e.target.value};
     $('wolfT').onclick=()=>{S.wolves=!S.wolves;if(S.wolves&&!animals.some(a=>a.kind==='wolf'))sprinkle(2,'wolf',i=>ter[i]===FO||ter[i]===G);renderSheet()};
+    $('evT').onclick=()=>{S.events=S.events===false;renderSheet()};
     $('rtT').onclick=()=>{S.showRoutes=!S.showRoutes;renderSheet()};$('plT').onclick=()=>{S.showPlans=!S.showPlans;renderSheet()};
     for(const b of B.querySelectorAll('[data-scen]'))b.onclick=()=>{pendingScen=b.dataset.scen;renderSheet()};
     if(pendingScen){$('scGo').onclick=()=>{const k=pendingScen;pendingScen=null;closeSheet();startScenario(k)};$('scNo').onclick=()=>{pendingScen=null;renderSheet()}}
@@ -1292,8 +1536,8 @@ function renderSheet(){
     const list=sheetFocus!=null?towns.slice().sort((a,b)=>(b.id===sheetFocus)-(a.id===sheetFocus)):towns;
     const html=list.map(t=>{
       const mem=people.filter(p=>p.town===t),wd=WF[t.c];
-      const ideas=['water','food','travel','build','cold'].map(d=>nextTech(t,d)).filter((x,k,a)=>x&&a.indexOf(x)===k);
-      const proj=[];if(hasPlan(t,P_DIG))proj.push(`Tunnel: ${t.pc[P_DIG]} rock tiles left`);if(hasPlan(t,P_BRIDGE))proj.push(`Bridge: ${t.pc[P_BRIDGE]} spans left`);if(hasPlan(t,P_WELL))proj.push('Digging a well');if(hasPlan(t,P_HOUSE))proj.push('Building houses');if(hasPlan(t,P_PAVE))proj.push('Paving trails');if(hasPlan(t,P_FARM))proj.push('Planting fields');
+      const ideas=DOMS.map(d=>nextTech(t,d)).filter((x,k,a)=>x&&a.indexOf(x)===k);
+      const proj=[];if(hasPlan(t,P_DIG))proj.push(`Tunnel: ${t.pc[P_DIG]} rock tiles left`);if(hasPlan(t,P_BRIDGE))proj.push(`Bridge: ${t.pc[P_BRIDGE]} spans left`);if(hasPlan(t,P_WELL))proj.push('Digging a well');if(hasPlan(t,P_HOUSE))proj.push('Building houses');if(hasPlan(t,P_PAVE))proj.push('Paving trails');if(hasPlan(t,P_FARM))proj.push('Planting fields');if(hasPlan(t,P_GRAN))proj.push('Building a granary');if(hasPlan(t,P_DOCK))proj.push('Building a dock');if(hasPlan(t,P_WALL))proj.push(`Palisade: ${t.pc[P_WALL]} posts left`);if(hasPlan(t,P_TEMPLE))proj.push('Building a temple');
       return `<div class="town"${t.id===sheetFocus?' style="outline:2px solid var(--acc)"':''}><h5><span class="dot" style="background:${t.col}"></span>${esc(t.name)}${t.founded?'':' (on the move)'}</h5>
       <div class="stats"><span>People <b>${mem.length}</b>/${t.cap}</span><span>Food <b>${Math.floor(t.food)}</b></span><span>Wood <b>${Math.floor(t.wood)}</b></span><span>Stone <b>${Math.floor(t.stone)}</b></span>${has(t,'pottery')?`<span>Water jugs <b>${Math.floor(t.water)}</b></span>`:''}</div>
       <div class="stats">${!t.founded?'':wd===Infinity?'<span class="warn">No way to reach water</span>':`<span>Walk to water <b>${Math.round(wd)}</b> steps</span>`}</div>
@@ -1303,18 +1547,26 @@ function renderSheet(){
       ${t.log.length?`<ul class="log">${t.log.map(l=>`<li>${esc(l)}</li>`).join('')}</ul>`:''}
       <div class="row"><button data-go="${t.c}">Go there</button></div></div>`}).join('');
     if(html!==lastTownsHtml){lastTownsHtml=html;B.innerHTML=html}
+  }else if(sheetTab==='hist'){
+    const html=historyHtml();if(html!==lastTownsHtml){lastTownsHtml=html;B.innerHTML=html}
   }else{
     B.innerHTML=`<h4>Watching</h4><p>Villagers get thirsty, hungry, tired and cold, and decide for themselves what to do about it. Tap a villager to see what they are thinking and follow them. The dashed line from each village shows the way its people walk to water.</p>
-    <h4>Shaping the world</h4><p>Tap Land at the bottom, pick mountains, water, forests, hills, plains, sand or berries, and drag on the map to paint. Size changes the brush, and Undo takes back your last strokes. Life drops in people, deer and wolves, and Powers holds lightning. Drag with two fingers to move and pinch to zoom, or tap Look to move with one finger. Tap a village to see how it is doing.</p>
-    <h4>How they solve problems</h4><p>Busy routes wear into trails, and trails are faster. Struggles give them ideas: long walks for water lead to clay jugs, then picks for tunnels, wells and blasting powder. Hunger leads to spears, fishing and farming. Crowding sends settlers off to found new villages. If water is cut off completely, they drink rain, dig through, or leave to find water.</p>
+    <h4>Shaping the world</h4><p>Tap Land at the bottom, pick mountains, water, forests, hills, plains, sand or berries, and drag on the map to paint. Size changes the brush, and Undo takes back your last strokes. Life drops in people, deer and wolves. Powers holds lightning, rain clouds, blessings, plague, floods and earthquakes: pick one and tap the map. Drag with two fingers to move and pinch to zoom, or tap Look to move with one finger. Tap a village to see how it is doing.</p>
+    <h4>How they solve problems</h4><p>Busy routes wear into trails, and trails are faster. Struggles give them ideas: long walks for water lead to clay jugs, then picks for tunnels, wells and blasting powder. Hunger leads to spears, fishing and farming. Crowding sends settlers off to found new villages. If water is cut off completely, they drink rain, dig through, or leave to find water. Spoiling food leads to granaries, wolf attacks to palisades, fishing to boats, and big villages build temples.</p>
+    <h4>Families</h4><p>Villagers pair up and have children, who play near their parents and take after them. Each person has one or two traits, like Brave or Lazy, that change how they live. Tap a name on a person's card to jump to their family.</p>
+    <h4>History</h4><p>The History tab charts how many people there are and keeps a timeline of births, deaths, inventions and surprises. Turn surprise events off in World.</p>
     <h4>Try this</h4><p>In Mountain wall, close the gap at the bottom of the ridge with the Mountain tool and watch what they do. Or paint a river through the middle of a village.</p>
     <h4>Time</h4><p>Use the arrows at the top to slow down or speed up time, and the pause button to freeze it. Your world is saved in this browser as you play.</p>`;
   }
 }
 for(const b of $('tabs').querySelectorAll('[data-tab]'))b.onclick=()=>openSheet(b.dataset.tab);
-$('shBody').addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-go]');if(!b)return;const c=+b.dataset.go;cam.x=c%W+.5;cam.y=((c/W)|0)+.5;cam.z=Math.max(cam.z,14);follow=false;closeSheet()});
+$('shBody').addEventListener('click',e=>{const h=e.target.closest&&e.target.closest('[data-hf]');if(h){histFilter=h.dataset.hf;lastTownsHtml='';renderSheet();return}
+  const b=e.target.closest&&e.target.closest('[data-go]');if(!b)return;const c=+b.dataset.go;cam.x=c%W+.5;cam.y=((c/W)|0)+.5;cam.z=Math.max(cam.z,14);follow=false;closeSheet()});
 $('sheet').addEventListener('pointerdown',()=>{sheetPress=true});
-for(const ev of['pointerup','pointercancel'])addEventListener(ev,()=>{setTimeout(()=>{sheetPress=false},250)});
+$('info').addEventListener('pointerdown',()=>{infoPress=true});
+$('info').addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button');infoPress=false;if(!b)return;
+  if(b.id==='iFollow'){follow=!follow;lastInfo='';renderInfo()}else if(b.id==='iClose')selectPerson(null);else if(b.dataset.pid){const q=byId(+b.dataset.pid);if(q)selectPerson(q)}});
+for(const ev of['pointerup','pointercancel'])addEventListener(ev,()=>{setTimeout(()=>{sheetPress=false;infoPress=false},250)});
 $('shClose').innerHTML=ic('close');$('shClose').onclick=closeSheet;
 
 // ---------- top bar ----------
@@ -1342,7 +1594,8 @@ function serialize(){
   const A=ARR(),arr={};for(const k in A)arr[k]=b64(A[k]);
   return {v:1,S:{...S},arr,towns:towns.map(t=>({...t,hf:null,route:null})),
     people:people.map(p=>({...p,town:towns.indexOf(p.town),task:null,path:null,nx:-1,act:p.act==='sleep'?'':p.act})),
-    animals:animals.map(a=>({...a,target:null})),graves,cam:{...cam}};
+    animals:animals.map(a=>({...a,target:null})),graves,cam:{...cam},clouds,
+    arr2:S.floods>0?{floodT:b64(floodT),floodOrig:b64(floodOrig)}:null};
 }
 function deserialize(d){
   if(!d||d.v!==1||!d.arr)return false;
@@ -1351,10 +1604,12 @@ function deserialize(d){
   berry=unb64(d.arr.berry,Float32Array);woodA=unb64(d.arr.woodA,Float32Array);fish=unb64(d.arr.fish,Float32Array);fire=unb64(d.arr.fire,Float32Array);burn=unb64(d.arr.burn,Float32Array);
   plan=unb64(d.arr.plan,Uint8Array);planTown=unb64(d.arr.planTown,Int16Array);struct=unb64(d.arr.struct,Uint8Array);structTown=unb64(d.arr.structTown,Int16Array);
   crop=unb64(d.arr.crop,Float32Array);cropSt=unb64(d.arr.cropSt,Uint8Array);prog=unb64(d.arr.prog,Float32Array);houseLvl=unb64(d.arr.houseLvl,Uint8Array);berrySt=unb64(d.arr.berrySt,Uint8Array);
-  Object.assign(S,d.S);S.shake=0;S.flash=0;
+  S.hist=null;S.tl=null;S.lastEvent=0;S.coldSnap=0;Object.assign(S,d.S);S.shake=0;S.flash=0;histInit();if(S.events===undefined)S.events=true;
   towns=d.towns.map(t=>({...t,hf:new Float32Array(N).fill(Infinity),wd:t.wd??Infinity}));
-  people=d.people.map(p=>({...p,town:towns[p.town]||null,task:null,path:null}));
-  animals=d.animals;graves=(d.graves||[]).filter(g=>g&&g.t>0).slice(-80);particles=[];strikes=[];bombs=[];
+  people=d.people.map(p=>({...p,town:towns[p.town]||null,task:null,path:null,fam:p.fam||pick(FAM),traits:p.traits||rollTraits(),parents:p.parents||[],kids:p.kids||[],partner:p.partner??null,sick:p.sick||0,immune:p.immune||0}));
+  animals=d.animals;graves=(d.graves||[]).filter(g=>g&&g.t>0).slice(-80);particles=[];strikes=[];bombs=[];clouds=Array.isArray(d.clouds)?d.clouds:[];
+  floodT=new Float32Array(N);floodOrig=new Uint8Array(N);
+  if(d.arr2){try{const a=unb64(d.arr2.floodT,Float32Array),b=unb64(d.arr2.floodOrig,Uint8Array);if(a.length===N&&b.length===N){floodT=a;floodOrig=b}}catch(_){}}else S.floods=0;
   for(const t of towns)if(t.wd===null)t.wd=Infinity;
   Object.assign(cam,d.cam||{});
   computeFields();redrawAll();return true;
@@ -1382,11 +1637,11 @@ function frame(now){
   if(started&&!S.paused){acc+=rdt*S.speed/SEC_PER_HOUR;let n=0;const t0=performance.now();while(acc>=STEP&&n<80&&(n<6||performance.now()-t0<14)){step(STEP);acc-=STEP;n++}if(acc>STEP*8)acc=STEP*8}
   if(fieldsDirty){dirtyTimer-=rdt;if(dirtyTimer<=0)computeFields()}
   render(rdt);
-  uiT-=rdt;if(uiT<=0){uiT=.3;updTop();if(sel)renderInfo();if(sheetTab==='towns'&&!sheetPress&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#sheet')))renderSheet()}
+  uiT-=rdt;if(uiT<=0){uiT=.3;updTop();if(sel)renderInfo();if((sheetTab==='towns'||sheetTab==='hist')&&!sheetPress&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#sheet')))renderSheet()}
   saveT+=rdt;if(started&&saveT>20){saveT=0;save()}
   requestAnimationFrame(frame);
 }
-globalThis.__pv={S,step,get people(){return people},get towns(){return towns},get animals(){return animals},genWall,genValley,genIslands,genMeadow,computeFields,render,WF:()=>WF,ter:()=>ter,plan:()=>plan,applyPaint:(x,y,t)=>{const o=tool;tool=t;paintAt(x,y);afterPaint();tool=o},cam,startScenario,serialize,deserialize,idx,MO,WA,TU,RU,setStarted:v=>{started=v},undo,strokeStart,strokeEnd,tapAt,get graves(){return graves},get sheetFocus(){return sheetFocus},get undoCount(){return UNDO.length},die};
+globalThis.__pv={S,step,get people(){return people},get towns(){return towns},get animals(){return animals},genWall,genValley,genIslands,genMeadow,computeFields,render,WF:()=>WF,ter:()=>ter,plan:()=>plan,applyPaint:(x,y,t)=>{const o=tool;tool=t;paintAt(x,y);afterPaint();tool=o},cam,startScenario,serialize,deserialize,idx,MO,WA,TU,RU,setStarted:v=>{started=v},undo,strokeStart,strokeEnd,tapAt,get graves(){return graves},get sheetFocus(){return sheetFocus},get undoCount(){return UNDO.length},die,godPower,eventsDay,historyHtml,renderInfo,renderSheet,openSheet,buildTools,get clouds(){return clouds},floodT:()=>floodT,struct:()=>struct,select:p=>{sel=p},hourly};
 addEventListener("resize",()=>{resize();clampCam()});
 // boot
 resize();buildTools();updTop();

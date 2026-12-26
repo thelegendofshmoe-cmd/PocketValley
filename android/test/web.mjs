@@ -1,0 +1,24 @@
+// Checks the web version's Copy my world and paste box in real Chrome.   node android/test/web.mjs shots/
+import {spawn} from 'node:child_process';import http from 'node:http';import fs from 'node:fs';import path from 'node:path';import zlib from 'node:zlib';
+const root=path.resolve(import.meta.dirname,'../..'),shots=process.argv[2];let bad=0;const ok=(n,v,x='')=>{if(!v)bad++;console.log(v?'pass':'FAIL',n,x)},wait=ms=>new Promise(r=>setTimeout(r,ms));
+const T={'.html':'text/html','.js':'text/javascript'};
+http.createServer((q,r)=>{const f=path.join(root,q.url==='/'?'index.html':path.basename(q.url));fs.existsSync(f)?r.writeHead(200,{'content-type':T[path.extname(f)]||'text/plain'}).end(fs.readFileSync(f)):r.writeHead(404).end()}).listen(8123);
+const c=spawn('google-chrome',['--headless=new','--no-sandbox','--remote-debugging-port=9444','--window-size=390,844','--use-angle=swiftshader','--enable-unsafe-swiftshader','--user-data-dir=/tmp/webprofile','http://localhost:8123/'],{stdio:'ignore'});
+let t;for(let i=0;i<60&&!t;i++){await wait(500);try{t=(await (await fetch('http://127.0.0.1:9444/json')).json()).find(x=>x.url.includes('8123'))}catch(_){}}
+const ws=new WebSocket(t.webSocketDebuggerUrl);await new Promise(r=>ws.onopen=r);let seq=0;const calls=new Map(),errs=[];
+ws.onmessage=m=>{const d=JSON.parse(m.data);if(d.id)calls.get(d.id)(d);else if(d.method==='Runtime.exceptionThrown')errs.push(d.params.exceptionDetails.exception?.description)};
+const cdp=(method,params={})=>new Promise((r,j)=>{const id=++seq;calls.set(id,d=>d.error?j(Error(d.error.message)):r(d.result));ws.send(JSON.stringify({id,method,params}))});
+const js=async e=>{const r=await cdp('Runtime.evaluate',{expression:e,awaitPromise:true,returnByValue:true,userGesture:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description);return r.result.value};
+await cdp('Runtime.enable');await cdp('Page.enable');await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:2,mobile:true});await cdp('Browser.grantPermissions',{permissions:['clipboardReadWrite','clipboardSanitizedWrite']});await wait(2500);
+const shot=async n=>fs.writeFileSync(`${shots}/${n}.png`,Buffer.from((await cdp('Page.captureScreenshot')).data,'base64'));await shot('web-1-start');
+const old=zlib.gunzipSync(fs.readFileSync(new URL('./old-world.json.gz',import.meta.url))).toString(),want=JSON.parse(old);
+await js(`localStorage.setItem('pocket-valley-v1',${JSON.stringify(old)})`);await cdp('Page.reload');await wait(3000);
+await js(`document.getElementById('cont').click()`);ok('an existing save still opens',await js('__pv.people.length')===want.people.length,want.people.length+' people');
+await js(`document.getElementById('bMenu').click()`);await js(`document.querySelector('#mvW [data-mv=copy]').click()`);await wait(1500);
+ok('Copy my world works',/copied/.test(await js(`document.getElementById('mvW').textContent`)));const code=await js('navigator.clipboard.readText()');ok('and the code is on the clipboard',code.startsWith('PV1:'),code.length+' characters');
+await js(`document.getElementById('mvW').scrollIntoView({block:'end'})`);await wait(400);await shot('web-2-copy');
+await js(`localStorage.clear()`);await js('__pv.S.paused=true;document.getElementById("shClose").click()');
+await js(`document.getElementById('bMenu').click()`);await js(`document.querySelector('#mvW [data-mv=bring]').click()`);await js(`document.getElementById('mvBox').focus()`);await cdp('Input.insertText',{text:code});await wait(1500);
+ok('the paste box reads it',await js('!!document.querySelector("[data-mv=go]")'),await js(`document.querySelector('#mvW p').textContent`));
+await js(`document.querySelector('[data-mv=go]').click()`);await wait(1000);ok('and opens it',await js('__pv.people.length')>=want.people.length-3&&await js(`!!localStorage.getItem('pocket-valley-v1')`));await shot('web-3-opened');
+ok('no errors',!errs.length,errs.join(' | '));console.log(bad?`${bad} failed`:'all passed');c.kill();process.exit(bad?1:0);

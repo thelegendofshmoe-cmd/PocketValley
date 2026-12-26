@@ -1,0 +1,75 @@
+# Builds the Android app, tries it on emulated phones, and signs it when the SIGNING_PHRASE secret is there.
+# The finished app is on the run's page as "Pocket-Valley-app".
+name: Android app
+on:
+  push:
+    branches: [main, android-app]
+    paths-ignore: ['README.md']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          mkdir -p out shots
+          android/build.sh out/unsigned.apk
+          android/build.sh out/v1.apk debug
+          VERSION_CODE=2 android/build.sh out/v2.apk debug
+          # the test copies get a key that is made here and thrown away
+          keytool -genkeypair -keystore test.jks -storepass testtest -alias t -keyalg RSA -keysize 2048 -validity 30 -dname CN=test 2>/dev/null
+          bt=$(ls -d $ANDROID_HOME/build-tools/3[4-9].* | sort -V | tail -1)
+          for v in v1 v2; do $bt/apksigner sign --ks test.jks --ks-pass pass:testtest out/$v.apk; done
+          $bt/aapt2 dump badging out/unsigned.apk | head -8
+      - name: Try the web version
+        run: node android/test/web.mjs shots
+      - uses: actions/upload-artifact@v4
+        with: {name: build, path: out/}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: web-shots, path: shots/}
+      - name: Sign
+        env:
+          SIGNING_PHRASE: ${{ secrets.SIGNING_PHRASE }}
+        run: |
+          if [ -z "$SIGNING_PHRASE" ]; then echo "::notice::No SIGNING_PHRASE secret yet, so there is no app to install from this run."; exit 0; fi
+          mkdir app; android/sign.sh out/unsigned.apk app/Pocket-Valley.apk; cp android/signing-cert.pem app/
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('app/*.apk') != ''
+        with: {name: Pocket-Valley-app, path: app/}
+  try:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: {api: [30, 35]}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {name: build, path: out}
+      - name: Start an emulated phone
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm; sleep 1
+          sm=$ANDROID_HOME/cmdline-tools/latest/bin
+          $sm/sdkmanager --install "emulator" "system-images;android-${{ matrix.api }};google_apis;x86_64" </dev/null | tail -2
+          echo no | $sm/avdmanager create avd -n phone -k "system-images;android-${{ matrix.api }};google_apis;x86_64" -d pixel_5
+          nohup $ANDROID_HOME/emulator/emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 >emu.log 2>&1 &
+          timeout 400 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
+          sleep 15; adb shell svc wifi disable; adb shell svc data disable; adb shell input keyevent 82
+          adb shell getprop ro.build.version.release
+      - name: Try the app
+        run: mkdir shots; node android/test/device.mjs out/v1.apk out/v2.apk shots
+      - if: always()
+        run: adb logcat -d >shots/logcat.txt || true; tail -5 emu.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "phone-shots-${{ matrix.api }}", path: shots/}

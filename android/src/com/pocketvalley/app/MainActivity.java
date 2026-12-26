@@ -1,0 +1,238 @@
+package com.pocketvalley.app;
+
+import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.pm.ApplicationInfo;
+import android.graphics.Color;
+import android.graphics.Insets;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.util.AtomicFile;
+import android.view.WindowInsets;
+import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.TextView;
+
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/** Pocket Valley: shows the game files packed inside the app, and keeps the world in a file on the phone. */
+public class MainActivity extends Activity {
+    // A made-up address that Google reserves for apps' own files. Nothing here ever goes online.
+    static final String HOST = "appassets.androidplatform.net";
+    static final String START = "https://" + HOST + "/index.html";
+    static final int PANEL = 0xff203d37;
+    static final Object FILE_LOCK = new Object();
+    static final ExecutorService DISK = Executors.newSingleThreadExecutor();
+
+    FrameLayout root;
+    WebView web;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        root = new FrameLayout(this);
+        root.setBackgroundColor(PANEL);
+        setContentView(root);
+        fitScreen();
+        openGame();
+    }
+
+    /** Keeps the game clear of the status bar, the navigation bar, the camera hole and the keyboard. */
+    void fitScreen() {
+        if (Build.VERSION.SDK_INT < 30) return; // older Android does this by itself
+        getWindow().setDecorFitsSystemWindows(false);
+        WindowManager.LayoutParams lp = getWindow().getAttributes();
+        lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+        getWindow().setAttributes(lp);
+        root.setOnApplyWindowInsetsListener((v, all) -> {
+            Insets in = all.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+            v.setPadding(in.left, in.top, in.right, in.bottom);
+            return WindowInsets.CONSUMED;
+        });
+    }
+
+    void openGame() {
+        boolean debug = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+        try {
+            WebView.setWebContentsDebuggingEnabled(debug);
+            web = new WebView(this);
+        } catch (RuntimeException e) {
+            TextView t = new TextView(this);
+            t.setTextColor(Color.WHITE);
+            t.setPadding(48, 96, 48, 48);
+            t.setTextSize(18);
+            t.setText("Pocket Valley needs Android System WebView. Update or turn it on in the Play Store, then open the game again.");
+            root.addView(t);
+            return;
+        }
+        web.setBackgroundColor(PANEL);
+        web.setOverScrollMode(WebView.OVER_SCROLL_NEVER);
+        web.setHorizontalScrollBarEnabled(false);
+        web.setVerticalScrollBarEnabled(false);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setTextZoom(100); // the tool bar is laid out for the game's own text size
+        web.setWebViewClient(new GameFiles());
+        web.addJavascriptInterface(new Bridge(), "PVApp");
+        root.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        web.loadUrl(START);
+    }
+
+    /** Hands the page its files from inside the app, and nothing else. */
+    class GameFiles extends WebViewClient {
+        @Override
+        public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest rq) {
+            Uri u = rq.getUrl();
+            String path = u.getPath();
+            if (HOST.equals(u.getHost()) && path != null && !path.contains("..")) {
+                try {
+                    return new WebResourceResponse(type(path), "utf-8", 200, "OK",
+                            Collections.singletonMap("Cache-Control", "no-store"), getAssets().open("www" + path));
+                } catch (IOException e) {
+                    // not one of the game's files
+                }
+            }
+            return new WebResourceResponse("text/plain", "utf-8", 404, "Not found",
+                    Collections.<String, String>emptyMap(), new ByteArrayInputStream(new byte[0]));
+        }
+
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest rq) {
+            return true; // the game is one page, so there is nowhere to go
+        }
+
+        @Override
+        public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
+            // Android can stop the page to free memory. Open the game again; the world is in its file.
+            root.removeView(v);
+            v.destroy();
+            web = null;
+            openGame();
+            return true;
+        }
+    }
+
+    static String type(String path) {
+        if (path.endsWith(".html")) return "text/html";
+        if (path.endsWith(".js")) return "text/javascript";
+        if (path.endsWith(".css")) return "text/css";
+        if (path.endsWith(".woff2")) return "font/woff2";
+        if (path.endsWith(".png")) return "image/png";
+        if (path.endsWith(".jpg")) return "image/jpeg";
+        if (path.endsWith(".svg")) return "image/svg+xml";
+        if (path.endsWith(".json")) return "application/json";
+        return "application/octet-stream";
+    }
+
+    /** What the game can ask of the phone (window.PVApp in game.js and move.js). */
+    class Bridge {
+        final AtomicFile file = new AtomicFile(new File(getFilesDir(), "world.json"));
+        final ClipboardManager clip = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+
+        @JavascriptInterface
+        public void save(String world) {
+            DISK.execute(() -> {
+                synchronized (FILE_LOCK) {
+                    FileOutputStream out = null;
+                    try {
+                        // written beside the old file and swapped in only once it is whole
+                        out = file.startWrite();
+                        out.write(world.getBytes(StandardCharsets.UTF_8));
+                        file.finishWrite(out);
+                    } catch (IOException e) {
+                        file.failWrite(out);
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public String load() {
+            synchronized (FILE_LOCK) {
+                try {
+                    return new String(file.readFully(), StandardCharsets.UTF_8);
+                } catch (IOException e) {
+                    return null; // no world yet
+                }
+            }
+        }
+
+        @JavascriptInterface
+        public boolean copy(String text) {
+            try {
+                clip.setPrimaryClip(ClipData.newPlainText("Pocket Valley world", text));
+                return true;
+            } catch (RuntimeException e) {
+                return false; // too big for this phone's clipboard
+            }
+        }
+
+        @JavascriptInterface
+        public String paste() {
+            try {
+                ClipData d = clip.getPrimaryClip();
+                return d == null || d.getItemCount() == 0 ? "" : String.valueOf(d.getItemAt(0).coerceToText(MainActivity.this));
+            } catch (RuntimeException e) {
+                return "";
+            }
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        if (web != null) web.evaluateJavascript("globalThis.__pvSave&&__pvSave()", null);
+        super.onPause();
+    }
+
+    @Override
+    protected void onStop() {
+        if (web != null) web.onPause();
+        super.onStop();
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (web != null) web.onResume();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (web != null) {
+            root.removeView(web);
+            web.destroy();
+        }
+        super.onDestroy();
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        if (web == null) {
+            super.onBackPressed();
+            return;
+        }
+        web.evaluateJavascript("!!(globalThis.__pvBack&&__pvBack())", closed -> {
+            if (!"true".equals(closed)) moveTaskToBack(true);
+        });
+    }
+}

@@ -1,0 +1,88 @@
+// Drives the real app on an emulator that has no connection: adb for taps and buttons, the WebView's debug port to look inside.
+//   node android/test/device.mjs v1-debug.apk v2-debug.apk shots/
+import {execFileSync as run} from 'node:child_process';
+import fs from 'node:fs';import zlib from 'node:zlib';
+const [v1,v2,shots]=process.argv.slice(2),PKG='com.pocketvalley.app';let bad=0;
+const adb=(...a)=>run('adb',a,{maxBuffer:1e9}).toString(),sh=c=>adb('shell',c),wait=ms=>new Promise(r=>setTimeout(r,ms));
+const ok=(n,v,x='')=>{if(!v)bad++;console.log(v?'pass':'FAIL',n,x)};
+const until=async(f,ms=30000)=>{const t=Date.now();for(;;){let v;try{v=await f()}catch(_){}if(v)return v;if(Date.now()-t>ms)return v;await wait(400)}};
+const shot=n=>fs.writeFileSync(`${shots}/${n}.png`,run('adb',['exec-out','screencap','-p'],{maxBuffer:1e9}));
+const pid=()=>{try{return sh(`pidof ${PKG}`).trim()}catch(_){return ''}};
+const world=()=>{try{return JSON.parse(adb('exec-out','run-as',PKG,'cat','files/world.json'))}catch(_){return null}};
+const front=()=>/ResumedActivity.*com\.pocketvalley\.app/.test(sh('dumpsys activity activities'));
+let ws,seq=0,errs=[];const calls=new Map();
+async function look(){ // connect to the page inside the app
+  if(ws)try{ws.close()}catch(_){}
+  const p=await until(pid);adb('forward','tcp:9333',`localabstract:webview_devtools_remote_${p}`);
+  const t=await until(async()=>(await (await fetch('http://127.0.0.1:9333/json')).json()).find(t=>/index\.html/.test(t.url)),60000);
+  if(!t)throw Error('no page in the app');
+  ws=new WebSocket(t.webSocketDebuggerUrl);await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j});
+  ws.onmessage=m=>{const d=JSON.parse(m.data);if(d.id){calls.get(d.id)?.(d);calls.delete(d.id)}else if(d.method==='Runtime.exceptionThrown')errs.push(d.params.exceptionDetails.exception?.description||d.params.exceptionDetails.text)};
+  await cdp('Runtime.enable');await until(()=>js('!!globalThis.__pv'),60000);
+}
+const cdp=(method,params={})=>new Promise((r,j)=>{const id=++seq;calls.set(id,d=>d.error?j(Error(d.error.message)):r(d.result));ws.send(JSON.stringify({id,method,params}))});
+const js=async e=>{const r=await cdp('Runtime.evaluate',{expression:e,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value};
+async function tap(sel){ // a real touch on the screen, where the page says the thing is
+  const at=await js(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});if(!e)return null;e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return [(r.left+r.width/2)*devicePixelRatio,(r.top+r.height/2)*devicePixelRatio]})()`);
+  if(!at)throw Error('nothing to tap: '+sel);await wait(300);
+  const o=offset();sh(`input tap ${Math.round(at[0]+o[0])} ${Math.round(at[1]+o[1])}`);await wait(900);
+}
+function offset(){ // where the page starts on the screen, below the status bar
+  sh('uiautomator dump /sdcard/u.xml >/dev/null 2>&1 || true');const x=sh('cat /sdcard/u.xml');const m=/class="android\.webkit\.WebView"[^>]*bounds="\[(\d+),(\d+)\]/.exec(x);if(m)last=[+m[1],+m[2]];return last}
+let last=[0,0];
+const start=()=>{sh(`am start -W -n ${PKG}/.MainActivity`)},key=k=>{sh(`input keyevent ${k}`)};
+const day=()=>js('__pv.S.day*24+__pv.S.time');
+
+adb('install','-r',v1);sh('logcat -c');
+ok('asks for no permissions',!/android\.permission\.INTERNET/.test(sh(`dumpsys package ${PKG}`)));
+let online=true;try{sh('ping -c1 -W2 8.8.8.8')}catch(_){online=false}ok('phone is offline',!online);
+start();await look();await wait(6000);shot('1-start');
+ok('opens offline',await js('document.getElementById("start").style.display!=="none"'));
+ok('draws in 3D',await js('__pv.in3()'),await js('navigator.userAgent.match(/Chrome.[0-9.]+/)[0]'));
+ok('has its own font',await js('document.fonts.load("600 16px Fredoka").then(f=>f.length>0&&f[0].status==="loaded")'));
+ok('offers to bring a world',await js('!!document.querySelector("#mvS [data-mv=bring]")'));
+
+await tap('#scen [data-s=valley]');ok('a world starts',await js('__pv.people.length>0&&document.getElementById("start").style.display==="none"'));
+const t0=await day();await wait(5000);ok('time moves',await day()>t0);shot('2-valley');
+await js('window.samepage=1');
+
+await tap('#bMenu');ok('World sheet opens',await js('document.getElementById("sheet").classList.contains("open")'));shot('3-world-sheet');
+key(4);await wait(900);ok('back closes the sheet',!await js('document.getElementById("sheet").classList.contains("open")')&&front());
+await tap('[data-cat=land]');ok('tool row opens',await js('document.getElementById("tray").classList.contains("open")'));key(4);await wait(900);ok('back closes the tool row',!await js('document.getElementById("tray").classList.contains("open")')&&front());
+key(4);await wait(2500);ok('back then leaves the game',!front());
+let w=world();ok('leaving saves the world',w&&w.people.length>0,w?JSON.stringify(w).length+' bytes':'');
+start();await wait(2000);ok('coming back carries on where it was',front()&&await js('window.samepage===1&&document.getElementById("start").style.display==="none"'));
+
+sh('settings put system accelerometer_rotation 0');sh('settings put system user_rotation 1');await wait(3500);shot('4-sideways');
+ok('turns sideways without restarting',await js('innerWidth>innerHeight&&window.samepage===1'),await js('innerWidth+"x"+innerHeight'));
+ok('everything still fits',await js('[...document.querySelectorAll("#top button,#tools button")].every(b=>{const r=b.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&r.top>=0&&r.bottom<=innerHeight+1})'));
+sh('settings put system user_rotation 0');await wait(3000);shot('5-upright');
+ok('and turns back',await js('innerWidth<innerHeight&&window.samepage===1'));
+
+// stopped by Android while it was in the background
+key(3);await wait(2500);w=world();sh(`am force-stop ${PKG}`);await wait(800);start();await look();await wait(2500);
+await tap('#cont');const p1=await js('__pv.people.length'),d1=await day();
+ok('Continue brings the world back',p1===w.people.length&&Math.abs(d1-(w.S.day*24+w.S.time))<8,`${p1} people`);
+// killed while playing: at most the last 20 seconds or so are lost
+await wait(24000);sh(`am force-stop ${PKG}`);await wait(500);ok('a sudden stop leaves a whole save',!!world()?.people.length&&world().S.day*24+world().S.time>=d1-1);
+
+// a grown world from the web page, through the phone's clipboard
+start();await look();await wait(1500);
+const old=zlib.gunzipSync(fs.readFileSync(new URL('./old-world.json.gz',import.meta.url)));const code='PV1:'+zlib.gzipSync(old).toString('base64');
+await js('window.code=""');for(let i=0;i<code.length;i+=50000)await js(`void(window.code+=${JSON.stringify(code.slice(i,i+50000))})`);
+ok('clipboard takes a world',await js('PVApp.copy(window.code)'),code.length+' characters');
+await tap('#mvS [data-mv=bring]');await wait(1500);ok('asks before replacing',await js('!!document.querySelector("[data-mv=go]")'),await js('document.querySelector("#mvS p").textContent'));shot('6-bring');
+await tap('[data-mv=go]');await wait(2500);const want=JSON.parse(old);
+ok('the web world opens',await js('__pv.people.length')>=want.people.length-3&&await js('__pv.S.day')>=want.S.day,`${want.people.length} people, day ${want.S.day+1}`);await wait(5000);shot('7-brought-world');
+await js('__pvSave()');await wait(1500);ok('and is saved in the app',world()?.S.day>=want.S.day);
+await tap('#bMenu');await tap('#mvW [data-mv=copy]');await wait(1500);ok('copies a world out',await js('PVApp.paste().startsWith("PV1:")&&PVApp.paste().length>50000'));
+ok('  and it reads back',await js('__pv.M.readCode(PVApp.paste()).then(d=>d.people.length===__pv.people.length)'));key(4);key(4);
+// frame time on a software-drawn emulator says little about a phone, so this is only noted
+console.log('info: frames in 5 s',await js('new Promise(r=>{let n=0,t=performance.now();const f=()=>{n++;performance.now()-t<5000?requestAnimationFrame(f):r(n)};f()})'));
+
+// a newer version over the old one
+key(3);await wait(2500);const b=world();adb('install','-r',v2);await wait(1000);ok('updates over the old version',/versionCode=2\b/.test(sh(`dumpsys package ${PKG}`)));
+start();await look();await wait(2000);await tap('#cont');ok('and the world is still there',await js('__pv.people.length')===b.people.length&&await js('__pv.S.day')>=b.S.day,`${b.people.length} people`);
+ok('no errors in the page',!errs.length,errs.slice(0,3).join(' | '));
+ok('no crash',!/FATAL EXCEPTION|ANR in com\.pocketvalley/.test(sh('logcat -d')));
+console.log(bad?`${bad} failed`:'all passed');process.exit(bad?1:0);

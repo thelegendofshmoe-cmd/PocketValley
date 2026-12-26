@@ -1488,7 +1488,7 @@ function viewKeys(rdt){
   if(held.has('arrowleft')||held.has('a'))x+=m;if(held.has('arrowright')||held.has('d'))x-=m;if(held.has('arrowup')||held.has('w'))y+=m;if(held.has('arrowdown')||held.has('s'))y-=m;
   if(x||y){follow=false;V.pan(cam.x,cam.y,x,y,0)}
 }
-addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key===' '){e.preventDefault();togglePause()}if(e.key==='+'||e.key==='=')faster();if(e.key==='-')slower();if(!e.ctrlKey&&!e.metaKey&&!e.altKey)held.add(e.key.toLowerCase())});
+addEventListener('keydown',e=>{if(/^(INPUT|TEXTAREA)$/.test(e.target.tagName))return;if(e.key===' '){e.preventDefault();togglePause()}if(e.key==='+'||e.key==='=')faster();if(e.key==='-')slower();if(!e.ctrlKey&&!e.metaKey&&!e.altKey)held.add(e.key.toLowerCase())});
 addEventListener('keyup',e=>held.delete(e.key.toLowerCase()));addEventListener('blur',()=>held.clear());
 function orbitHint(){try{if(localStorage.getItem('pocket-valley-3d-hint'))return;localStorage.setItem('pocket-valley-3d-hint','1')}catch(_){return}
   setTimeout(()=>{if(in3())notify('Now in 3D: drag the round compass button to spin and tilt, or twist two fingers','look')},1500)}
@@ -1557,7 +1557,7 @@ function historyHtml(){
   <h4>Timeline</h4><div class="seg wrap">${Object.keys(TLK).map(k=>`<button data-hf="${k}" class="${histFilter===k?'on':''}">${TLK[k]}</button>`).join('')}</div>
   ${ev.length?`<ul class="tl">${ev.map(e=>`<li class="k-${e.k}"><span>Day ${e.d}</span>${esc(e.txt)}</li>`).join('')}</ul>`:'<p>Nothing here yet.</p>'}`;
 }
-function openSheet(tab,focus){sheetTab=tab;sheetFocus=focus??null;lastTownsHtml='';$('sheet').classList.add('open');renderSheet();if(tab==='towns')$('shBody').scrollTop=0}
+function openSheet(tab,focus){sheetTab=tab;if(M)M.reset();sheetFocus=focus??null;lastTownsHtml='';$('sheet').classList.add('open');renderSheet();if(tab==='towns')$('shBody').scrollTop=0}
 function closeSheet(){sheetTab=null;$('sheet').classList.remove('open')}
 const SCEN=[['wall','Mountain wall','A village with water behind a mountain ridge'],['valley','River valley','A wandering band, a river and hills'],['islands','Islands','Land scattered across the sea'],['meadow','Dry meadow','No water anywhere. Paint some in'],['random','Surprise me','A random new world']];
 function startScenario(k){
@@ -1580,7 +1580,8 @@ function renderSheet(){
     <h4>Surprises</h4><div class="seg"><button id="evT" class="${S.events!==false?'on':''}">Surprise events ${S.events!==false?'on':'off'}</button></div>
     <h4>Show on map</h4><div class="seg"><button id="rtT" class="${S.showRoutes?'on':''}">Paths to water</button><button id="plT" class="${S.showPlans?'on':''}">Building plans</button>${V?`<button id="v3T" class="${S.flat?'':'on'}">3D view</button>`:''}</div>
     <h4>New world</h4><div class="grid">${SCEN.map(s=>`<button data-scen="${s[0]}" class="${pendingScen===s[0]?'on':''}">${s[1]}</button>`).join('')}</div>
-    ${pendingScen?`<p>This replaces your current world.</p><div class="row"><button id="scGo" class="on">Start ${esc(SCEN.find(s=>s[0]===pendingScen)[1])}</button><button id="scNo">Keep this one</button></div>`:''}`;
+    ${pendingScen?`<p>This replaces your current world.</p><div class="row"><button id="scGo" class="on">Start ${esc(SCEN.find(s=>s[0]===pendingScen)[1])}</button><button id="scNo">Keep this one</button></div>`:''}${M?M.sheet():''}`;
+    if(M)M.draw($('mvW'));
     for(const b of B.querySelectorAll('[data-wx]'))b.onclick=()=>{S.wxMode=b.dataset.wx;if(S.wxMode!=='auto')S.weather=S.wxMode;else rollWeather();renderSheet();updTop()};
     $('tOff').oninput=e=>{S.tempOff=+e.target.value;$('tLbl').textContent=(S.tempOff>0?'+':'')+S.tempOff+'°';updTop()};
     $('deer').oninput=e=>{S.deerAmt=+e.target.value};
@@ -1615,7 +1616,7 @@ function renderSheet(){
     <h4>Families</h4><p>Villagers pair up and have children, who play near their parents and take after them. Each person has one or two traits, like Brave or Lazy, that change how they live. Tap a name on a person's card to jump to their family.</p>
     <h4>History</h4><p>The History tab charts how many people there are and keeps a timeline of births, deaths, inventions and surprises. Turn surprise events off in World.</p>
     <h4>Try this</h4><p>In Mountain wall, close the gap at the bottom of the ridge with the Mountain tool and watch what they do. Or paint a river through the middle of a village.</p>
-    <h4>Time</h4><p>Use the arrows at the top to slow down or speed up time, and the pause button to freeze it. Your world is saved in this browser as you play.</p>`;
+    <h4>Time</h4><p>Use the arrows at the top to slow down or speed up time, and the pause button to freeze it. Your world is saved ${APP?'on this phone':'in this browser'} as you play.</p>`;
   }
 }
 for(const b of $('tabs').querySelectorAll('[data-tab]'))b.onclick=()=>openSheet(b.dataset.tab);
@@ -1673,18 +1674,20 @@ function deserialize(d){
   Object.assign(cam,d.cam||{});
   computeFields();redrawAll();return true;
 }
-const KEY='pocket-valley-v1';
-function save(){try{const s=JSON.stringify(serialize());localStorage.setItem(KEY,s)}catch(_){}}
-function loadSaved(){try{const s=localStorage.getItem(KEY);return s?JSON.parse(s):null}catch(_){return null}}
+const KEY='pocket-valley-v1',APP=globalThis.PVApp||null; // PVApp is there only inside the Android app, which keeps the world in its own file
+function save(){try{const s=JSON.stringify(serialize());if(APP)APP.save(s);else localStorage.setItem(KEY,s)}catch(_){}}
+function loadSaved(){try{const s=APP?APP.load():localStorage.getItem(KEY);return s?JSON.parse(s):null}catch(_){return null}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&started)save()});
 
 // ---------- start screen ----------
 let started=false;
+const M=globalThis.PVMove?PVMove({serialize,deserialize,started:()=>started,hasWorld:()=>started||!!loadSaved(),
+  opened(){UNDO.length=0;stroke=null;started=true;$('start').style.display='none';selectPerson(null);closeSheet();buildTools();updTop();save();if(V)orbitHint()}}):null; // move.js
 function showStart(){
   $('start').style.display='flex';
   $('scen').innerHTML=SCEN.map(s=>`<button data-s="${s[0]}">${s[1]}<small>${s[2]}</small></button>`).join('');
   for(const b of $('scen').querySelectorAll('button'))b.onclick=()=>{$('start').style.display='none';started=true;startScenario(b.dataset.s)};
-  const sv=loadSaved();
+  const sv=loadSaved();if(M)M.draw($('mvS'));
   if(sv)$('contRow').innerHTML='<button id="cont" class="on">Continue my world</button>';
   if(sv)$('cont').onclick=()=>{if(deserialize(sv)){$('start').style.display='none';started=true;updTop();if(V)orbitHint()}else $('contRow').innerHTML='<p>That save could not be opened. Pick a new world.</p>'};
 }
@@ -1701,7 +1704,12 @@ function frame(now){
   saveT+=rdt;if(started&&saveT>20){saveT=0;save()}
   requestAnimationFrame(frame);
 }
-globalThis.__pv={S,step,get people(){return people},get towns(){return towns},get animals(){return animals},genWall,genValley,genIslands,genMeadow,computeFields,render,WF:()=>WF,ter:()=>ter,plan:()=>plan,applyPaint:(x,y,t)=>{const o=tool;tool=t;paintAt(x,y);afterPaint();tool=o},cam,startScenario,serialize,deserialize,idx,MO,WA,TU,RU,setStarted:v=>{started=v},undo,strokeStart,strokeEnd,tapAt,get graves(){return graves},get sheetFocus(){return sheetFocus},get undoCount(){return UNDO.length},die,godPower,eventsDay,historyHtml,renderInfo,renderSheet,openSheet,buildTools,get clouds(){return clouds},floodT:()=>floodT,struct:()=>struct,select:p=>{sel=p},hourly,get V(){return V},in3,get sel(){return sel},set tool(v){tool=v},get tool(){return tool},frame};
+// the phone's back button closes whatever is open and returns true, or false when there is nothing left to close
+globalThis.__pvBack=()=>{if(!started)return false;
+  if(sheetTab){if(pendingScen||(M&&M.busy)){pendingScen=null;M&&M.reset();renderSheet()}else closeSheet();return true}
+  if(sel){selectPerson(null);return true}if(openCat){openCat=null;buildTools();return true}return false};
+globalThis.__pvSave=()=>{if(started)save()};
+globalThis.__pv={M,S,step,get people(){return people},get towns(){return towns},get animals(){return animals},genWall,genValley,genIslands,genMeadow,computeFields,render,WF:()=>WF,ter:()=>ter,plan:()=>plan,applyPaint:(x,y,t)=>{const o=tool;tool=t;paintAt(x,y);afterPaint();tool=o},cam,startScenario,serialize,deserialize,idx,MO,WA,TU,RU,setStarted:v=>{started=v},undo,strokeStart,strokeEnd,tapAt,get graves(){return graves},get sheetFocus(){return sheetFocus},get undoCount(){return UNDO.length},die,godPower,eventsDay,historyHtml,renderInfo,renderSheet,openSheet,buildTools,get clouds(){return clouds},floodT:()=>floodT,struct:()=>struct,select:p=>{sel=p},hourly,get V(){return V},in3,get sel(){return sel},set tool(v){tool=v},get tool(){return tool},frame};
 addEventListener("resize",()=>{resize();clampCam()});
 // boot
 resize();

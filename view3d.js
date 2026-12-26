@@ -330,6 +330,18 @@ const SHAPES={};
   s('spear').box(0,0,0,.035,.035,.7,'#a8703f',0).box(0,-.015,.38,.08,.06,.14,'#dfe8f0',0,.3);s('rocket').box(0,-.05,0,.12,.12,.36,'#e5533d',0).ball(0,.01,.24,.07,.07,.12,'#fff2b0',5);s('lavaball').ball(0,0,0,.2,.2,.2,'#ffae3a',5,1);
   const cr2=s('crater');cr2.cyl(0,-.5,0,1.15,.62,.75,14,'#5a4a42',0,false).cyl(0,.17,0,.62,.52,.05,14,'#7a5a48',0,false);for(let k=0;k<14;k++){const a=k/14*6.283,b=(k+1)/14*6.283;cr2.tri([0,.12,0],[Math.cos(b)*.56,.14,Math.sin(b)*.56],[Math.cos(a)*.56,.14,Math.sin(a)*.56],'#ff7a2e',5)}
  }
+ // ruins. The same buildings gone gray, dark and mossy, then broken ones, then low walls
+ const age=(n,k=.45,cut=9)=>{const q=s('old_'+n);for(const v of SHAPES[n].v){const w=v.slice(),up=v[4]>.6?.55:v[1]<.25?.4:.12,g=(w[6]+w[7]+w[8])/3;if(w[9]===2){w[6]=.09;w[7]=.1;w[8]=.1}else{if(w[9]===1&&n!=='hut3'&&n!=='hut4')w[6]=w[7]=w[8]=.5;const m=[.34,.43,.24],b=[.5,.49,.45];for(let c=0;c<3;c++){let x=w[6+c]*(1-k)+(b[c]*.5+g*.45)*k;w[6+c]=(x*(1-up)+m[c]*up)*.86}}w[9]=0;w[1]=Math.min(w[1],cut);q.v.push(w)}};
+ for(const n of['hut0','hut1','hut2','hut3','hut4','gran','temple','market','hall','palace','stone','tower','post'])age(n);
+ const MS='#5f7d42',MD='#4d6a38',ivy=(q,x,z,h,w=.16)=>q.box(x,-.05,z,w,h,.05,MD,0,.6).box(x+.04,h*.4,z,w*.7,h*.45,.07,MS,0,.5);
+ {const q=s('ruinw');q.box(0,-.12,0,.78,.16,.64,'#5a5140',0).box(0,.03,0,.66,.02,.52,'#5d6b40',0);for(const[x,z,h]of[[-.36,-.28,.75],[.36,-.28,.5],[-.36,.28,.42],[.36,.28,.66]])q.box(x,-.1,z,.08,h,.08,'#6b5138',0).box(x,h-.12,z,.1,.04,.1,MS,0);
+  q.box(0,-.05,-.29,.7,.3,.05,'#7d6246',0).box(-.19,.24,-.29,.32,.2,.05,'#745a40',0).box(-.37,-.05,.0,.05,.26,.5,'#7a5f44',0).box(.22,-.05,.29,.24,.34,.05,'#7a5f44',0);
+  q.at(.02,.1,.02,.7).box(0,0,0,.07,.07,.86,'#54402c',0).at(-.08,.17,-.02,2.2).box(0,0,0,.06,.06,.7,'#604a34',0).home();ivy(q,-.24,-.32,.42);q.ball(.18,.05,.1,.13,.07,.11,MS,0).ball(-.2,.05,.16,.1,.06,.1,MD,0)}
+ {const q=s('ruins');q.box(0,-.15,0,.86,.2,.72,'#8b867b',0).box(0,.05,0,.68,.02,.54,'#5d6b40',0);for(const[x,z,w,d,h]of[[-.3,-.31,.22,.1,.72],[-.08,-.31,.24,.1,.5],[.14,-.31,.2,.1,.32],[.33,-.31,.18,.1,.62],[-.38,-.12,.1,.3,.44],[-.38,.18,.1,.3,.26],[.38,-.1,.1,.34,.36],[.38,.2,.1,.22,.54],[-.25,.31,.3,.1,.3],[.28,.31,.26,.1,.4]])q.box(x,-.1,z,w,h+.1,d,(x*10|0)%2?'#a39c8f':'#969085',0).box(x,h-.02,z,w*1.02,.05,d*1.05,h>.4?MS:'#8d877b',0);
+  q.box(.1,.02,.08,.16,.12,.14,'#9c968a',0,.8).box(-.12,.02,.0,.12,.09,.13,'#8d877b',0,.8).box(.02,.02,-.14,.1,.1,.1,'#a39c8f',0,.7).box(.16,-.15,.46,.16,.12,.13,'#8f897d',0,.8);ivy(q,-.28,-.37,.6);ivy(q,.38,.26,.4,.12);ivy(q,-.44,.1,.24,.12);q.ball(-.2,.06,.12,.12,.07,.12,MS,0)}
+ {const q=s('ruinl');for(const[x,z,w,d,h]of[[-.27,-.3,.32,.11,.22],[.2,-.3,.3,.11,.12],[-.36,.05,.11,.36,.14],[.36,-.05,.11,.3,.2],[-.16,.3,.3,.11,.1],[.3,.28,.18,.13,.17]])q.box(x,-.12,z,w,h+.12,d,'#8e887c',0,.95).box(x,h-.01,z,w*.98,.045,d*1.02,MS,0,.8);
+  q.box(.08,-.06,.04,.17,.15,.14,'#969085',0,.8).box(-.13,-.06,-.08,.12,.11,.12,'#878175',0,.8).ball(.02,.02,-.12,.16,.07,.12,MD,0).ball(.2,.02,.16,.13,.06,.12,MS,0).ball(-.2,.01,.14,.11,.05,.1,MS,0)}
+ s('rubble').box(-.12,-.06,.1,.2,.2,.18,'#969085',0,.8).box(.13,-.06,-.06,.22,.16,.2,'#8a8478',0,.8).box(.05,-.06,.25,.13,.12,.12,'#a39c8f',0,.7).ball(-.02,.02,-.18,.15,.07,.1,MS,0);
  s('grave').box(0,-.05,0,.2,.24,.06,'#9a958d',0).box(0,.18,0,.16,.06,.06,'#a5a098',0,.6,1);
  s('bomb').cyl(0,0,0,.11,.11,.22,8,'#c0392b',0).cyl(.04,.22,0,.015,.015,.09,4,'#3a2a1a',0).ball(.04,.33,0,.05,.05,.05,'#ffe16a',5);
  s('flame').cyl(0,0,0,.24,.17,.3,6,'#ff6a1a',6,false).cyl(0,.3,0,.17,0,.62,6,'#ff8a2a',6).cyl(0,.05,0,.15,.1,.3,5,'#ffc93c',6,false).cyl(0,.35,0,.1,0,.36,5,'#ffe06a',6);
@@ -612,21 +624,35 @@ function turn(m,to,rdt,sp){let e=(to-m.yaw)%6.2832;if(e>3.1416)e-=6.2832;if(e<-3
 const ACT={dig:1,chop:2,build:3,farm:4,fish:5,rain:6,warm:7,sleep:8,play:9,drink:10,eat:10,fill:12,hunt:11,pick:12};
 const LOOK={jug:1,log:2,meat:3,berry:4,fish:5,grain:6,stone:7,charge:8};
 const bubbles=[];
+function ruin(i,s,k,cx,cy,lod){ // an empty building: gone gray, then broken open, then low walls
+  const h=hash(i),yaw=((h*4)|0)*1.571+(k>1?(hash(i+3)-.5)*.3:0),l=A.houseLvl[i];
+  if(s===S_PART)return;
+  if(s===S_WALL){const x=i%W,y=(i/W)|0,id=A.structTown[i];if(k>1&&h<(k>2?.5:.25)){add('rubble',cx,cy,h*6,1);return}
+    if(!l){add('old_post',cx,cy,h,k>1?.72:1);return}let n=0;for(let d=0;d<8;d++){const X=x+DX[d],Y=y+DY[d];if(!inb(X,Y))continue;const j=Y*W+X;if(A.struct[j]!==S_WALL||A.structTown[j]!==id||!A.houseLvl[j]||k>1&&hash(j)<(k>2?.5:.25))continue;if(d>3){const a=y*W+X,b=Y*W+x;if(A.struct[a]===S_WALL||A.struct[b]===S_WALL)continue}n++;
+      if(d===0||d===2||d===4||d===6)put(lists,'old_stone',cx,(gy(cx,cy)+gy(X+.5,Y+.5))/2-(k>1?.3*hash(i+d):0),cy,Math.atan2(DX[d],DY[d]),1,1,Math.hypot(DX[d],DY[d]),0,ONE,1)}
+    if(n!==2||(x*7+y*5)%6===0)add('old_tower',cx,cy,h,1,0,ONE,k>1?-.35*h:0);return}
+  if(s===S_TEMPLE){add('old_temple',cx,cy,0,1.12*lod,0,ONE,k>2?-.16*lod:0);return}
+  if(s===S_HALL){if(k===1)add(l?'old_palace':'old_hall',cx+.5,cy+.5,0,1.05*Math.min(lod,1.4));else add('ruins',cx+.5,cy+.5,yaw,2.1);return}
+  if(s===S_MARKET){if(k===1)add('old_market',cx+.5,cy+.5,0,1.05*Math.min(lod,1.3));else for(const[a,b]of[[0,0],[1,1]])add(k===2?'ruinw':'ruinl',cx+a,cy+b,yaw+a,.8);return}
+  if(k===1)add(s===S_GRAN?'old_gran':'old_hut'+l,cx,cy,yaw,Math.min(lod,1.25)*.98);
+  else add(k===3?'ruinl':s===S_HOUSE&&l>1?'ruins':'ruinw',cx,cy,yaw,(k===3?.9+.2*hash(i+5):l>2?1.12:.98)*Math.min(lod,1.25))}
 function gather(rdt,na){
   for(const k in lists)lists[k].n=0;for(const k in ghosts)ghosts[k].n=0;for(const k in bodies)bodies[k].n=0;sprN=0;lineN=0;bubbles.length=0;seenT++;
   const {struct,houseLvl,plan,fire,ter,prog,structTown,towns}=A,z=cam.z,T=A.time(),night=na/.55,big=clamp(10/(z*.64),1,2.5),lod=clamp(9/z,1,1.7),near=z>=9;
   const R=viewRadius()+3,vis=(x,y)=>Math.abs(x-cam.x)<R&&Math.abs(y-cam.y)<R;
   const fires=[],byC=new Map();for(const t of towns)byC.set(t.c,t);
   const gx0=Math.max(0,Math.ceil(cam.x-R)),gx1=Math.min(W,cam.x+R),gy0=Math.max(0,Math.ceil(cam.y-R)),gy1=Math.min(H,cam.y+R);
+  const look=A.ruins.look;
   for(let y=gy0;y<gy1;y++)for(let x=gx0;x<gx1;x++){const i=y*W+x,s=struct[i],p=plan[i];
     if(fire[i]>0){fires.push(i);if(vis(x,y)){add('flame',x+.5,y+.5,0,.85,i);if(ter[i]===FO)add('flame',x+.3,y+.68,1,.6,i+3);sprite(x+.5,gy(x+.5,y+.5)+.5,y+.5,1.5,[1,.5,.15],.35+.35*night,0,1);if(!A.paused&&Math.random()<rdt*5)smoke(x+.5,y+.5,.9)}}
     if(!s&&!p)continue;if(!vis(x,y))continue;const cx=x+.5,cy=y+.5;
+    const gone=structTown[i]<-1?look(i):0;if(gone&&s!==S_DOCK&&s!==S_WELL&&s!==S_DRY){ruin(i,s,gone,cx,cy,lod);continue}
     if(s===S_HOUSE){const t=A.townById(structTown[i]);let yaw=0;if(t){const dx=t.c%W-x,dy=((t.c/W)|0)-y;yaw=Math.abs(dx)>Math.abs(dy)?(dx>0?1.57:-1.57):dy>0?0:3.14}else yaw=((hash(i)*4)|0)*1.57;
       const l=houseLvl[i];add('hut'+l,cx,cy,yaw,(l>2?Math.min(lod,1.25):lod)*.98,hash(i*3)<.85?1:0,l>2?TINT[(hash(i*7)*TINT.length)|0]:ONE);if(night>.3)sprite(cx+Math.sin(yaw)*.42,gy(cx,cy)+.25,cy+Math.cos(yaw)*.42,.55,[1,.72,.32],.4*night,0,1);
       if(l>=2&&near&&!A.paused&&Math.random()<rdt*.8)smoke(cx+Math.cos(yaw)*.26,cy-Math.sin(yaw)*.26,[0,0,1.1,1.5,2][l],.5)}
     else if(s===S_CENTER){const t=byC.get(i);if(t)centre(t,cx,cy,lod,night)}
     else if(s===S_GRAN)add('gran',cx,cy,hash(i)*6,lod);
-    else if(s===S_DOCK){const w=A.waterAdj4(i);let yaw=0;if(w>=0){const dx=w%W-x,dy=((w/W)|0)-y;yaw=Math.atan2(dx,dy);const bx=cx+dx*1.05+dy*.55,by=cy+dy*1.05+dx*.55;put(lists,'boat',bx,WL+.03+Math.sin(T*1.7+i)*.03,by,yaw+Math.sin(T*.6+i)*.12,lod,lod,lod,0,ONE,1)}put(lists,'dock',cx,.14,cy,yaw,1,1,1,0,ONE,1)}
+    else if(s===S_DOCK){const w=A.waterAdj4(i);let yaw=0;if(w>=0){const dx=w%W-x,dy=((w/W)|0)-y;yaw=Math.atan2(dx,dy);if(gone<2){const bx=cx+dx*1.05+dy*.55,by=cy+dy*1.05+dx*.55;put(lists,'boat',bx,WL+.03+Math.sin(T*1.7+i)*.03,by,yaw+Math.sin(T*.6+i)*.12,lod,lod,lod,0,ONE,1)}}put(lists,'dock',cx,.14,cy,yaw,1,1,1,0,ONE,1)}
     else if(s===S_MARKET)add('market',x+1,y+1,0,1.05*Math.min(lod,1.3));
     else if(s===S_HALL){const t=A.townById(structTown[i]),k=1.05*Math.min(lod,1.4),l=houseLvl[i],dz=l?0:.35;add(l?'palace':'hall',x+1,y+1,0,k,hash(i*3)<.9?1:0);const f=t?col(A.flagCol(t)):ONE;put(lists,'flag',x+1,gy(x+1,y+1)+(l?2.15:2.1)*k,y+1+dz*k,.3,.8*k,.62*k,.8*k,0,f,1);
       if(night>.3)sprite(x+1,gy(x+1,y+1)+.6,y+1.8,1.6,[1,.75,.35],.35*night,0,1)}
@@ -903,17 +929,21 @@ function overlay(rdt,na){
     if(cap){ctx.fillStyle='#ffd84a';ctx.beginPath();const a=X+6,b=Y+5;ctx.moveTo(a,b+9);ctx.lineTo(a-1,b+1);ctx.lineTo(a+3,b+4.5);ctx.lineTo(a+6,b);ctx.lineTo(a+9,b+4.5);ctx.lineTo(a+13,b+1);ctx.lineTo(a+12,b+9);ctx.fill()}
     ctx.fillStyle='#fff';ctx.fillText(t.name,p[0]+e/2,Y+14.5);
     if(A.WF[t.c]===Infinity)A.drawDropScreen(X+w+10,Y+10,Math.max(7,Math.min(12,z*.35)),'#ff6b5b',true);if(t.bulb>0)A.drawBulb(X-12,Y+10,9)}
+  if(z>=11)for(const r of A.ruins.shown()){const x=r.c%W+.5,y=((r.c/W)|0)+.5,p=project(x,gy(x,y)+1.2,y);if(!p||p[0]<-60||p[0]>CWp+60||p[1]<-20||p[1]>CHp+20)continue;
+    const n=A.ruins.title(r);ctx.font='500 13px Fredoka, system-ui, sans-serif';const w=ctx.measureText(n).width,X=p[0]-w/2,Y=p[1]-16;if(labelBox.some(q=>X<q.x+q.w+4&&X+w+4>q.x&&Y<q.y+q.h+2&&Y+18>q.y))continue;
+    labelBox.push({x:X,y:Y,w,h:18,ruin:r});ctx.lineJoin='round';ctx.lineWidth=3.5;ctx.strokeStyle='rgba(20,32,26,.6)';ctx.strokeText(n,p[0],Y+13);ctx.fillStyle='rgba(228,232,214,.9)';ctx.fillText(n,p[0],Y+13)}
   if(S.showLands!==false)for(const r of A.borders.spots()){const x=r.spot%W+.5,y=((r.spot/W)|0)+.5,p=project(x,gy(x,y)+1.9*clamp(9/z,1,1.7),y);if(!p||p[0]<-20||p[0]>CWp+20||p[1]<-20||p[1]>CHp+20)continue;
     A.drawTieMark(p[0],p[1]-14,r.g&&r.g.k==='meet'?'':r.st,z<7?.85:1);labelBox.push({x:p[0]-15,y:p[1]-29,w:30,h:30,tie:r})}
   if(S.flash>0){ctx.fillStyle=`rgba(255,255,240,${S.flash})`;ctx.fillRect(0,0,CWp,CHp);S.flash=Math.max(0,S.flash-rdt*2.2)}
 }
 function tap(sx,sy){ // what is under a finger: {person} or {town} or null
-  const onLabel=m=>labelBox.find(q=>sx>=q.x-m&&sx<=q.x+q.w+m&&sy>=q.y-m*1.6&&sy<=q.y+q.h+m);let lab=onLabel(0);if(lab)return lab.tie?{tie:lab.tie}:{town:lab.t};
+  const onLabel=m=>labelBox.find(q=>sx>=q.x-m&&sx<=q.x+q.w+m&&sy>=q.y-m*1.6&&sy<=q.y+q.h+m);let lab=onLabel(0);if(lab)return lab.tie?{tie:lab.tie}:lab.ruin?{ruin:lab.ruin}:{town:lab.t};
   const pr=cam.z<6?Math.max(8,cam.z*3):Math.max(26,cam.z*.5),vr=Math.max(30,cam.z*.9);let best=null,bd=pr;
   for(const p of A.people){if(p.act==='sleep'&&p.inHouse)continue;const m=seen.get(p.id);if(!m)continue;const q=project(m.x,m.h+.35,m.y);if(!q)continue;let d=Math.hypot(q[0]-sx,q[1]-sy);if(p.trip&&m.cart)for(const e of[m.mule,m.cart]){const c=project(e.x,walkY(e.x,e.y)+.3,e.y);if(c)d=Math.min(d,Math.hypot(c[0]-sx,c[1]-sy))}if(d<bd&&!hidden(m.x,m.h+.5,m.y)){bd=d;best=p}}
-  lab=bd>14&&onLabel(7);if(lab)return lab.tie?{tie:lab.tie}:{town:lab.t};
+  lab=bd>14&&onLabel(7);if(lab)return lab.tie?{tie:lab.tie}:lab.ruin?{ruin:lab.ruin}:{town:lab.t};
   let vt=null,vd=vr;for(const t of A.towns){const x=t.c%W+.5,y=((t.c/W)|0)+.5,q=project(x,gy(x,y)+.3,y);if(!q)continue;const d=Math.hypot(q[0]-sx,q[1]-sy);if(d<vd&&!hidden(x,gy(x,y)+.8,y)){vd=d;vt=t}}
-  if(best&&(!vt||bd<=vd))return{person:best};if(vt)return{town:vt};return null;
+  if(best&&(!vt||bd<=vd))return{person:best};if(vt)return{town:vt};
+  const g=pick(sx,sy),r=g[3]&&A.ruins.near(g[0],g[1]);return r?{ruin:r}:null;
 }
 
 // phones drop the 3D context when the app sleeps: build it again when it comes back

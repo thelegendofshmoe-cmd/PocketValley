@@ -13,6 +13,7 @@ Open `index.html` in a browser. It's a few files, kept in the same folder, with 
 - `borders.js`: what neighboring countries think of each other (messengers, alliances, quarrels, joining)
 - `gifts.js`: the gifts that lift one country, and the help or raids that follow
 - `sea.js`: ships, settlers and the second land across the sea
+- `ruins.js`: what happens to a town once everyone is gone, and the settlers who move back in
 - `move.js`: moving a world to another device by copy and paste
 
 Your world is saved in the browser as you play. Worlds saved by older versions still open, with everything where it was in the middle of the map and new land on every side. The old save is kept beside the new one.
@@ -41,6 +42,7 @@ Your world is saved in the browser as you play. Worlds saved by older versions s
 - Countries that touch send people to meet at the border. They may become allies and trade more, or fall out over a piece of land and face each other across it, which can shift the border. Nobody dies in these quarrels, and they make peace in the end. Close allies can join into one country. The Places list shows how neighbors get along and lets you bring them closer, stir up trouble or join them.
 - A gift lifts one country for a while, and what it does with that depends on how it feels about its neighbors. Friends get carts, ideas and healers, and may pass the luck on. Rivals get raiders, who can carry off stores or take a village, and a few people may fall. The Places list shows which way each country leans.
 - A place that knows boats can send a ship with up to 10 settlers to a second land across the sea, and later ships carry people and ideas both ways. Only the land you are looking at moves on; the other rests inside the same save until you sail back.
+- A town that empties stays behind as ruins. Its houses go gray, fall in and become low mossy walls while the forest grows over them. Neighbors carry off some of the stone. Now and then new settlers move in and take up the old name. Ruins are listed under Places, and a tap on one tells you its story.
 - People pair up, have children who take after them, and carry family names. Each person has a trait or two, like brave, lazy or quick.
 - Surprise events come along now and then: good harvests, sickness, wolf packs, wandering families, storms, cold snaps, a falling star or a lone saucer. You can turn them off on the World sheet.
 - The big powers play out on the map. Aliens beam people up and bring most of them home with new ideas, a dragon burns houses until spears drive it off, a volcano leaves a mountain and good soil, and a fallen star leaves iron.

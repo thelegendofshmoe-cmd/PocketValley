@@ -120,7 +120,7 @@ function land(s){
   if(t){if(at<0||!G.pass(at)&&t.hf[at]===Infinity)at=t.c;s.d=at;unload(s.ppl,t,at);t.food+=s.food;t.wood+=s.wood;const x=G.share({tech:s.tech},t);
     const m=(s.town?'A ship brought ':'')+folk(n)+' from '+nameOf(1-Q.at)+' to '+t.name+(x?', and they know '+x.toLowerCase():'');G.notify(m,'ship',t.c);G.tl(m,'land');G.log(t,folk(n)+' came by ship');return t}
   if(at<0)at=G.near((H>>1)*W+(W>>1));let c=s.c>=0&&G.pass(s.c)?s.c:G.site(at);if(c<0)c=at;s.d=at;
-  t=G.town(c,{tech:s.tech});t.food=s.food;t.wood=s.wood;t.kin=s.kin;const nm=s.town&&'New '+s.town.replace(/^New /,'');if(nm&&!G.towns.some(q=>q.name===nm))t.name=nm;
+  t=G.town(c,{tech:s.tech});t.food=s.food;t.wood=s.wood;t.kin=s.kin;const nm=s.town&&'New '+s.town.replace(/^New /,'');if(nm&&!t.old&&!G.towns.some(q=>q.name===nm))t.name=nm;
   unload(s.ppl,t,at);G.fields();const m=folk(n)+' from '+s.town+' stepped ashore'+(Q.at?' in '+Q.name:'');G.notify(m,'flag',at);G.tl(m,'land');return t}
 
 // ---------- once a day ----------

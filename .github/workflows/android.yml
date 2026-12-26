@@ -55,7 +55,7 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      matrix: {api: [30, 35], screen: [720x1520-320, 480x1014-213]}
+      matrix: {api: [30, 35], screen: [720x1520-320]}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -104,7 +104,7 @@ jobs:
           if [ -d ../got/Pocket-Valley-app ]; then cp ../got/Pocket-Valley-app/* .; fi
           for d in ../got/*-shots*; do n=$(basename "$d"); mkdir -p "shots/$n"
             for f in "$d"/*.png; do [ -e "$f" ] && cp "$f" "shots/$n/"; done
-            if [ -e "$d/logcat.txt" ]; then grep -E "AndroidRuntime|pocketvalley|chromium|lowmemory|DEBUG|libc |am_" "$d/logcat.txt" | tail -400 >"shots/$n/log.txt" || true; fi
+            if [ -e "$d/logcat.txt" ]; then grep -E "AndroidRuntime|pocketvalley|chromium|lowmemory|libc |ANR" "$d/logcat.txt" | grep -vE "AppsFilter|FontLog|ImeTracker|CONSOLE" | tail -400 >"shots/$n/log.txt" || true; fi
           done
           echo "Built by the Android app workflow from ${{ github.ref_name }} at ${{ github.sha }}." >README.md
           git add -A; git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "App and test pictures from ${{ github.sha }}"

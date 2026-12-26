@@ -22,6 +22,7 @@ Open `index.html` in a browser. It's four files, `index.html`, `game.js`, `view3
 
 - Villagers invent ideas when they struggle: wells, bridges, roads, farming, warm clothes, granaries, fishing boats, palisades against wolves, temples and more.
 - People pair up, have children who take after them, and carry family names. Each person has a trait or two, like brave, lazy or quick.
+- Long-lived villages grow into cities, cities gather land into countries, and countries send traders to each other.
 - Surprise events come along now and then: good harvests, sickness, wolf packs, wandering families, storms and cold snaps. You can turn them off on the World sheet.
 - The History sheet charts people and villages over time and keeps a timeline of births, deaths, inventions and your own powers.
 

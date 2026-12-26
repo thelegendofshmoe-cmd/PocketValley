@@ -325,6 +325,14 @@ const SHAPES={};
  s('frame').box(0,0,-.43,.92,.05,.06,'#fff',1).box(0,0,.43,.92,.05,.06,'#fff',1).box(-.43,0,0,.06,.05,.8,'#fff',1).box(.43,0,0,.06,.05,.8,'#fff',1);
  const de=s('deck');for(let k=0;k<5;k++)de.box(0,0,-.4+k*.2,.74,.05,.175,k%2?'#a8723f':'#94623a',0);for(const x of[-.37,.37]){de.box(x,-.75,-.36,.07,1.08,.07,'#6b4226',0).box(x,.24,0,.05,.05,1.02,'#7a5230',0).box(x,-.06,0,.07,.06,1.02,'#6b4226',0)}
  s('arch').box(-.42,-.1,0,.1,.95,.12,'#7a5230',0).box(.42,-.1,0,.1,.95,.12,'#7a5230',0).box(0,.85,0,1.02,.11,.14,'#8a5f38',0);
+ // a trader's cart, seen from behind the mule: a deck on two wheels with sides, shafts and the country's pennant
+ const ca=s('cart');ca.box(0,.2,0,.44,.05,.66,'#a8703f',0).box(-.21,.25,0,.04,.12,.66,'#8a5a32',0).box(.21,.25,0,.04,.12,.66,'#8a5a32',0).box(0,.25,-.32,.44,.12,.04,'#8a5a32',0).box(-.15,.22,.58,.03,.03,.56,'#7a5230',0).box(.15,.22,.58,.03,.03,.56,'#7a5230',0);
+ for(const x of[-.27,.27]){ca.at(x,.19,0);for(let k=0;k<8;k++){const a=k*.7854,b=a+.7854,p=(r,q)=>[0,Math.sin(q)*r,Math.cos(q)*r];for(const e of[-.025,.025]){const o=q=>[q[0]+e,q[1],q[2]];const A1=o(p(.19,a)),B1=o(p(.19,b)),A2=o(p(.14,a)),B2=o(p(.14,b));ca.quad(A1,B1,B2,A2,'#4a3020',0).quad(A2,B2,B1,A1,'#4a3020',0)}if(k%2===0){ca.quad(p(.15,a-.1),p(.15,a+.1),p(.02,a+1),p(.02,a-1),'#c9925a',0).quad(p(.02,a-1),p(.02,a+1),p(.15,a+.1),p(.15,a-.1),'#c9925a',0)}}ca.home()}
+ ca.cyl(-.19,.3,-.3,.014,.012,.75,4,'#5a3a22',0).quad([-.19,1.03,-.3],[-.19,1.0,-.62],[-.19,.8,-.6],[-.19,.78,-.3],'#ffffff',1).quad([-.19,.78,-.3],[-.19,.8,-.6],[-.19,1.0,-.62],[-.19,1.03,-.3],'#ffffff',1);
+ s('sack').ball(-.08,.1,0,.1,.12,.1,'#d9bd86',0).ball(.1,.1,.03,.1,.13,.1,'#cfae74',0).ball(.01,.26,.01,.095,.11,.1,'#dcc290',0);
+ const bt=s('tboat');bt.quad([-.3,.36,-.55],[-.15,-.02,-.45],[-.15,-.02,.4],[-.32,.36,.36],'#7a4a2a',0).quad([.15,-.02,-.45],[.3,.36,-.55],[.32,.36,.36],[.15,-.02,.4],'#7a4a2a',0).tri([-.32,.36,.36],[-.15,-.02,.4],[0,.5,.9],'#8a5732',0).tri([.15,-.02,.4],[.32,.36,.36],[0,.5,.9],'#8a5732',0).tri([-.15,-.02,.4],[.15,-.02,.4],[0,.5,.9],'#6b4226',0).quad([-.15,-.02,-.45],[-.3,.36,-.55],[.3,.36,-.55],[.15,-.02,-.45],'#6b4226',0).quad([-.28,.1,.36],[.28,.1,.36],[.27,.1,-.52],[-.27,.1,-.52],'#a8764a',0)
+  .tri([-.3,.33,.36],[.3,.33,.36],[0,.47,.87],'#a8764a',0).tri([.3,.33,.36],[-.3,.33,.36],[0,.47,.87],'#a8764a',0).quad([-.32,.36,.36],[-.27,.1,.36],[-.27,.1,-.52],[-.3,.36,-.55],'#8a5a34',0).quad([.3,.36,-.55],[.27,.1,-.52],[.27,.1,.36],[.32,.36,.36],'#8a5a34',0).quad([.3,.36,-.55],[-.3,.36,-.55],[-.27,.1,-.52],[.27,.1,-.52],'#8a5a34',0)
+  .cyl(0,.08,.2,.026,.018,1.35,5,'#5a3a22',0).tri([0,1.38,.17],[0,.38,.14],[.05,.38,-.52],'#ffffff',1).tri([0,.38,.14],[0,1.38,.17],[.05,.38,-.52],'#ffffff',1).tri([0,1.22,.24],[.03,.4,.72],[0,.4,.26],'#f6f1e4',0).tri([.03,.4,.72],[0,1.22,.24],[0,.4,.26],'#f6f1e4',0);
  // villager
  const pe=s('person');pe.box(-.052,0,0,.078,.22,.09,'#454857',4).box(.052,0,0,.078,.22,.09,'#454857',5).box(-.052,0,.02,.082,.04,.12,'#4f3524',4).box(.052,0,.02,.082,.04,.12,'#4f3524',5)
   .box(0,.18,0,.25,.26,.155,'#ffffff',1,.82).box(0,.2,0,.262,.035,.168,'#6b4a30',0).ball(0,.535,0,.105,.11,.105,'#ffffff',2,0).ball(0,.572,-.018,.112,.092,.112,'#ffffff',3,0)
@@ -350,6 +358,7 @@ const SHAPES={};
  const an=(n,b,d,f)=>{const q=s(n);for(const[x,z,k]of[[-.07,.17,4],[.07,.17,5],[-.07,-.17,5],[.07,-.17,4]])q.box(x,0,z,.045,.27,.05,d,k);f(q,b,d)};
  an('deer','#b07c45','#7c522b',(q,b)=>{q.ball(0,.34,0,.115,.125,.27,b,0).ball(0,.36,-.25,.05,.06,.05,'#f4ead8',0).at(0,.4,.22).box(0,0,0,.08,.22,.09,b,0,.8).home().ball(0,.64,.31,.06,.065,.11,b,0).box(-.065,.68,.24,.05,.03,.03,b,0).box(.065,.68,.24,.05,.03,.03,b,0).box(0,.61,.41,.03,.03,.03,'#2a211a',0);
    for(const m of[-1,1])q.box(m*.045,.69,.27,.018,.15,.018,'#e3d3b0',0).box(m*.085,.77,.27,.075,.017,.017,'#e3d3b0',0).box(m*.12,.77,.27,.016,.09,.016,'#e3d3b0',0)});
+ an('mule','#9a8670','#6f5d4a',(q,b,d)=>{q.ball(0,.35,-.01,.125,.13,.27,b,0).at(0,.4,.2).box(0,0,0,.09,.2,.1,b,0,.85).home().ball(0,.61,.28,.065,.07,.12,b,0).ball(0,.575,.38,.05,.05,.06,'#cbbba3',0).cyl(-.04,.67,.23,.025,.006,.13,4,d,0).cyl(.04,.67,.23,.025,.006,.13,4,d,0).box(0,.47,.17,.03,.17,.07,'#54463a',0).box(0,.2,-.28,.03,.2,.03,d,0).box(0,.42,-.02,.25,.06,.2,'#b5523b',0)});
  an('wolf','#7b8189','#565b62',(q,b,d)=>{q.ball(0,.31,-.02,.105,.11,.27,b,0).ball(0,.35,.17,.115,.12,.12,'#8d939b',0).ball(0,.43,.31,.085,.08,.1,b,0).box(0,.37,.42,.055,.05,.1,'#9aa0a7',0).box(0,.405,.475,.03,.025,.02,'#1c1e22',0).cyl(-.05,.49,.28,.03,0,.09,4,d,0).cyl(.05,.49,.28,.03,0,.09,4,d,0).box(-.035,.45,.395,.02,.018,.01,'#ffe26a',0).box(.035,.45,.395,.02,.018,.01,'#ffe26a',0).box(0,.27,-.3,.06,.1,.14,b,0,.8).box(0,.18,-.36,.055,.13,.07,d,0)});
 }
 
@@ -539,7 +548,7 @@ function put(set,n,x,y,z,yaw,sx,sy,sz,m,q,al){let l=set[n];if(!l)l=set[n]=mk(n);
 const ONE=[1,1,1],TINT=[col('#5a719e'),col('#b5523f'),col('#b5523f'),col('#8a5a44'),col('#5f8a86'),col('#c47a45'),col('#6f5a86')];
 const LOW={hut3:'hut3L',hut4:'hut4L',tower:'towerL',stone:'stoneL',person:'personL'};
 const add=(n,x,z,yaw=0,s=1,m=0,q=ONE,dy=0)=>put(lists,n,x,gy(x,z)+dy,z,yaw,s,s,s,m,q,1);
-const bodies={person:{a:new Float32Array(20*64),n:0},deer:{a:new Float32Array(20*64),n:0},wolf:{a:new Float32Array(20*64),n:0}};
+const bodies={person:{a:new Float32Array(20*64),n:0},deer:{a:new Float32Array(20*64),n:0},wolf:{a:new Float32Array(20*64),n:0},mule:{a:new Float32Array(20*64),n:0}};
 function putBody(k,v){const l=bodies[k];if((l.n+1)*20>l.a.length){const b=new Float32Array(l.a.length*2);b.set(l.a);l.a=b}l.a.set(v,l.n*20);l.n++}
 let spr=new Float32Array(12*256),sprN=0;
 function sprite(x,y,z,s,q,al,hard,glow){if((sprN+1)*12>spr.length){const b=new Float32Array(spr.length*2);b.set(spr);spr=b}const o=sprN*12;sprN++;spr[o]=x;spr[o+1]=y;spr[o+2]=z;spr[o+3]=s;spr[o+4]=hard;spr[o+5]=glow;spr[o+8]=q[0];spr[o+9]=q[1];spr[o+10]=q[2];spr[o+11]=al}
@@ -605,6 +614,7 @@ function gather(rdt,na){
     else if(act===5||act===12||p.act==='drink'){const w=A.waterAdj4(p.ti);if(w>=0&&p.act!=='pick')turn(m,Math.atan2(w%W+.5-m.x,((w/W)|0)+.5-m.y),rdt,8)}
     const s=(p.age<5?.68:1)*big,a=col(p.shirt),b=col(p.skin),c=col(p.hair);
     putBody('person',[m.x,m.h,m.y,m.yaw,s,Math.sin(m.ph)*m.amp,act,p.id%50,a[0],a[1],a[2],p.carry&&act!==8?LOOK[p.carry.look]||0:0,b[0],b[1],b[2],0,c[0],c[1],c[2],0]);
+    if(p.trip)trader(p,m,big,col(A.flagCol(p.town||0)),rdt,T);
     if(A.sel===p){put(ghosts,'ring',m.x,m.h+.05,m.y,T,.42*big,1,.42*big,0,[1,.82,.4],.95)}
     if(p.sick>0){const w=Math.sin(T*4+p.id);sprite(m.x+.1,m.h+.85*s,m.y,.07*big,[.56,.82,.31],.6+.3*w,1,0);sprite(m.x-.08,m.h+(.98+.05*w)*s,m.y+.04,.05*big,[.56,.82,.31],.6,1,0)}
     if(act===5&&near){const sn=Math.sin(m.yaw),cs=Math.cos(m.yaw),X=m.x+cs*.143*s+sn*.62*s,Z=m.y-sn*.143*s+cs*.62*s,x2=X+sn*.16,z2=Z+cs*.16,r=C.r,w=.006*Math.max(1,18/z);strip([X-r[0]*w,m.h+.62*s,Z-r[2]*w],[X+r[0]*w,m.h+.62*s,Z+r[2]*w],[x2-r[0]*w,WL,z2-r[2]*w],[x2+r[0]*w,WL,z2+r[2]*w],[1,1,1],.7)}
@@ -630,6 +640,19 @@ function gather(rdt,na){
     sprite(s.x,g+.4,s.y,4.5,[.8,.86,1],.7*al,0,1)}
   if(A.brushAt){const b=A.brushAt,r=Math.max(.5,b[2]);put(ghosts,'ring',b[0],Math.max(gyFrom(vh,clamp(b[0],0,W),clamp(b[1],0,H)),WL)+.12,b[1],0,r,1,r,0,[1,.95,.7],.9)}
   return fires;
+}
+// the mule walks a little behind the trader and the cart behind the mule, each pulled along by the one in front
+const CARGO={food:'sack',wood:'log',stone:'rock',water:'jug'};
+function pull(m,k,x,y,d){let q=m[k];if(!q||Math.hypot(q.x-x,q.y-y)>d+3)q=m[k]={x:x-Math.sin(m.yaw)*d,y:y-Math.cos(m.yaw)*d,yaw:m.yaw};const dx=x-q.x,dy=y-q.y,l=Math.hypot(dx,dy)||1;if(l>d){q.x=x-dx/l*d;q.y=y-dy/l*d;q.yaw=Math.atan2(dx,dy)}return q}
+function cargo(g,x,h,y,yaw,s,dz){const n=CARGO[g];if(!n)return;const sn=Math.sin(yaw),cs=Math.cos(yaw),at=(a,b,c,r,k)=>put(lists,n,x+(a*cs+b*sn)*s,h+c*s,y+(b*cs-a*sn)*s,yaw+r,k*s,k*s,k*s,0,ONE,1);
+  if(g==='food'){at(0,dz+.14,0,.2,1);at(0,dz-.16,0,2,.95)}else if(g==='wood'){for(let k=0;k<5;k++)at(k<3?(k-1)*.12:(k-3.5)*.12,dz,k<3?0:.1,1.571,1.3)}
+  else if(g==='stone'){at(-.08,dz+.15,0,0,.75);at(.09,dz-.02,0,1,.7);at(-.05,dz-.18,0,2,.7)}else{at(-.1,dz+.17,0,0,1);at(.1,dz+.08,0,1,1);at(-.09,dz-.09,0,2,1);at(.08,dz-.19,0,3,1)}}
+function trader(p,m,big,q,rdt,T){
+  const s=big*1.05,g=p.trip.amt?p.trip.good:'';
+  if(A.ter[clamp(m.y|0,0,H-1)*W+clamp(m.x|0,0,W-1)]===WA){const h=WL+.02+Math.sin(T*1.8+p.id)*.025;put(lists,'tboat',m.x,h,m.y,m.yaw,s*1.1,s*1.1,s*1.1,0,q,1);cargo(g,m.x,h+.1*s,m.y,m.yaw,s*.9,-.3);m.mule=m.cart=null;return}
+  const a=pull(m,'mule',m.x,m.y,.62*s),b=pull(m,'cart',a.x,a.y,.78*s);
+  putBody('mule',[a.x,walkY(a.x,a.y),a.y,a.yaw,s,Math.sin(m.ph*1.1)*m.amp,0,p.id%50,1,1,1,0,1,1,1,0,1,1,1,0]);
+  const h=walkY(b.x,b.y);put(lists,'cart',b.x,h,b.y,b.yaw,s,s,s,0,q,1);cargo(g,b.x,h+.25*s,b.y,b.yaw,s,0);
 }
 function smoke(x,y,h,al=.4){A.particles.push({x,y,h:gy(x,y)+h,vh:.7,vz:rnd(-.1,.15),vx:rnd(.05,.3),vy:0,life:1.8,max:1.8,col:'#b9b6b2',r:.12,g:0,soft:1,grow:1.2,al})}
 function centre(t,x,y,l,night){
@@ -782,7 +805,7 @@ function overlay(rdt,na){
 function tap(sx,sy){ // what is under a finger: {person} or {town} or null
   const onLabel=m=>labelBox.find(q=>sx>=q.x-m&&sx<=q.x+q.w+m&&sy>=q.y-m*1.6&&sy<=q.y+q.h+m);let lab=onLabel(0);if(lab)return{town:lab.t};
   const pr=cam.z<6?Math.max(8,cam.z*3):Math.max(26,cam.z*.5),vr=Math.max(30,cam.z*.9);let best=null,bd=pr;
-  for(const p of A.people){if(p.act==='sleep'&&p.inHouse)continue;const m=seen.get(p.id);if(!m)continue;const q=project(m.x,m.h+.35,m.y);if(!q)continue;const d=Math.hypot(q[0]-sx,q[1]-sy);if(d<bd&&!hidden(m.x,m.h+.5,m.y)){bd=d;best=p}}
+  for(const p of A.people){if(p.act==='sleep'&&p.inHouse)continue;const m=seen.get(p.id);if(!m)continue;const q=project(m.x,m.h+.35,m.y);if(!q)continue;let d=Math.hypot(q[0]-sx,q[1]-sy);if(p.trip&&m.cart)for(const e of[m.mule,m.cart]){const c=project(e.x,walkY(e.x,e.y)+.3,e.y);if(c)d=Math.min(d,Math.hypot(c[0]-sx,c[1]-sy))}if(d<bd&&!hidden(m.x,m.h+.5,m.y)){bd=d;best=p}}
   lab=bd>14&&onLabel(7);if(lab)return{town:lab.t};
   let vt=null,vd=vr;for(const t of A.towns){const x=t.c%W+.5,y=((t.c/W)|0)+.5,q=project(x,gy(x,y)+.3,y);if(!q)continue;const d=Math.hypot(q[0]-sx,q[1]-sy);if(d<vd&&!hidden(x,gy(x,y)+.8,y)){vd=d;vt=t}}
   if(best&&(!vt||bd<=vd))return{person:best};if(vt)return{town:vt};return null;

@@ -1,10 +1,17 @@
 # Pocket Valley
 
-An animated village sim in 3D. You shape the land with mountains, water, forests and more, and tiny villagers live in it, get thirsty and hungry, and invent their own ways around what you do to them.
+An animated village sim in 3D. You shape the land with mountains, water, forests and more, and tiny villagers live in it, get thirsty and hungry, and invent their own ways around what you do to them. Villages that last grow into towns and cities, and cities join into countries that trade with each other.
 
 ## Play
 
-Open `index.html` in a browser. It's three files, `index.html`, `game.js` and `view3d.js` (the 3D view), kept in the same folder, with nothing to install. Your world is saved in the browser as you play.
+Open `index.html` in a browser. It's four files, kept in the same folder, with nothing to install:
+
+- `index.html`: the page itself
+- `game.js`: the simulation, controls and saving
+- `view3d.js`: the 3D view
+- `move.js`: moving a world to another device by copy and paste
+
+Your world is saved in the browser as you play. Worlds saved by older versions still open and get new land on every side.
 
 ## Controls
 
@@ -16,11 +23,14 @@ Open `index.html` in a browser. It's three files, `index.html`, `game.js` and `v
 - **Spin and tilt:** twist two fingers to spin, or drag the round compass button sideways to spin and up or down to tilt. Tap the compass to reset the view.
 - **Mouse and keyboard:** right-drag to spin and tilt, scroll to zoom, WASD or the arrow keys to move, Q and E to spin, R and F to tilt.
 - **Flat map:** turn off **3D view** on the World sheet. The game also uses the flat map by itself where 3D isn't available.
-- Tap a villager to follow them and see their family and traits, or tap a village to see how it's doing.
+- **Overview map:** the map button above the compass shows the whole land. Tap a spot on it to go there.
+- Tap a villager or trader to follow them and see their family and traits, or tap a village to see how it's doing.
 
 ## What happens in the valley
 
 - Villagers invent ideas when they struggle: wells, bridges, roads, farming, warm clothes, granaries, fishing boats, palisades against wolves, temples and more.
+- Villages grow into towns and then cities, with markets, halls and stone walls. Strong cities found countries with a capital, borders and a flag.
+- Once there are two countries, their towns send traders with a mule and cart, or a boat, to swap food, wood, stone and jugs of water. Places running short get help, and steady trade speeds up building and new ideas.
 - People pair up, have children who take after them, and carry family names. Each person has a trait or two, like brave, lazy or quick.
 - Surprise events come along now and then: good harvests, sickness, wolf packs, wandering families, storms and cold snaps. You can turn them off on the World sheet.
 - The History sheet charts people and villages over time and keeps a timeline of births, deaths, inventions and your own powers.

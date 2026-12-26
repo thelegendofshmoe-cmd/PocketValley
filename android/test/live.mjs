@@ -16,7 +16,7 @@ const w=zlib.gunzipSync(fs.readFileSync(new URL('./big-world.json.gz',import.met
 const own=sh(`stat -c %u:%g ${D}`).trim();sh(`mkdir -p ${D}/files && cp /data/local/tmp/w.json ${F} && chown -R ${own} ${D}/files && restorecon -R ${D}/files`);
 const sum=()=>sh(`sha256sum ${F}`).split(' ')[0],before=sum(),kept=()=>sh(`ls ${D}/no_backup/game`);
 ok('without a connection it has only its own game',!kept().includes(now));
-sh('svc wifi enable');sh('svc data enable');ok('phone is online',await until(()=>sh('ping -c1 -W2 8.8.8.8').includes('1 received')));await wait(5000);
+sh('svc wifi enable');sh('svc data enable');ok('phone is online',await until(()=>/VALIDATED/.test(sh('dumpsys connectivity | grep NetworkAgentInfo'))));await wait(5000);
 sh('logcat -c');start();ok('fetches the new game from the real address and opens it',await until(()=>log().includes('Opened update '+now)),log().split('\n').slice(-3).join(' | '));
 await wait(9000);shot('1-updated');ok('  and leaves the world as it was',sum()===before);
 const got=JSON.stringify(sh(`sha256sum ${D}/no_backup/game/${now}/game.js`).split(' ')[0]);console.log('info: game.js on the phone',got);

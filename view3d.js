@@ -337,10 +337,13 @@ const SHAPES={};
  {const q=s('ruinw');q.box(0,-.12,0,.78,.16,.64,'#5a5140',0).box(0,.03,0,.66,.02,.52,'#5d6b40',0);for(const[x,z,h]of[[-.36,-.28,.75],[.36,-.28,.5],[-.36,.28,.42],[.36,.28,.66]])q.box(x,-.1,z,.08,h,.08,'#6b5138',0).box(x,h-.12,z,.1,.04,.1,MS,0);
   q.box(0,-.05,-.29,.7,.3,.05,'#7d6246',0).box(-.19,.24,-.29,.32,.2,.05,'#745a40',0).box(-.37,-.05,.0,.05,.26,.5,'#7a5f44',0).box(.22,-.05,.29,.24,.34,.05,'#7a5f44',0);
   q.at(.02,.1,.02,.7).box(0,0,0,.07,.07,.86,'#54402c',0).at(-.08,.17,-.02,2.2).box(0,0,0,.06,.06,.7,'#604a34',0).home();ivy(q,-.24,-.32,.42);q.ball(.18,.05,.1,.13,.07,.11,MS,0).ball(-.2,.05,.16,.1,.06,.1,MD,0)}
+ {const q=s('burnt');q.box(0,-.12,0,.8,.16,.66,'#3d342c',0);for(const[x,z,h]of[[-.36,-.28,.8],[.36,-.28,.42],[-.36,.28,.36],[.36,.28,.7]])q.box(x,-.1,z,.08,h,.08,'#2f2721',0);q.box(-.1,-.05,-.29,.5,.34,.05,'#5d4835',0).box(-.24,.26,-.29,.24,.2,.05,'#3a2f27',0).box(-.37,-.05,.02,.05,.3,.46,'#54412f',0).box(.24,-.05,.29,.22,.4,.05,'#4a392a',0);
+  q.at(.02,.12,.02,.7).box(0,0,0,.07,.07,.92,'#2b231d',0).at(-.08,.2,-.02,2.2).box(0,0,0,.06,.06,.74,'#372c23',0).at(.12,.08,.1,1.3).box(0,0,0,.05,.05,.6,'#2b231d',0).home();q.ball(.14,.03,.12,.17,.06,.14,'#4a443e',0).ball(-.18,.03,.14,.13,.05,.12,'#57504a',0)}
  {const q=s('ruins');q.box(0,-.15,0,.86,.2,.72,'#8b867b',0).box(0,.05,0,.68,.02,.54,'#5d6b40',0);for(const[x,z,w,d,h]of[[-.3,-.31,.22,.1,.72],[-.08,-.31,.24,.1,.5],[.14,-.31,.2,.1,.32],[.33,-.31,.18,.1,.62],[-.38,-.12,.1,.3,.44],[-.38,.18,.1,.3,.26],[.38,-.1,.1,.34,.36],[.38,.2,.1,.22,.54],[-.25,.31,.3,.1,.3],[.28,.31,.26,.1,.4]])q.box(x,-.1,z,w,h+.1,d,(x*10|0)%2?'#a39c8f':'#969085',0).box(x,h-.02,z,w*1.02,.05,d*1.05,h>.4?MS:'#8d877b',0);
   q.box(.1,.02,.08,.16,.12,.14,'#9c968a',0,.8).box(-.12,.02,.0,.12,.09,.13,'#8d877b',0,.8).box(.02,.02,-.14,.1,.1,.1,'#a39c8f',0,.7).box(.16,-.15,.46,.16,.12,.13,'#8f897d',0,.8);ivy(q,-.28,-.37,.6);ivy(q,.38,.26,.4,.12);ivy(q,-.44,.1,.24,.12);q.ball(-.2,.06,.12,.12,.07,.12,MS,0)}
  {const q=s('ruinl');for(const[x,z,w,d,h]of[[-.27,-.3,.32,.11,.22],[.2,-.3,.3,.11,.12],[-.36,.05,.11,.36,.14],[.36,-.05,.11,.3,.2],[-.16,.3,.3,.11,.1],[.3,.28,.18,.13,.17]])q.box(x,-.12,z,w,h+.12,d,'#8e887c',0,.95).box(x,h-.01,z,w*.98,.045,d*1.02,MS,0,.8);
   q.box(.08,-.06,.04,.17,.15,.14,'#969085',0,.8).box(-.13,-.06,-.08,.12,.11,.12,'#878175',0,.8).ball(.02,.02,-.12,.16,.07,.12,MD,0).ball(.2,.02,.16,.13,.06,.12,MS,0).ball(-.2,.01,.14,.11,.05,.1,MS,0)}
+ {const q=s('broke');for(const v of SHAPES.ruins.v){const w=v.slice();if(w[7]>w[6]*1.04){const g=(w[6]+w[7]+w[8])/3;w[6]=g*.62;w[7]=g*.54;w[8]=g*.48}q.v.push(w)}} // the same walls broken just now: soot where the moss would be
  s('rubble').box(-.12,-.06,.1,.2,.2,.18,'#969085',0,.8).box(.13,-.06,-.06,.22,.16,.2,'#8a8478',0,.8).box(.05,-.06,.25,.13,.12,.12,'#a39c8f',0,.7).ball(-.02,.02,-.18,.15,.07,.1,MS,0);
  s('grave').box(0,-.05,0,.2,.24,.06,'#9a958d',0).box(0,.18,0,.16,.06,.06,'#a5a098',0,.6,1);
  s('bomb').cyl(0,0,0,.11,.11,.22,8,'#c0392b',0).cyl(.04,.22,0,.015,.015,.09,4,'#3a2a1a',0).ball(.04,.33,0,.05,.05,.05,'#ffe16a',5);
@@ -636,6 +639,13 @@ function ruin(i,s,k,cx,cy,lod){ // an empty building: gone gray, then broken ope
   if(s===S_MARKET){if(k===1)add('old_market',cx+.5,cy+.5,0,1.05*Math.min(lod,1.3));else for(const[a,b]of[[0,0],[1,1]])add(k===2?'ruinw':'ruinl',cx+a,cy+b,yaw+a,.8);return}
   if(k===1)add(s===S_GRAN?'old_gran':'old_hut'+l,cx,cy,yaw,Math.min(lod,1.25)*.98);
   else add(k===3?'ruinl':s===S_HOUSE&&l>1?'ruins':'ruinw',cx,cy,yaw,(k===3?.9+.2*hash(i+5):l>2?1.12:.98)*Math.min(lod,1.25))}
+function hit(i,s,cx,cy,lod,rdt,near){ // broken in a war, waiting for repairs
+  const l=A.houseLvl[i],yaw=((hash(i)*4)|0)*1.571+(hash(i+3)-.5)*.3;
+  if(s===S_WALL){add('rubble',cx,cy,hash(i)*6,l?1.25:.8);if(!l)add('old_post',cx,cy,hash(i),.6)}
+  else if(s===S_MARKET){add('burnt',cx,cy,yaw,.85);add('burnt',cx+1,cy+1,yaw+1,.85)}
+  else if(s===S_TEMPLE)add('broke',cx,cy,yaw,1.15*lod);
+  else add(s===S_HOUSE&&l>1?'broke':'burnt',cx,cy,yaw,(l>2?1.12:.98)*Math.min(lod,1.25));
+  if(near&&!A.paused&&Math.random()<rdt*(A.war.fresh(i)?2.2:.12))smoke(cx,cy,.4,.5)}
 function gather(rdt,na){
   for(const k in lists)lists[k].n=0;for(const k in ghosts)ghosts[k].n=0;for(const k in bodies)bodies[k].n=0;sprN=0;lineN=0;bubbles.length=0;seenT++;
   const {struct,houseLvl,plan,fire,ter,prog,structTown,towns}=A,z=cam.z,T=A.time(),night=na/.55,big=clamp(10/(z*.64),1,2.5),lod=clamp(9/z,1,1.7),near=z>=9;
@@ -647,6 +657,7 @@ function gather(rdt,na){
     if(fire[i]>0){fires.push(i);if(vis(x,y)){add('flame',x+.5,y+.5,0,.85,i);if(ter[i]===FO)add('flame',x+.3,y+.68,1,.6,i+3);sprite(x+.5,gy(x+.5,y+.5)+.5,y+.5,1.5,[1,.5,.15],.35+.35*night,0,1);if(!A.paused&&Math.random()<rdt*5)smoke(x+.5,y+.5,.9)}}
     if(!s&&!p)continue;if(!vis(x,y))continue;const cx=x+.5,cy=y+.5;
     const gone=structTown[i]<-1?look(i):0;if(gone&&s!==S_DOCK&&s!==S_WELL&&s!==S_DRY){ruin(i,s,gone,cx,cy,lod);continue}
+    if(!gone&&A.war.broken(i)){hit(i,s,cx,cy,lod,rdt,near);continue}
     if(s===S_HOUSE){const t=A.townById(structTown[i]);let yaw=0;if(t){const dx=t.c%W-x,dy=((t.c/W)|0)-y;yaw=Math.abs(dx)>Math.abs(dy)?(dx>0?1.57:-1.57):dy>0?0:3.14}else yaw=((hash(i)*4)|0)*1.57;
       const l=houseLvl[i];add('hut'+l,cx,cy,yaw,(l>2?Math.min(lod,1.25):lod)*.98,hash(i*3)<.85?1:0,l>2?TINT[(hash(i*7)*TINT.length)|0]:ONE);if(night>.3)sprite(cx+Math.sin(yaw)*.42,gy(cx,cy)+.25,cy+Math.cos(yaw)*.42,.55,[1,.72,.32],.4*night,0,1);
       if(l>=2&&near&&!A.paused&&Math.random()<rdt*.8)smoke(cx+Math.cos(yaw)*.26,cy-Math.sin(yaw)*.26,[0,0,1.1,1.5,2][l],.5)}
@@ -760,8 +771,8 @@ function cargo(g,x,h,y,yaw,s,dz){const n=CARGO[g];if(!n)return;const sn=Math.sin
   if(g==='food'){at(0,dz+.14,0,.2,1);at(0,dz-.16,0,2,.95)}else if(g==='wood'){for(let k=0;k<5;k++)at(k<3?(k-1)*.12:(k-3.5)*.12,dz,k<3?0:.1,1.571,1.3)}
   else if(g==='stone'){at(-.08,dz+.15,0,0,.75);at(.09,dz-.02,0,1,.7);at(-.05,dz-.18,0,2,.7)}else{at(-.1,dz+.17,0,0,1);at(.1,dz+.08,0,1,1);at(-.09,dz-.09,0,2,1);at(.08,dz-.19,0,3,1)}}
 function marcher(p,m,big,q,rdt,T){ // on the way to the border: every third one carries the flag
-  const s=big*1.05,g=p.trip,r=A.borders.byKey(g.tie);m.mule=m.cart=null;if(g.k==='ship')return;
-  if(g.st==='stay'&&r&&r.g)turn(m,Math.atan2(r.g.s%W+.5-m.x,((r.g.s/W)|0)+.5-m.y),rdt,8);
+  const s=big*1.05,g=p.trip,r=A.borders.byKey(g.tie),at=g.k==='war'?A.war.face(g):r&&r.g?r.g.s:-1;m.mule=m.cart=null;if(g.k==='ship')return;
+  if(g.st==='stay'&&at>=0)turn(m,Math.atan2(at%W+.5-m.x,((at/W)|0)+.5-m.y),rdt,8);
   if(A.ter[clamp(m.y|0,0,H-1)*W+clamp(m.x|0,0,W-1)]===WA)put(lists,'tboat',m.x,WL+.02+Math.sin(T*1.8+p.id)*.025,m.y,m.yaw,s*1.1,s*1.1,s*1.1,0,q,1);
   if(g.n%3===0){const cs=Math.cos(m.yaw),sn=Math.sin(m.yaw);put(lists,'flag',m.x-cs*.17*s,m.h+.06,m.y+sn*.17*s,m.yaw+1.57,s*1.05,s*1.05,s*1.05,0,q,1)}
 }

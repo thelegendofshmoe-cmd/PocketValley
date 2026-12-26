@@ -13,6 +13,7 @@ Open `index.html` in a browser. It's a few files, kept in the same folder, with 
 - `borders.js`: what neighboring countries think of each other (messengers, alliances, quarrels, joining)
 - `gifts.js`: the gifts that lift one country, and the help or raids that follow
 - `sea.js`: ships, settlers and the second land across the sea
+- `war.js`: wars between countries: allies, armies, battles, places changing hands and the damage left behind
 - `ruins.js`: what happens to a town once everyone is gone, and the settlers who move back in
 - `move.js`: moving a world to another device by copy and paste
 
@@ -42,6 +43,7 @@ Your world is saved in the browser as you play. Worlds saved by older versions s
 - Countries that touch send people to meet at the border. They may become allies and trade more, or fall out over a piece of land and face each other across it, which can shift the border. Nobody dies in these quarrels, and they make peace in the end. Close allies can join into one country. The Places list shows how neighbors get along and lets you bring them closer, stir up trouble or join them.
 - A gift lifts one country for a while, and what it does with that depends on how it feels about its neighbors. Friends get carts, ideas and healers, and may pass the luck on. Rivals get raiders, who can carry off stores or take a village, and a few people may fall. The Places list shows which way each country leans.
 - A place that knows boats can send a ship with up to 10 settlers to a second land across the sea, and later ships carry people and ideas both ways. Only the land you are looking at moves on; the other rests inside the same save until you sail back.
+- A long quarrel can turn into a war. Allies join in, armies gather, march across the land and fight for the next place, and a side that wins can take it, even a city. People die, houses and walls stay broken until they are repaired, fields are trampled, and for some weeks there are fewer births, less food and less trade. You can start a war or make peace under Places, read about every war in History, or turn wars off in World.
 - A town that empties stays behind as ruins. Its houses go gray, fall in and become low mossy walls while the forest grows over them. Neighbors carry off some of the stone. Now and then new settlers move in and take up the old name. Ruins are listed under Places, and a tap on one tells you its story.
 - People pair up, have children who take after them, and carry family names. Each person has a trait or two, like brave, lazy or quick.
 - Surprise events come along now and then: good harvests, sickness, wolf packs, wandering families, storms, cold snaps, a falling star or a lone saucer. You can turn them off on the World sheet.

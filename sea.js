@@ -130,7 +130,7 @@ function day(){
 
 // ---------- going from one land to the other ----------
 let busy=false;
-const KEEP=['speed','flat','showRoutes','showPlans','showLands','events','brush','deerAmt','wolves'];
+const KEEP=['speed','flat','showRoutes','showPlans','showLands','events','warOn','brush','deerAmt','wolves'];
 const about=()=>({day:S.day,pop:G.people.length,places:G.towns.filter(t=>t.founded).length,lands:(S.lands||[]).length});
 async function go(){
   if(busy||!Q.name)return false;busy=true;const off=G.veil('Sailing to '+nameOf(1-Q.at));

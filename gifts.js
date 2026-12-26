@@ -83,6 +83,7 @@ function aid(L,r,b){
   if(b.k==='gold'){const g=Object.keys(GOODS).sort((p,q)=>G.lack(best,q)*GOODS[q]-G.lack(best,p)*GOODS[p]||GOODS[q]-GOODS[p]);A.forEach((p,m)=>{if(m<4&&!p.hero){const k=g[m%2],n=Math.round(GOODS[k]*.6);p.trip.good=k;p.trip.amt=n;const h=p.town;h[k]=Math.max(0,h[k]-n*.5)}})}
   G.notify('People of '+L.name+' are on their way to help '+best.name+' in '+O.name,'cart',w.a.c);return true}
 function raid(L,r){
+  if(G.war.at(r.a,r.b))return G.war.strike(L.id); // already at war: this is their next march
   const O=other(r,L.id),T=towns(O).filter(t=>t.pop>=1),many=T.length>1,q=T.map(t=>[Math.min(...towns(L).map(a=>far(a.c,t.c)))+t.stage*7+(many&&t.id===O.cap?45:0),t]).sort((a,b)=>a[0]-b[0]);
   for(const[,t]of q.slice(0,3)){const w=wayIn(L,t,3.5+t.stage);if(!w)continue;const e=L.id===r.a?0:1,A=B.crew(L,w.s,14,.35,true);let D=B.crew(O,w.s,14,.5,true,t);if(!D.length)D=B.crew(O,w.s,6,.4,true);
     if(A.length<3||!D.length)continue;

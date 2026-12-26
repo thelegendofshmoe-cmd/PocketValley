@@ -397,7 +397,7 @@ function tradeLink(x,y){
   return r;
 }
 function tradeOut(t,mem){
-  if(!t.land||!t.stage||t.pop<15||!S.lands||S.lands.length<2||!countStruct(t,S_MARKET))return;
+  if(!t.land||!t.stage||t.pop<15||!S.lands||S.lands.length<2||!countStruct(t,S_MARKET)||war.scarred(t)&&Math.random()<.6)return;
   let out=0,all=0;const to={};for(const p of people)if(p.trip&&!p.trip.k){all++;if(p.town===t)out++;if(p.trip.st==='go')to[p.trip.to]=(to[p.trip.to]||0)+1}
   if(out>=(isCapital(t)?3:t.stage)||all>=TRADERS)return;
   const c=[];for(const q of towns){if(!q.founded||!q.land||q.land===t.land||q.pop<5||borders.isFeud(t.land,q.land))continue;const d=townDist(t,q);if(d>150)continue;
@@ -437,7 +437,7 @@ function runTrip(a,dt){
   // food, water and blankets for the road are packed on the cart
   a.thirst=Math.max(a.thirst,60);a.hunger=Math.max(a.hunger,60);a.energy=Math.max(a.energy,45);a.warmth=Math.max(a.warmth,50);
   if(!home||a.town!==home){endTrip(a);return}
-  T.t+=dt;if(T.k){(T.k==='ship'?sea.walk:borders.march)(a,dt);return}
+  T.t+=dt;if(T.k){(T.k==='ship'?sea.walk:T.k==='war'?war.march:borders.march)(a,dt);return}
   if(T.st==='sell'){a.act='trade';if(T.t<1.4)return;a.act='';
     if(q){const ok=q.land&&home.land&&q.land!==home.land;T.sold=T.good;goodsIn(a,q,home);if(ok){swapIdeas(home,q);const g=pickGood(q,home,T.sold);if(g){T.good=g;T.amt=load(q,g)}}}
     T.st='back';T.t=0;a.path=null;return}
@@ -458,7 +458,7 @@ function runTrip(a,dt){
 }
 const tradersOf=L=>people.filter(p=>p.trip&&!p.trip.k&&p.town&&p.town.land===L.id);
 function tripText(p){
-  if(p.trip.k)return (p.trip.k==='ship'?sea:borders).text(p);
+  if(p.trip.k)return (p.trip.k==='ship'?sea:p.trip.k==='war'?war:borders).text(p);
   const T=p.trip,q=TM.get(T.to),to=q?q.name:'afar',L=landOf(q),load=T.amt?T.amt+' '+(T.good==='water'?'jugs of water':T.good):'';
   if(T.st==='sell')return 'Trading in '+to;
   if(T.st==='go')return (load?'Taking '+load+' to ':'Going to ask for help in ')+to+(L?' in '+L.name:'');
@@ -542,7 +542,7 @@ function endTask(a){a.task=null;a.act='';a.path=null;a.nx=-1;a.think=0}
 function atCenter(a,t){return t&&t.founded&&dist2(a,t.c)<1.8}
 function deposit(a){
   const t=a.town;if(!a.carry||!t)return;
-  const c=a.carry;if(c.type==='food')t.food+=c.amt;else if(c.type==='wood')t.wood+=c.amt;else if(c.type==='water')t.water+=c.amt;else if(c.type==='stone')t.stone+=c.amt;
+  const c=a.carry;if(c.type==='food')t.food+=c.amt*(c.look==='grain'&&war.scarred(t)?.7:1);else if(c.type==='wood')t.wood+=c.amt;else if(c.type==='water')t.water+=c.amt;else if(c.type==='stone')t.stone+=c.amt;
   a.carry=null;
 }
 function townMembers(t){return people.filter(p=>p.town===t)}
@@ -1058,7 +1058,7 @@ function townDay(t,mem){
   const couples=coupleList(adults);
   // as the world fills up the big cities slow down first, so there are still children in the small villages
   const full=clamp((people.length/MAXP-.8)/.15,0,1),fair=Math.max(45,MAXP*1.1/Math.max(1,towns.length))*(t.stage===2?1.25:t.stage?1:.8),room=ROOM[t.stage]+(Math.min(ROOM[t.stage],fair)-ROOM[t.stage])*full;
-  if(couples.length&&pop<t.cap&&people.length<MAXP+(pop<20?40:0)&&pop<room&&t.food>pop*3&&(t.wd<60||t.water>pop)){
+  if(couples.length&&pop<t.cap&&people.length<MAXP+(pop<20?40:0)&&pop<room&&t.food>pop*3&&(t.wd<60||t.water>pop)&&!(war.scarred(t)&&Math.random()<.55)){
     const n=1+(pop>8&&Math.random()<.4?1:0)+(Math.random()<pop/90?1:0);for(let k=0;k<n&&pop+k<t.cap;k++){const c=pickCouple(couples);if(c)bornTo(t,c)}
   }
   // crisis: no water at all
@@ -1281,7 +1281,7 @@ function fireTick(dt){
 }
 function step(dt){
   S.time+=dt;S.hacc=(S.hacc||0)+dt;NT=temp();
-  if(S.time>=24){S.time-=24;S.day++;animalsDay();histDay();eventsDay();landsDay();if(landDirty)claimLands();borders.day();sea.day();ruins.day()}
+  if(S.time>=24){S.time-=24;S.day++;animalsDay();histDay();eventsDay();landsDay();if(landDirty)claimLands();borders.day();war.day();sea.day();ruins.day()}
   while(S.hacc>=1){S.hacc-=1;hourly()}
   if(--gridT<0||gridN!==people.length||gridA!==animals.length){buildGrid();gridT=2;gridN=people.length;gridA=animals.length}
   for(const p of people.slice())if(!p.dead)updPerson(p,dt);
@@ -1289,14 +1289,14 @@ function step(dt){
   for(let k=graves.length-1;k>=0;k--){graves[k].t-=dt;if(graves[k].t<=0)graves.splice(k,1)}
   if(clouds.length)cloudsTick(dt);
   for(const b of bombs.slice()){b.fuse-=dt;if(b.fuse<=0){bombs.splice(bombs.indexOf(b),1);explode(b)}}
-  borders.tick(dt);gifts.tick(dt);sea.tick(dt);
+  borders.tick(dt);gifts.tick(dt);war.tick(dt);sea.tick(dt);
   fireTick(dt);
 }
 
 // ---------- world generation ----------
 function resetWorld(){
   alloc();TOUCH.clear();PM.clear();TM.clear();burning.clear();CM.fill(1);siDirty=plDirty=true;own.fill(0);ownVer++;people=[];animals=[];towns=[];particles=[];graves=[];strikes=[];bombs=[];UNDO.length=0;stroke=null;
-  Object.assign(S,{time:7,day:0,hacc:0,weather:'clear',nextId:1,nextTown:1,shake:0,flash:0,hist:null,tl:null,lastEvent:0,coldSnap:0,floods:0,lands:[],trade:[],ties:[],boons:[],ships:[],lastShip:0,ruins:[],oneDay:-99,seen:{}});ruins.index();sky.clear();WAYS.clear();histInit();clouds=[];
+  Object.assign(S,{time:7,day:0,hacc:0,weather:'clear',nextId:1,nextTown:1,shake:0,flash:0,hist:null,tl:null,lastEvent:0,coldSnap:0,floods:0,lands:[],trade:[],ties:[],boons:[],ships:[],lastShip:0,ruins:[],wars:[],wlog:[],dmg:[],lastWar:0,oneDay:-99,seen:{}});war.load();ruins.index();sky.clear();WAYS.clear();histInit();clouds=[];
   if(S.wxMode!=='auto')S.weather=S.wxMode;
   sel=null;
 }
@@ -1553,6 +1553,7 @@ function render(rdt){
   // structures
   for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const i=idx(x,y),s=struct[i];if(!s)continue;
     const gone=structTown[i]<-1?ruins.look(i):0;if(gone&&drawRuin(x,y,i,s,gone))continue;
+    if(!gone&&war.broken(i)&&drawRuin(x,y,i,s,s===S_WALL?3:2,true))continue;
     if(s===S_HOUSE)drawHouse(x,y,houseLvl[i]);else if(s===S_CENTER)drawCenter(x,y,townById(structTown[i]));else if(s===S_GRAN)drawGranary(x,y);else if(s===S_DOCK)drawDock(x,y,i);else if(s===S_WALL)houseLvl[i]?drawStone(x,y):drawPost(x,y,i);else if(s===S_TEMPLE)drawTemple(x,y);else if(s===S_MARKET)drawMarket(x,y);else if(s===S_HALL)drawHall(x,y,houseLvl[i],flagCol(townById(structTown[i])||{}));else if(s!==S_PART)drawWell(x,y,s===S_WELL)}
   for(const t of towns)if(!t.founded){const x=t.c%W,y=(t.c/W)|0;ctx.globalAlpha=.6+.3*Math.sin(RT*3);drawFlag(x+.5,y+.9,t.col);ctx.globalAlpha=1}
   for(const g of graves){if(g.x<x0-1||g.x>x1+1||g.y<y0-1||g.y>y1+1)continue;ctx.globalAlpha=Math.min(1,g.t/6);ctx.fillStyle='#8f8a82';ctx.beginPath();ctx.arc(g.x,g.y-.12,.13,Math.PI,0);ctx.lineTo(g.x+.13,g.y+.08);ctx.lineTo(g.x-.13,g.y+.08);ctx.fill();ctx.globalAlpha=1}
@@ -1623,14 +1624,14 @@ function drawHall(x,y,lvl,col){const w=lvl?'#e6dcc4':'#c9c1b2',ro=lvl?'#4a6fa8':
   if(lvl)for(const a of [.05,1.55]){ctx.fillStyle=w;ctx.fillRect(x+a,y+.3,.4,1.55);ctx.fillStyle=ro;ctx.beginPath();ctx.moveTo(x+a-.06,y+.32);ctx.lineTo(x+a+.2,y-.3);ctx.lineTo(x+a+.46,y+.32);ctx.fill()}
   ctx.fillStyle='#4a3020';ctx.fillRect(x+.84,y+1.35,.32,.5);ctx.fillStyle='#7fa6c9';for(let k=0;k<4;k++)ctx.fillRect(x+.55+k*.27-(k>1?0:.02),y+1,.12,.2);drawFlag(x+1,y+.3,col||'#e5533d')}
 // what is left of a building: 1 dark and empty, 2 broken open, 3 low walls under moss. false when it still looks as it did
-function drawRuin(x,y,i,s,k){
-  const h=j=>{const v=Math.sin(i*12.9+j*78.2)*43758.5;return v-Math.floor(v)},moss='#5f7d45',stone=s===S_HALL||s===S_TEMPLE||s===S_MARKET||houseLvl[i]>1,col=stone?'#8f8a80':'#6e5236';
+function drawRuin(x,y,i,s,k,war){
+  const h=j=>{const v=Math.sin(i*12.9+j*78.2)*43758.5;return v-Math.floor(v)},moss=war?'#4a4037':'#5f7d45',stone=s===S_HALL||s===S_TEMPLE||s===S_MARKET||houseLvl[i]>1,col=stone?'#8f8a80':'#6e5236';
   if(s===S_PART)return true;if(s===S_WELL||s===S_DRY||s===S_DOCK)return false;
   if(s===S_WALL){const id=structTown[i];if(k>1&&h(1)<(k>2?.5:.25)){ctx.fillStyle='#8f8a80';ctx.fillRect(x+.3,y+.6,.2,.14);ctx.fillRect(x+.55,y+.7,.16,.12)}else{houseLvl[i]?drawStone(x,y):(ctx.fillStyle='#6e5236',ctx.fillRect(x+.42,y+.2+.3*h(2),.16,.64-.3*h(2)));ctx.fillStyle=moss;ctx.fillRect(x+.36,y+.72,.3,.12)}return true}
   if(k===1){if(s===S_HOUSE)drawHouse(x,y,houseLvl[i]);else if(s===S_HALL)drawHall(x,y,houseLvl[i],'#8a8478');else if(s===S_TEMPLE)drawTemple(x,y);else if(s===S_MARKET)drawMarket(x,y);else drawGranary(x,y);
     const w=s===S_HALL||s===S_MARKET?2:1;ctx.fillStyle='rgba(40,52,38,.34)';ctx.fillRect(x+.1*w,y+.3*w,.8*w,.62*w);return true}
   const w=s===S_HALL||s===S_MARKET?2:1,q=k===2?1:.45;ctx.save();ctx.translate(x,y);ctx.scale(w,w);
-  ctx.fillStyle='rgba(0,0,0,.2)';ctx.fillRect(.12,.86,.78,.07);ctx.fillStyle='#4f5a3c';ctx.fillRect(.18,.62,.64,.26);
+  ctx.fillStyle='rgba(0,0,0,.2)';ctx.fillRect(.12,.86,.78,.07);ctx.fillStyle=war?'#3f362d':'#4f5a3c';ctx.fillRect(.18,.62,.64,.26);
   ctx.fillStyle=col;ctx.fillRect(.14,.9-.62*q,.13,.62*q);ctx.fillRect(.73,.9-.4*q,.13,.4*q);ctx.fillRect(.14,.9-.26*q,.72,.1*q+.05);ctx.fillRect(.27,.9-.45*q,.14,.45*q);
   if(k===2&&!stone){ctx.strokeStyle='#4d3522';ctx.lineWidth=.07;ctx.beginPath();ctx.moveTo(.2,.34);ctx.lineTo(.82,.8);ctx.stroke()}
   ctx.fillStyle=moss;ctx.fillRect(.14,.88-.62*q,.13,.08);ctx.fillRect(.73,.88-.4*q,.13,.07);ctx.beginPath();ctx.arc(.56,.82,.11,0,7);ctx.arc(.7,.86,.08,0,7);ctx.fill();ctx.restore();return true}
@@ -1741,7 +1742,8 @@ function drawBorders(z,x0,y0,x1,y1){
 }
 function drawTieMark(px,py,st,k=1){ // two joined rings for allies, crossed spears for a quarrel
   ctx.save();ctx.translate(px,py);ctx.scale(k,k);ctx.fillStyle='rgba(22,48,43,.88)';ctx.beginPath();ctx.arc(0,0,14,0,7);ctx.fill();ctx.lineWidth=2.4;ctx.lineCap='round';
-  if(st==='feud'){ctx.strokeStyle='#ff6b5b';ctx.beginPath();for(const s of[-1,1]){ctx.moveTo(-6*s,7);ctx.lineTo(6*s,-6);ctx.moveTo(6*s,-6);ctx.lineTo(1.5*s,-5.4);ctx.moveTo(6*s,-6);ctx.lineTo(5.6*s,-1.5)}ctx.stroke()}
+  if(st==='war'){ctx.fillStyle='#d8342a';ctx.beginPath();ctx.arc(0,0,13,0,7);ctx.fill()}
+  if(st==='feud'||st==='war'){ctx.strokeStyle=st==='war'?'#fff':'#ff6b5b';ctx.beginPath();for(const s of[-1,1]){ctx.moveTo(-6*s,7);ctx.lineTo(6*s,-6);ctx.moveTo(6*s,-6);ctx.lineTo(1.5*s,-5.4);ctx.moveTo(6*s,-6);ctx.lineTo(5.6*s,-1.5)}ctx.stroke()}
   else{ctx.strokeStyle=st==='ally'?'#ffd166':'#cfe3dc';ctx.beginPath();ctx.arc(-3.4,0,5.2,0,7);ctx.stroke();ctx.beginPath();ctx.arc(3.4,0,5.2,0,7);ctx.stroke()}
   ctx.restore()}
 function drawCart(p,z){
@@ -2001,14 +2003,16 @@ const sky=globalThis.PVPowers({W,H,S,K:{G,FO,HI,MO,WA,SA,RU,FA,TU,BR,S_HOUSE,S_C
   get people(){return people},get animals(){return animals},get particles(){return particles}});
 function shareIdea(from,to){const x=TECH.filter(x=>has(from,x.id)&&!has(to,x.id)&&x.req.every(r=>has(to,r))).sort((a,b)=>b.cost-a.cost)[0];if(!x)return'';learn(to,x);return x.name}
 function stepOn(a,j,dt,boat){const w=ter[j]===WA||ter[a.ti]===WA;if(ter[j]===WA&&!boat)return 'blocked';return w&&ter[j]!==MO?sail(a,j,dt):moveTo(a,j,dt,1.1)}
-const borders=globalThis.PVBorders({W,H,S,K:{WA,FO,HI,MO,FA,RU},own,notify,tl,log,has,members,townById,way,wayTo,route,pass,lack,asTrip,endTask,endTrip,in3:()=>in3(),ground:(x,y)=>in3()?V.floor(x,y):0,dirty(){landDirty=true},get gifts(){return gifts},
+const borders=globalThis.PVBorders({W,H,S,K:{WA,FO,HI,MO,FA,RU},own,notify,tl,log,has,members,townById,way,wayTo,route,pass,lack,asTrip,endTask,endTrip,in3:()=>in3(),ground:(x,y)=>in3()?V.floor(x,y):0,dirty(){landDirty=true},get gifts(){return gifts},get war(){return war},
   // one step along a path, on foot or by boat
   walk:stepOn,
   get ownVer(){return ownVer},get ter(){return ter},get struct(){return struct},get road(){return road},get plan(){return plan},get people(){return people},get towns(){return towns},get particles(){return particles}});
-const gifts=globalThis.PVGifts({W,H,S,K:{WA,S_HOUSE,S_WALL},borders,own,notify,tl,log,has,members,townById,way,lack,raze,die,count:countStruct,dirty(){landDirty=true},teach:sky.teach,inspire:sky.inspire,grief:sky.grief,show:sky.show,
+const gifts=globalThis.PVGifts({get war(){return war},W,H,S,K:{WA,S_HOUSE,S_WALL},borders,own,notify,tl,log,has,members,townById,way,lack,raze,die,count:countStruct,dirty(){landDirty=true},teach:sky.teach,inspire:sky.inspire,grief:sky.grief,show:sky.show,
   // one place explains something it knows to another
   share:shareIdea,
   get ter(){return ter},get struct(){return struct},get people(){return people},get towns(){return towns}});
+const war=globalThis.PVWar({W,H,S,K:{WA,FA,S_HOUSE,S_GRAN,S_WALL,S_TEMPLE,S_MARKET},borders,gifts,notify,tl,log,has,members,townById,way,wayTo,route,pass,raze,markTile,asTrip,endTask,endTrip,count:countStruct,walk:stepOn,fall(p){die(p,'battle')},dirty(){landDirty=true},
+  get ter(){return ter},get struct(){return struct},get structTown(){return structTown},get crop(){return crop},get cropSt(){return cropSt},get people(){return people},get towns(){return towns}});
 const ruins=globalThis.PVRuins({W,H,S,K:{G,WA,FO,MO,FA,RU,SA,S_HOUSE,S_WELL,S_GRAN,S_DOCK,S_WALL,S_TEMPLE,S_MARKET,S_HALL,S_PART},pass,townById,markTile,redrawAround,news,tl,
   changed:i=>terrainChanged(i,true),moved(){siDirty=true},walk:i=>AD[i],water:i=>WF[i],
   get ter(){return ter},get struct(){return struct},get structTown(){return structTown},get houseLvl(){return houseLvl},get woodA(){return woodA},get bush(){return bush},get road(){return road},get trailSt(){return trailSt},get wear(){return wear},get plan(){return plan},get crop(){return crop},get cropSt(){return cropSt},get towns(){return towns}});
@@ -2191,7 +2195,7 @@ function renderInfo(){
 // ---------- sheet ----------
 let sheetTab=null,pendingScen=null;
 let followN=0,sheetFocus=null,sheetPress=false,lastTownsHtml='',histFilter='all';
-const TLK={all:'All',birth:'Births',death:'Deaths',idea:'Inventions',family:'Families',village:'Settlements',land:'Countries',trade:'Trade',event:'Events',power:'Your powers',build:'Buildings'};
+const TLK={all:'All',birth:'Births',death:'Deaths',idea:'Inventions',family:'Families',village:'Settlements',land:'Countries',trade:'Trade',war:'Wars',event:'Events',power:'Your powers',build:'Buildings'};
 function historyHtml(){
   histInit();const H=S.hist,P=H.pop.concat([people.length]),V=H.vil.concat([towns.filter(t=>t.founded).length]);
   const mx=Math.max(10,...P),n=P.length,Wc=320,Hc=120,X=k=>n<2?Wc:k/(n-1)*Wc,Y=v=>Hc-4-v/mx*(Hc-14);
@@ -2206,7 +2210,7 @@ function historyHtml(){
     <text x="4" y="${Y(mx)+12}" class="ct">${mx} people</text></svg>
   <div class="lbl"><span>Day ${(H.from||0)+1}</span><span><b class="k1">People</b> · <b class="k2">Settlements</b></span><span>Day ${S.day+1}</span></div>
   <div class="stats"><span>Now <b>${people.length}</b></span>${[0,1,2].map(k=>{const n=towns.filter(t=>t.founded&&t.stage===k).length;return k&&!n?'':`<span>${['Villages','Towns','Cities'][k]} <b>${n}</b></span>`}).join('')}${S.lands.length?`<span>Countries <b>${S.lands.length}</b></span>`:''}<span>Born <b>${H.born}</b></span><span>Died <b>${H.died}</b></span><span>Inventions <b>${inv}</b></span></div>
-  <h4>Timeline</h4><div class="seg wrap">${Object.keys(TLK).map(k=>`<button data-hf="${k}" class="${histFilter===k?'on':''}">${TLK[k]}</button>`).join('')}</div>
+  ${war.history(esc)}<h4>Timeline</h4><div class="seg wrap">${Object.keys(TLK).map(k=>`<button data-hf="${k}" class="${histFilter===k?'on':''}">${TLK[k]}</button>`).join('')}</div>
   ${ev.length?`<ul class="tl">${ev.map(e=>`<li class="k-${e.k}"><span>Day ${e.d}</span>${esc(e.txt)}</li>`).join('')}</ul>`:'<p>Nothing here yet.</p>'}`;
 }
 // what a settlement still needs before it grows into the next thing
@@ -2222,7 +2226,7 @@ function placesHtml(){
   const by=a=>a.sort((x,y)=>(isCapital(y)-isCapital(x))||y.stage-x.stage||y.pop-x.pop).map(row).join('');
   let h='';
   for(const L of S.lands){const M=members(L);if(!M.length)continue;h+=`<div class="land" style="border-color:${L.col}"><h5>${esc(L.name)}<span>${M.reduce((a,t)=>a+t.pop,0)} people, since day ${L.born+1}</span></h5>${gifts.landHtml(L,esc)}${tradeHtml(L)}${by(M)}</div>`}
-  h=borders.html(esc,joinAsk)+h;
+  h=war.html(esc)+borders.html(esc,joinAsk)+h;
   const free=towns.filter(t=>!t.land);if(free.length)h+=`<h4>${S.lands.length?'On their own':'Settlements'}</h4>${by(free)}`;
   h+=ruins.html(esc);
   if(!S.lands.length)h+='<p>Villages that do well grow into towns, then cities. A city with a hall can bring the settlements around it together into a country.</p>';
@@ -2248,7 +2252,7 @@ function renderSheet(){
     <h4>Temperature</h4><div class="lbl"><span>Colder</span><span id="tLbl">${S.tempOff>0?'+':''}${S.tempOff}°</span><span>Hotter</span></div><input id="tOff" type="range" min="-15" max="15" step="1" value="${S.tempOff}">
     <h4>Wildlife</h4><div class="lbl"><span>Fewer deer</span><span>More deer</span></div><input id="deer" type="range" min="0" max="2.5" step=".1" value="${S.deerAmt}">
     <div class="seg"><button id="wolfT" class="${S.wolves?'on':''}">Wolves ${S.wolves?'on':'off'}</button></div>
-    <h4>Surprises</h4><div class="seg"><button id="evT" class="${S.events!==false?'on':''}">Surprise events ${S.events!==false?'on':'off'}</button></div>
+    <h4>Surprises</h4><div class="seg"><button id="evT" class="${S.events!==false?'on':''}">Surprise events ${S.events!==false?'on':'off'}</button><button id="warT" class="${S.warOn!==false?'on':''}">Wars ${S.warOn!==false?'on':'off'}</button></div>
     <h4>Show on map</h4><div class="seg"><button id="rtT" class="${S.showRoutes?'on':''}">Paths to water</button><button id="plT" class="${S.showPlans?'on':''}">Building plans</button><button id="ldT" class="${S.showLands!==false?'on':''}">Country borders</button>${V?`<button id="v3T" class="${S.flat?'':'on'}">3D view</button>`:''}</div>
     <h4>New world</h4><div class="grid">${SCEN.map(s=>`<button data-scen="${s[0]}" class="${pendingScen===s[0]?'on':''}">${s[1]}</button>`).join('')}</div>
     ${pendingScen?`<p>This replaces your current world${sea.found?', with the lands on both sides of the sea':''}.</p><div class="row"><button id="scGo" class="on">Start ${esc(SCEN.find(s=>s[0]===pendingScen)[1])}</button><button id="scNo">Keep this one</button></div>`:''}${M?M.sheet():''}`;
@@ -2258,7 +2262,7 @@ function renderSheet(){
     $('tOff').oninput=e=>{S.tempOff=+e.target.value;$('tLbl').textContent=(S.tempOff>0?'+':'')+S.tempOff+'°';updTop()};
     $('deer').oninput=e=>{S.deerAmt=+e.target.value};
     $('wolfT').onclick=()=>{S.wolves=!S.wolves;if(S.wolves&&!animals.some(a=>a.kind==='wolf'))sprinkle(2,'wolf',i=>ter[i]===FO||ter[i]===G);renderSheet()};
-    $('evT').onclick=()=>{S.events=S.events===false;renderSheet()};
+    $('evT').onclick=()=>{S.events=S.events===false;renderSheet()};$('warT').onclick=()=>{S.warOn=S.warOn===false;renderSheet()};
     $('rtT').onclick=()=>{S.showRoutes=!S.showRoutes;renderSheet()};$('plT').onclick=()=>{S.showPlans=!S.showPlans;renderSheet()};$('ldT').onclick=()=>{S.showLands=S.showLands===false;renderSheet()};if(V)$('v3T').onclick=()=>{S.flat=!S.flat;renderSheet()};
     for(const b of B.querySelectorAll('[data-scen]'))b.onclick=()=>{pendingScen=b.dataset.scen;renderSheet()};
     if(pendingScen){$('scGo').onclick=()=>{const k=pendingScen;pendingScen=null;closeSheet();startScenario(k)};$('scNo').onclick=()=>{pendingScen=null;renderSheet()}}
@@ -2276,7 +2280,7 @@ function renderSheet(){
       ${t.founded?`<div class="stats"><span>${STAGE[t.stage]}${L?(L.cap===t.id?', capital of ':' in ')+`<b style="color:${L.col}">${esc(L.name)}</b>`:''}</span></div><div class="stats">${esc(nextStep(t))}</div>`:''}
       <div class="stats"><span>People <b>${mem.length}</b>/${t.cap}</span><span>Food <b>${Math.floor(t.food)}</b></span><span>Wood <b>${Math.floor(t.wood)}</b></span><span>Stone <b>${Math.floor(t.stone)}</b></span>${has(t,'pottery')?`<span>Water jugs <b>${Math.floor(t.water)}</b></span>`:''}</div>
       <div class="stats">${!t.founded?'':wd===Infinity?'<span class="warn">No way to reach water</span>':`<span>Walk to water <b>${Math.round(wd)}</b> steps</span>`}</div>
-      ${townTrade(t)}
+      ${war.townHtml(t)}${townTrade(t)}
       ${t.tech.length?`<div class="chips">${t.tech.map(id=>`<span class="chip">${esc(TECHBY[id].name)}</span>`).join('')}</div>`:''}
       ${ideas.length?'<div style="font-size:14px;color:var(--dim);margin-top:6px">Working out</div>'+ideas.map(x=>`<div class="idea">${esc(x.name)} <span style="color:var(--dim)">· ${esc(x.what)}</span><i><b style="width:${Math.min(100,Math.round((t.prog[x.id]||0)/x.cost*100))}%"></b></i></div>`).join(''):''}
       ${proj.length?`<div class="stats" style="margin-top:6px">${proj.map(esc).join(' · ')}</div>`:''}
@@ -2295,7 +2299,8 @@ function renderSheet(){
     <h4>How they solve problems</h4><p>Busy routes wear into trails, and trails are faster. Struggles give them ideas: long walks for water lead to clay jugs, then picks for tunnels, wells and blasting powder. Hunger leads to spears, fishing and farming. Crowding sends settlers off to found new villages, and the land has room for about 1,000 people. If water is cut off completely, they drink rain, dig through, or leave to find water. Spoiling food leads to granaries, wolf attacks to palisades, fishing to boats, and big villages build temples.</p>
     <h4>Towns, cities and countries</h4><p>A village that reaches 20 people and knows 5 inventions becomes a town, with paved streets, a market and bigger houses. At 45 people it becomes a city, with tall houses, a city hall and in time a stone wall. A city can then join the settlements around it into a country with its own name, color and border, and its capital builds a palace. More villages join as the years go by. Settlers who end up far from their capital are on their own, and can found a new country when they have grown. Tap the house button at the top for a list of every place and what each one needs to grow.</p>
     <h4>Trade</h4><p>Once there are two countries, their towns and cities send traders with a cart, or a boat where there is no way over land, to places in the other country. They take what the other place is short of and bring something back, so a city cut off from food, wood or water can be kept going by its neighbors. Towns near mountains cut stone, and stone makes walls, halls and tall houses go up faster. A place with steady trade also builds and learns faster. In the list of places, tap Follow a trader to go along.</p>
-    <h4>Neighbors</h4><p>When two countries grow until they touch, both send messengers to the border. After that they get closer or colder: trade, weddings and facing aliens or a dragon together help, while crowding and hunger hurt. Good friends become allies, hold a feast with fireworks and trade more. In time allies can join into one country. If they fall out over land, trade stops and people march to the border to shout and shove. Nobody dies in these quarrels, but the winner pushes the border back, and a small village can change sides. They make peace after a while. The list of places shows how each pair is getting on, and you can bring them closer, stir up trouble or join allies yourself. A mark on the map shows where it is happening: gold rings for allies, red spears for a quarrel.</p>
+    <h4>Neighbors</h4><p>When two countries grow until they touch, both send messengers to the border. After that they get closer or colder: trade, weddings and facing aliens or a dragon together help, while crowding and hunger hurt. Good friends become allies, hold a feast with fireworks and trade more. In time allies can join into one country. If they fall out over land, trade stops and people march to the border to shout and shove. Nobody dies in these quarrels unless they turn into a war, but the winner pushes the border back, and a small village can change sides. They make peace after a while. The list of places shows how each pair is getting on, and you can bring them closer, stir up trouble or join allies yourself. A mark on the map shows where it is happening: gold rings for allies, red spears for a quarrel.</p>
+    <h4>Wars</h4><p>A quarrel that goes on for too long can turn into a war. Allies may join in on either side. An army gathers at one place, marches across the land under its flags and fights for the next one, while its people run out to defend it. People die in wars. A side that wins a battle can take the place, even a city or a capital. Houses and walls are left broken until they are repaired, fields are trampled, and for some weeks there are fewer births, less food and fewer traders. A war ends when one side has lost its will to go on, and you can make peace yourself in the list of places. You can also start a war there between two countries that have fallen out. History keeps a list of every war. To live without them, turn wars off in World.</p>
     <h4>Getting around the map</h4><p>Tap the map button above the compass for a small map of the whole world, then tap anywhere on it to go there.</p>
     <h4>Families</h4><p>Villagers pair up and have children, who play near their parents and take after them. Each person has one or two traits, like Brave or Lazy, that change how they live. Tap a name on a person's card to jump to their family.</p>
     <h4>History</h4><p>The History tab charts how many people there are and keeps a timeline of births, deaths, inventions and surprises. Turn surprise events off in World.</p>
@@ -2308,8 +2313,9 @@ $('shBody').addEventListener('click',e=>{const h=e.target.closest&&e.target.clos
   const w=e.target.closest&&e.target.closest('[data-town],[data-all]');if(w){sheetFocus=w.dataset.town?+w.dataset.town:null;lastTownsHtml='';sheetPress=false;renderSheet();$('shBody').scrollTop=0;return}
   const tr=e.target.closest&&e.target.closest('[data-trader],[data-tp]');if(tr){sheetPress=false;let p=null;if(tr.dataset.tp)p=byId(+tr.dataset.tp);else{const L=S.lands.find(q=>q.id===+tr.dataset.trader),a=L?tradersOf(L):[];p=a.length?a[(followN++)%a.length]:null}
     if(p&&p.trip){closeSheet();cam.x=p.x;cam.y=p.y;cam.z=Math.max(cam.z,16);selectPerson(p)}else{lastTownsHtml='';renderSheet()}return}
-  const ti=e.target.closest&&e.target.closest('[data-tie]');if(ti){sheetPress=false;const k=+ti.dataset.tie,w=ti.dataset.do;if(w==='join'&&joinAsk!==k){joinAsk=k;lastTownsHtml='';renderSheet();return}
+  const ti=e.target.closest&&e.target.closest('[data-tie]');if(ti){sheetPress=false;const k=+ti.dataset.tie,w=ti.dataset.do;if((w==='join'||w==='war')&&joinAsk!==k){joinAsk=k;lastTownsHtml='';renderSheet();return}
     joinAsk=0;const r=borders.byKey(k),at=r?r.spot:-1;if(borders.nudge(k,w)&&at>=0){closeSheet();cam.x=at%W+.5;cam.y=((at/W)|0)+.5;cam.z=Math.max(cam.z,14);follow=false}else{lastTownsHtml='';renderSheet()}return}
+  const pe=e.target.closest&&e.target.closest('[data-peace]');if(pe){sheetPress=false;war.calm(+pe.dataset.peace);lastTownsHtml='';renderSheet();return}
   const b=e.target.closest&&e.target.closest('[data-go]');if(!b)return;const c=+b.dataset.go;cam.x=c%W+.5;cam.y=((c/W)|0)+.5;cam.z=Math.max(cam.z,14);follow=false;closeSheet()});
 $('sheet').addEventListener('pointerdown',()=>{sheetPress=true});
 $('info').addEventListener('pointerdown',()=>{infoPress=true});
@@ -2402,7 +2408,7 @@ function deserialize(d){
       if(d.arr2)try{const a=unb64(d.arr2.floodT,Float32Array),b=unb64(d.arr2.floodOrig,Uint8Array);if(a.length===ON&&b.length===ON){got.floodT=a;got.floodOrig=b}}catch(_){}}
     else{if(d.v!==2||!old&&(d.w!==W||d.h!==H))return false;const n=old?ON:N,ids=[...d.towns.map(t=>t.id),...(d.S&&Array.isArray(d.S.ruins)?d.S.ruins:[]).map(r=>r&&r.id>0?-1-r.id:-1)],A=ARR();for(const k in A){got[k]=new A[k][0].constructor(n);unpack(d.arr[k],got[k],A[k][1],ids,n)}}
     resetWorld();const keep=S.brush;
-    const st=d.S||{};S.hist=null;S.tl=null;S.lastEvent=0;S.coldSnap=0;S.lands=[];S.trade=[];S.ties=[];S.boons=[];S.ships=[];S.lastShip=0;S.ruins=[];S.oneDay=-99;S.seen=null;Object.assign(S,st);S.shake=0;S.flash=0;S.brush=st.brush||keep;histInit();if(S.events===undefined)S.events=true;
+    const st=d.S||{};S.hist=null;S.tl=null;S.lastEvent=0;S.coldSnap=0;S.lands=[];S.trade=[];S.ties=[];S.boons=[];S.ships=[];S.lastShip=0;S.ruins=[];S.wars=[];S.wlog=[];S.dmg=[];S.lastWar=undefined;S.warOn=true;S.oneDay=-99;S.seen=null;Object.assign(S,st);S.shake=0;S.flash=0;S.brush=st.brush||keep;histInit();if(S.events===undefined)S.events=true;
     const A=ARR();
     if(old){for(const k in A)if(got[k]){const a=A[k][0],b=got[k];for(let y=0;y<oh;y++)for(let x=0;x<ow;x++)a[idx(x+ox,y+oy)]=b[y*ow+x]}}
     else for(const k in A)A[k][0].set(got[k]);
@@ -2422,7 +2428,7 @@ function deserialize(d){
       S.seen={};for(const t of towns)for(const id of t.tech||[])S.seen['idea:'+id]=1;for(const k of ['roads','farms','bridge','gran','dock','wall','wallUp'])if(towns.length>2)S.seen[k]=1;
     }
     if(old){growLand(ow,oh,ox,oy,ri(1,1e9));tl('New land was found on every side of the valley','event')}
-    S.seen=S.seen||{};S.lands=S.lands||[];if(!Array.isArray(S.trade))S.trade=[];for(const L of S.lands)if(!L.name){const t=towns.find(q=>q.id===L.cap);L.name=t?landName(t):'New land'}landDirty=true;borders.load();gifts.load();sea.load(d.sea);ruins.load();
+    S.seen=S.seen||{};S.lands=S.lands||[];if(!Array.isArray(S.trade))S.trade=[];for(const L of S.lands)if(!L.name){const t=towns.find(q=>q.id===L.cap);L.name=t?landName(t):'New land'}landDirty=true;borders.load();gifts.load();sea.load(d.sea);ruins.load();war.load();
     allFields();claimLands();redrawAll();
     if(old)setTimeout(()=>notify('The valley has grown: there is new land on every side now','world',-1),900);
     return true;
@@ -2474,11 +2480,11 @@ globalThis.__pvBack=()=>{if(!started)return false;
   if(sheetTab){if(pendingScen||(M&&M.busy)){pendingScen=null;M&&M.reset();renderSheet()}else closeSheet();return true}
   if(sel){selectPerson(null);return true}if(miniOn){showMini(false);return true}if(openCat){openCat=null;buildTools();return true}return false};
 globalThis.__pvSave=()=>{if(started)save()};
-globalThis.__pv={M,S,sky,borders,gifts,sea,ruins,killTown,newBand,structTown:()=>structTown,genFar,step,tradeOut,stock,spare,tripText,way,WAYS,get people2(){return people.filter(p=>p.trip)},get people(){return people},get towns(){return towns},get animals(){return animals},genWall,genValley,genIslands,genMeadow,computeFields,render,showMini,get miniOn(){return miniOn},tick:fieldsTick,landsDay,claimLands,own:()=>own,allFields,openTown:id=>openSheet('towns',id),houseLvl:()=>houseLvl,get lands(){return S.lands},byId,tidy,townPlan,WF:()=>WF,ter:()=>ter,plan:()=>plan,applyPaint:(x,y,t)=>{const o=tool;tool=t;paintAt(x,y);afterPaint();tool=o},cam,startScenario,serialize,deserialize,idx,MO,WA,TU,RU,setStarted:v=>{started=v},undo,strokeStart,strokeEnd,tapAt,get graves(){return graves},get sheetFocus(){return sheetFocus},get undoCount(){return UNDO.length},die,godPower,eventsDay,historyHtml,renderInfo,renderSheet,openSheet,buildTools,get clouds(){return clouds},floodT:()=>floodT,struct:()=>struct,select:p=>{sel=p},hourly,get V(){return V},in3,get sel(){return sel},set tool(v){tool=v},get tool(){return tool},frame};
+globalThis.__pv={M,S,sky,borders,gifts,war,sea,ruins,killTown,newBand,structTown:()=>structTown,genFar,step,tradeOut,stock,spare,tripText,way,WAYS,get people2(){return people.filter(p=>p.trip)},get people(){return people},get towns(){return towns},get animals(){return animals},genWall,genValley,genIslands,genMeadow,computeFields,render,showMini,get miniOn(){return miniOn},tick:fieldsTick,landsDay,claimLands,own:()=>own,allFields,openTown:id=>openSheet('towns',id),houseLvl:()=>houseLvl,get lands(){return S.lands},byId,tidy,townPlan,WF:()=>WF,ter:()=>ter,plan:()=>plan,applyPaint:(x,y,t)=>{const o=tool;tool=t;paintAt(x,y);afterPaint();tool=o},cam,startScenario,serialize,deserialize,idx,MO,WA,TU,RU,setStarted:v=>{started=v},undo,strokeStart,strokeEnd,tapAt,get graves(){return graves},get sheetFocus(){return sheetFocus},get undoCount(){return UNDO.length},die,godPower,eventsDay,historyHtml,renderInfo,renderSheet,openSheet,buildTools,get clouds(){return clouds},floodT:()=>floodT,struct:()=>struct,select:p=>{sel=p},hourly,get V(){return V},in3,get sel(){return sel},set tool(v){tool=v},get tool(){return tool},frame};
 addEventListener("resize",()=>{resize();clampCam()});
 // boot
 resize();
-if(globalThis.PV3D)V=PV3D({borders,ruins,get ships(){return S.ships||[]},drawTieMark,W,H,N,cv,ctx,cam,S,canvas:$('g'),dirtyTiles,NEED,season,downhill,waterAdj4,rr,drawDrop,drawDropScreen,drawBulb,time:()=>RT,
+if(globalThis.PV3D)V=PV3D({borders,ruins,war,get ships(){return S.ships||[]},drawTieMark,W,H,N,cv,ctx,cam,S,canvas:$('g'),dirtyTiles,NEED,season,downhill,waterAdj4,rr,drawDrop,drawDropScreen,drawBulb,time:()=>RT,
   own,get ownVer(){return ownVer},townById,flagCol,members,isCapital,get ter(){return ter},get road(){return road},get trailSt(){return trailSt},get bush(){return bush},get berrySt(){return berrySt},get woodA(){return woodA},get fish(){return fish},get fire(){return fire},get burn(){return burn},
   get plan(){return plan},get struct(){return struct},get structTown(){return structTown},get crop(){return crop},get cropSt(){return cropSt},get prog(){return prog},get houseLvl(){return houseLvl},get WF(){return WF},
   get people(){return people},get animals(){return animals},get towns(){return towns},get particles(){return particles},get graves(){return graves},get strikes(){return strikes},get clouds(){return clouds},get bombs(){return bombs},sky,get sky(){return sky.list},get shots(){return sky.shots},

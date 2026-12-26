@@ -17,16 +17,19 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
       - name: Build
         run: |
           mkdir -p out
           android/build.sh out/unsigned.apk
-          android/build.sh out/v1.apk debug
+          VERSION_CODE=1 android/build.sh out/v1.apk debug
           VERSION_CODE=2 android/build.sh out/v2.apk debug
           # the test copies get a key that is made here and thrown away
-          keytool -genkeypair -keystore test.jks -storepass testtest -alias t -keyalg RSA -keysize 2048 -validity 30 -dname CN=test 2>/dev/null
+          openssl req -new -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -keyout out/test-key.pem -out out/test-cert.pem -days 30 -subj /CN=test 2>/dev/null
+          openssl pkcs8 -topk8 -nocrypt -in out/test-key.pem -outform DER -out test.pk8
+          android/www.sh out/www
           bt=$(ls -d $ANDROID_HOME/build-tools/3[4-9].* | sort -V | tail -1)
-          for v in v1 v2; do $bt/apksigner sign --ks test.jks --ks-pass pass:testtest out/$v.apk; done
+          for v in v1 v2; do $bt/apksigner sign --key test.pk8 --cert out/test-cert.pem out/$v.apk; done
           $bt/aapt2 dump badging out/unsigned.apk | head -8
       - uses: actions/upload-artifact@v4
         with: {name: build, path: out/}
@@ -35,7 +38,7 @@ jobs:
           SIGNING_PHRASE: ${{ secrets.SIGNING_PHRASE }}
         run: |
           if [ -z "$SIGNING_PHRASE" ]; then echo "::notice::No SIGNING_PHRASE secret yet, so there is no app to install from this run."; exit 0; fi
-          mkdir app; android/sign.sh out/unsigned.apk app/Pocket-Valley.apk; cp android/signing-cert.pem app/
+          mkdir app; android/sign.sh out/unsigned.apk app/Pocket-Valley.apk app/update; cp android/signing-cert.pem app/
       - uses: actions/upload-artifact@v4
         if: hashFiles('app/*.apk') != ''
         with: {name: Pocket-Valley-app, path: app/}
@@ -52,7 +55,7 @@ jobs:
   try:
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix: {api: [30, 35], screen: [720x1520-320]}
@@ -99,9 +102,11 @@ jobs:
         with: {path: got}
       - env:
           TOKEN: ${{ github.token }}
+          PASSED: ${{ needs.build.result == 'success' && needs.web.result == 'success' && needs.try.result == 'success' }}
         run: |
           mkdir keep; cd keep; git init -q -b android-builds
-          if [ -d ../got/Pocket-Valley-app ]; then cp ../got/Pocket-Valley-app/* .; fi
+          if [ -d ../got/Pocket-Valley-app ]; then cp -r ../got/Pocket-Valley-app/* .; fi
+          if [ "$PASSED" = true ]; then echo "${{ github.sha }}" >passed.txt; fi
           for d in ../got/*-shots*; do n=$(basename "$d"); mkdir -p "shots/$n"
             for f in "$d"/*.png; do [ -e "$f" ] && cp "$f" "shots/$n/"; done
             if [ -e "$d/logcat.txt" ]; then grep -E "AndroidRuntime|pocketvalley|chromium|lowmemory|libc |ANR" "$d/logcat.txt" | grep -vE "AppsFilter|FontLog|ImeTracker|CONSOLE" | tail -400 >"shots/$n/log.txt" || true; fi

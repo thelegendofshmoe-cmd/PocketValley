@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Signs an app with the key made from SIGNING_PHRASE.
-#   SIGNING_PHRASE=… android/sign.sh in.apk out.apk
+#   SIGNING_PHRASE=… android/sign.sh in.apk out.apk [update-folder]
+# With an update folder it also packs the same game as an update for apps already on phones, signed with the same key.
 # Android only installs an update that is signed with the same key as the app already on the phone. The key is worked
 # out from the phrase every time and never stored, so the phrase is the one thing to keep. signing-cert.pem is the
 # public half: it holds no secret, it's inside every copy of the app, and it lets this script catch a wrong phrase.
+# Keep it out of public places all the same: updates are locked with a key worked out from it (pack-update.mjs).
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); bt=$(ls -d "${ANDROID_HOME:?}"/build-tools/3[4-9].* | sort -V | tail -1)
 cert=$here/signing-cert.pem; umask 077; w=$(mktemp -d); trap 'rm -rf "${w:?}"' EXIT
@@ -28,3 +30,4 @@ fi
   echo "This phrase doesn't match the one the app was first signed with, so phones would refuse the update."; exit 1; }
 "$bt/apksigner" sign --key "$w/key.pk8" --cert "$cert" --out "$2" "$1"
 "$bt/apksigner" verify --verbose --print-certs "$2" | grep -E '^Verifie[sd]|SHA-256 digest' || exit 1
+if [ -n "${3:-}" ]; then "$here/www.sh" "$w/www"; node "$here/pack-update.mjs" "$w/www" "$w/key.pem" "$cert" "$3"; fi

@@ -9,7 +9,9 @@ import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.util.AtomicFile;
+import android.view.MotionEvent;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
@@ -21,9 +23,11 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -31,9 +35,9 @@ import java.util.Collections;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Pocket Valley: shows the game files packed inside the app, and keeps the world in a file on the phone. */
+/** Pocket Valley: shows the game files on the phone (packed in the app, or a newer copy from Updates), and keeps the world in a file on the phone. */
 public class MainActivity extends Activity {
-    // A made-up address that Google reserves for apps' own files. Nothing here ever goes online.
+    // A made-up address that Google reserves for apps' own files. The page itself never goes online.
     static final String HOST = "appassets.androidplatform.net";
     static final String START = "https://" + HOST + "/index.html";
     static final int PANEL = 0xff203d37;
@@ -42,10 +46,16 @@ public class MainActivity extends Activity {
 
     FrameLayout root;
     WebView web;
+    Updates updates;
+    volatile File game; // the version that is open: a folder from Updates, or null for the one packed in the app
+    boolean touched;
+    long leftAt;
+    static final long AWAY = 10 * 60_000L;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        updates = new Updates(this);
         root = new FrameLayout(this);
         root.setBackgroundColor(PANEL);
         setContentView(root);
@@ -88,13 +98,34 @@ public class MainActivity extends Activity {
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
+        s.setBlockNetworkLoads(true);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         s.setTextZoom(100); // the tool bar is laid out for the game's own text size
         web.setWebViewClient(new GameFiles());
         web.addJavascriptInterface(new Bridge(), "PVApp");
         root.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        load();
+    }
+
+    /** Opens the newest version of the game that is on the phone. */
+    void load() {
+        touched = false;
+        game = updates.open();
         web.loadUrl(START);
+    }
+
+    /** A newer version has just arrived. It opens at once if nothing has been touched yet, and otherwise next time. */
+    void updateReady() {
+        if (isDestroyed() || web == null) return;
+        if (!touched) load();
+        else Toast.makeText(this, "A new version is ready. It opens the next time you start the game.", Toast.LENGTH_LONG).show();
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent e) {
+        touched = true;
+        return super.dispatchTouchEvent(e);
     }
 
     /** Hands the page its files from inside the app, and nothing else. */
@@ -105,14 +136,30 @@ public class MainActivity extends Activity {
             String path = u.getPath();
             if (HOST.equals(u.getHost()) && path != null && !path.contains("..")) {
                 try {
-                    return new WebResourceResponse(type(path), "utf-8", 200, "OK",
-                            Collections.singletonMap("Cache-Control", "no-store"), getAssets().open("www" + path));
+                    File from = game;
+                    return new WebResourceResponse(type(path), "utf-8", 200, "OK", Collections.singletonMap("Cache-Control", "no-store"),
+                            from == null ? getAssets().open("www" + path) : new FileInputStream(new File(from, path)));
                 } catch (IOException e) {
                     // not one of the game's files
                 }
             }
             return new WebResourceResponse("text/plain", "utf-8", 404, "Not found",
                     Collections.<String, String>emptyMap(), new ByteArrayInputStream(new byte[0]));
+        }
+
+        @Override
+        public void onPageFinished(WebView v, String url) {
+            File from = game;
+            if (from == null || v != web) return;
+            v.evaluateJavascript("typeof globalThis.__pvBack==='function'", up -> { // the last thing the game sets up
+                if (from != game || web == null) return;
+                if (!"true".equals(up)) {
+                    updates.failed(from);
+                    load();
+                } else if (updates.opened(from)) {
+                    Toast.makeText(MainActivity.this, "Pocket Valley is up to date with the newest version.", Toast.LENGTH_LONG).show();
+                }
+            });
         }
 
         @Override
@@ -206,13 +253,19 @@ public class MainActivity extends Activity {
     @Override
     protected void onStop() {
         if (web != null) web.onPause();
+        leftAt = SystemClock.elapsedRealtime();
         super.onStop();
     }
 
     @Override
     protected void onStart() {
         super.onStart();
-        if (web != null) web.onResume();
+        if (web == null) return;
+        web.onResume();
+        // back after a while: a version that arrived earlier opens now. Leaving saved the world.
+        File newest = updates.newest();
+        if (leftAt != 0 && SystemClock.elapsedRealtime() - leftAt > AWAY && newest != null && !newest.equals(game)) load();
+        updates.check(() -> runOnUiThread(this::updateReady));
     }
 
     @Override

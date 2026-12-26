@@ -1,7 +1,7 @@
 // Drives the real app on an emulator that has no connection: adb for taps and buttons, the WebView's debug port to look inside.
-//   node android/test/device.mjs v1-debug.apk v2-debug.apk shots/
+//   node android/test/device.mjs v1-debug.apk v2-debug.apk shots/     (test-key.pem, test-cert.pem and www/ sit beside the apks)
 import {execFileSync as run} from 'node:child_process';
-import fs from 'node:fs';import zlib from 'node:zlib';
+import fs from 'node:fs';import http from 'node:http';import zlib from 'node:zlib';import {pack} from '../pack-update.mjs';
 const [v1,v2,shots]=process.argv.slice(2),PKG='com.pocketvalley.app';let bad=0;
 const adb=(...a)=>run('adb',a,{maxBuffer:1e9}).toString(),sh=c=>adb('shell',c),wait=ms=>new Promise(r=>setTimeout(r,ms));
 const ok=(n,v,x='')=>{console.log(v?'pass':'FAIL',n,x);if(!v&&++bad<5)try{shot('fail-'+bad)}catch(_){}};
@@ -26,7 +26,7 @@ const js=async e=>{const r=await cdp('Runtime.evaluate',{expression:e,awaitPromi
 async function tap(sel){ // a real touch on the screen, where the page says the thing is
   const at=await js(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});if(!e)return null;e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return [(r.left+r.width/2)*devicePixelRatio,(r.top+r.height/2)*devicePixelRatio]})()`);
   if(!at)throw Error('nothing to tap: '+sel);await wait(300);
-  const o=await until(()=>{try{return offset()}catch(_){}});if(!o)throw Error('cannot see where the page is');if(process.env.SHOW)console.log('info: tap',sel,at,o);sh(`input tap ${Math.round(at[0]+o[0])} ${Math.round(at[1]+o[1])}`);await wait(900);
+  const o=await until(()=>{try{return offset()}catch(_){}});if(!o)throw Error('cannot see where the page is');if(process.env.SHOW)console.log('info: tap',sel,at,o);const xy=[Math.round(at[0]+o[0]),Math.round(at[1]+o[1])];sh(`input tap ${xy[0]} ${xy[1]}`);await wait(900);return xy;
 }
 function offset(){ // where the page starts on the screen, below the status bar
   const m=/android\.webkit\.WebView\{[^}]*? (\d+),(\d+)-\d+,\d+/.exec(sh(`dumpsys activity ${PKG}/.MainActivity`));
@@ -48,7 +48,7 @@ function stuck(){ // what the phone's clipboard is doing when it never answers
 const soon=e=>until(()=>js(e),25000),away=()=>until(()=>!front(),25000);
 
 adb('install','-r',v1);sh('logcat -c');
-ok('asks for no permissions',!/android\.permission\.INTERNET/.test(sh(`dumpsys package ${PKG}`)));
+{const p=[...new Set(sh(`dumpsys package ${PKG}`).split('requested permissions:')[1].split(/install permissions|User 0/)[0].match(/[\w.]+\.permission\.\w+/g))];ok('asks for the internet and nothing else',p.join()==='android.permission.INTERNET',p.join())}
 let online=true;try{sh('ping -c1 -W2 8.8.8.8')}catch(_){online=false}ok('phone is offline',!online);
 start();await look();await pic('1-start',8000);
 ok('opens offline',await js('document.getElementById("start").style.display!=="none"'));
@@ -110,10 +110,48 @@ await draw(true);console.log('info: frames in 5 s',await js('new Promise(r=>{let
 
 // a newer version over the old one
 key(3);await wait(2500);const b=world();adb('install','-r',v2);await wait(1000);ok('updates over the old version',/versionCode=2\b/.test(sh(`dumpsys package ${PKG}`)));
-start();await look();await soon('!!document.querySelector("#cont")');await tap('#cont');await soon('document.getElementById("start").style.display==="none"');ok('and the world is still there',Math.abs(await js('__pv.people.length')-b.people.length)<8&&await js('__pv.S.day')>=b.S.day,`${b.people.length} people`);
+start();await look();await soon('!!document.querySelector("#cont")');const contAt=await tap('#cont');await soon('document.getElementById("start").style.display==="none"');ok('and the world is still there',Math.abs(await js('__pv.people.length')-b.people.length)<8&&await js('__pv.S.day')>=b.S.day,`${b.people.length} people`);
+// updates that the app fetches by itself, served from this computer over the debug cable; the phone is still offline
+{const dir=v1.replace(/[^/]*$/,''),www=dir+'www',base=+fs.readFileSync(www+'/version.txt'),up='updates';
+const key=fs.readFileSync(dir+'test-key.pem'),cert=fs.readFileSync(dir+'test-cert.pem');let hold=null,asked=[];
+const make=(k,game,sign=key,shell)=>{fs.rmSync('upw',{recursive:true,force:true});fs.cpSync(www,'upw',{recursive:true});const g='upw/game.js';fs.writeFileSync(g,game?game:fs.readFileSync(g)+`\nglobalThis.gameTest=${k};`);
+  fs.writeFileSync('upw/version.txt',base+k+'\n');fs.rmSync(up,{recursive:true,force:true});return pack('upw',sign,cert,up,shell)};
+const server=http.createServer(async(q,a)=>{asked.push(q.url);await hold;fs.readFile(up+q.url,(e,b)=>{a.writeHead(e?404:200);a.end(b)})});await new Promise(f=>server.listen(9444,'127.0.0.1',f));
+adb('reverse','tcp:9444','tcp:9444');adb('shell',`run-as ${PKG} sh -c 'echo http://127.0.0.1:9444 > files/update-address'`);
+const log=()=>sh('logcat -d -s PocketValley:*'),again=()=>{sh(`am force-stop ${PKG}`);sh('logcat -c');start()},said=t=>until(()=>log().includes(t),60000);
+const kept=()=>sh(`run-as ${PKG} ls no_backup/game`).split(/\s+/).filter(x=>/^\d+$/.test(x)).map(x=>x-base).join();
+const same=async n=>{const w=world();await soon('!!document.querySelector("#cont")');await tap('#cont');await soon('document.getElementById("start").style.display==="none"');const p=await js('__pv.people.length');ok(n,Math.abs(p-w.people.length)<8&&p>100&&await js('__pv.S.day')>=w.S.day,`${p} people`)};
+key(3);await wait(2500);again();ok('no update to be had: the game opens anyway',await said('No update'));await look();await same('  with the world');
+key(3);await wait(2500);make(1);again();ok('a new version is fetched and opens by itself',await said('Opened update '+(base+1)));await look();ok('  it is the new one',await js('window.gameTest')===1);await same('  and the world is still there');
+key(3);await wait(2500);let go;hold=new Promise(f=>go=f);make(2);again();await look();await same('one that comes while playing');go();hold=null;
+ok('  waits',await said('is ready')&&await until(kept)==='1,2'&&await js('window.gameTest')===1,kept());await pic('9b-new-version-ready',500);
+key(3);await wait(2500);again();ok('  and opens next time',await said('Opened update '+(base+2)));await look();ok('  as the new one',await js('window.gameTest')===2,kept());await same('  with the world');
+const k2=(await import('node:crypto')).generateKeyPairSync('ec',{namedCurve:'prime256v1'}).privateKey;
+for(const [n,f,why] of [['signed by someone else',()=>make(3,null,k2),'not signed by us'],
+  ['with a changed note',()=>{make(3);const t=up+'/latest.txt';fs.writeFileSync(t,fs.readFileSync(t,'utf8').replace('shell=1','shell=0'))},'not signed by us'],
+  ['cut short',()=>{const x=make(3);fs.truncateSync(`${up}/game-${x}.bin`,50000)},'whole'],
+  ['with one byte changed',()=>{const x=`${up}/game-${make(3)}.bin`,b=fs.readFileSync(x);b[999]^=1;fs.writeFileSync(x,b)},'whole'],
+  ['that is missing its file',()=>{fs.rmSync(`${up}/game-${make(3)}.bin`)},'answer 404'],
+  ['that needs a newer app',()=>make(3,null,key,99),'needs a newer app']]){f();again();ok('turns down one '+n,await said(why)&&kept()==='2',kept())}
+make(1);asked=[];again();await until(()=>asked.length);await wait(6000);ok('leaves an older one alone',asked.join()==='/latest.txt'&&kept()==='2',asked.join());
+make(4,'throw Error("broken on purpose")');again();ok('drops one that doesn\'t work',await said('Dropped update '+(base+4)));await look();ok('  and goes back to the last good one',await js('window.gameTest')===2,kept());
+asked=[];again();await until(()=>asked.length);await wait(6000);ok('  and doesn\'t fetch it again',asked.join()==='/latest.txt'&&kept()==='2',asked.join());await look();await same('  with the world');
+server.closeAllConnections();server.close();key(3);await wait(2500);again();await look();ok('still opens with nothing to reach',await js('window.gameTest')===2);await same('  with the world');
+errs=errs.filter(e=>!/broken on purpose/.test(e))}
 ok('no errors in the page',!errs.length,errs.slice(0,3).join(' | '));
 ok('no crash',!/FATAL EXCEPTION|ANR in com\.pocketvalley/.test(sh('logcat -d')));
-// the finished app itself, which nothing can look inside: it has to install, open and stay open
-if(fs.existsSync('app/Pocket-Valley.apk')){sh('logcat -c');adb('uninstall',PKG);adb('install','app/Pocket-Valley.apk');start();await wait(20000);shot('10-finished-app');
-  ok('the signed app opens',front()&&!!pid());ok('  can\'t be looked inside',!/DEBUGGABLE/.test(sh(`dumpsys package ${PKG}`)));ok('  and doesn\'t crash',!/FATAL EXCEPTION/.test(sh('logcat -d')))}
+// The finished app itself, which the page checks can't look inside: put over the real version 1.0 with a big world in it.
+if(fs.existsSync('app/Pocket-Valley.apk')){const F=`/data/data/${PKG}/files/world.json`,code=()=>+/versionCode=(\d+)/.exec(sh(`dumpsys package ${PKG}`))[1];
+  const w=zlib.gunzipSync(fs.readFileSync(new URL('./big-world.json.gz',import.meta.url))),n=JSON.parse(w);fs.writeFileSync('big.json',w);
+  sh('logcat -c');adb('uninstall',PKG);adb('install',new URL('./Pocket-Valley-1.0.apk',import.meta.url).pathname);start();await wait(12000);sh(`am force-stop ${PKG}`);
+  adb('root');await wait(3000);adb('wait-for-device');adb('push','big.json','/data/local/tmp/w.json');
+  const own=sh(`stat -c %u:%g /data/data/${PKG}`).trim();sh(`mkdir -p /data/data/${PKG}/files && cp /data/local/tmp/w.json ${F} && chown -R ${own} /data/data/${PKG}/files && restorecon -R /data/data/${PKG}/files`);
+  const sum=()=>sh(`sha256sum ${F}`).split(' ')[0],before=sum();start();await wait(15000);shot('10-version-1.0');sh(`am force-stop ${PKG}`);
+  ok('version 1.0 is on the phone',code()===1);adb('install','-r','app/Pocket-Valley.apk');ok('the signed app installs over it',code()>1,'code '+code());ok('  and leaves the world as it was',sum()===before);
+  start();await wait(20000);shot('11-finished-app');ok('the signed app opens',front()&&!!pid());
+  sh(`input tap ${contAt[0]} ${contAt[1]}`);await wait(12000);shot('12-finished-app-continued');key(3);await wait(6000);let g;try{g=JSON.parse(adb('exec-out','cat',F))}catch(_){}
+  ok('  and Continue carries on with that world',sum()!==before&&g.S.day>=n.S.day&&Math.abs(g.people.length-n.people.length)<12,g?`${g.people.length} people, day ${g.S.day+1}`:'');
+  const at=/<string name="update_address"[^>]*>(.*?)</.exec(fs.readFileSync(new URL('../res/values/update.xml',import.meta.url),'utf8'))[1];
+  ok(at?'  looks for updates':'  looks for no updates while it has no address',/No update/.test(sh('logcat -d -s PocketValley:*'))===!!at);
+  ok('  can\'t be looked inside',!/DEBUGGABLE/.test(sh(`dumpsys package ${PKG}`)));ok('  and doesn\'t crash',!/FATAL EXCEPTION/.test(sh('logcat -d')))}
 console.log(bad?`${bad} failed`:'all passed');process.exit(bad?1:0);

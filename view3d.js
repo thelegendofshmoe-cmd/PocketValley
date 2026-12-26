@@ -395,14 +395,15 @@ function build(){
   const wi=[];for(let t=0;t<CX*CY;t++){const o=t*9;for(const[a,b]of[[0,0],[1,0],[0,1],[1,1]]){const k=o+b*3+a;wi.push(k,k+3,k+1,k+1,k+3,k+4)}}
   waterIdx=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,waterIdx);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(wi),gl.STATIC_DRAW);
   quad=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]),gl.STATIC_DRAW);
-  chunks=[];for(let cy=0;cy<NCY;cy++)for(let cx=0;cx<NCX;cx++)chunks.push({cx,cy,x0:cx*CX,y0:cy*CY,x1:Math.min(W,(cx+1)*CX),y1:Math.min(H,(cy+1)*CY),land:gl.createBuffer(),water:gl.createBuffer(),inst:gl.createBuffer(),wn:0,geo:true,props:true,ready:false,tex:gl.createTexture(),full:false,off:{},cnt:{},lod:{},hi:9});
+  chunks=[];for(let cy=0;cy<NCY;cy++)for(let cx=0;cx<NCX;cx++)chunks.push({cx,cy,x0:cx*CX,y0:cy*CY,x1:Math.min(W,(cx+1)*CX),y1:Math.min(H,(cy+1)*CY),land:gl.createBuffer(),water:gl.createBuffer(),inst:gl.createBuffer(),wn:0,geo:true,props:true,ready:false,tex:gl.createTexture(),fine:null,full:false,off:{},cnt:{},lod:{},hi:9});
   sprBuf=gl.createBuffer();lineBuf=gl.createBuffer();
   const rr=new Float32Array(600*4);for(let k=0;k<rr.length;k++)rr[k]=hash(k*13+5);rainBuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,rainBuf);gl.bufferData(gl.ARRAY_BUFFER,rr,gl.STATIC_DRAW);
   skirt={b:gl.createBuffer(),n:0};oneInst=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,oneInst);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([0,0,0,0,1,1,1,0,1,1,1,1]),gl.STATIC_DRAW);
   gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
   aniso=gl.getExtension('EXT_texture_filter_anisotropic');wc=null;
   const par=(mag,min)=>{gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,mag);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,min)};
-  for(const c of chunks){gl.bindTexture(gl.TEXTURE_2D,c.tex);par(gl.LINEAR,gl.LINEAR_MIPMAP_LINEAR);if(aniso)gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(4,gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)))}
+  groundPar=()=>{par(gl.LINEAR,gl.LINEAR_MIPMAP_LINEAR);if(aniso)gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(4,gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)))};
+  for(const c of chunks){gl.bindTexture(gl.TEXTURE_2D,c.tex);groundPar()}
   ownTex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,ownTex);par(gl.NEAREST,gl.NEAREST);ownSeen=-1;
   shSize=0;topoAll=true;skirtDirty=true;
 }
@@ -424,18 +425,36 @@ function touchGeo(x0,y0,x1,y1){for(let cy=Math.max(0,((y0-2)/CY)|0);cy<=Math.min
 function vertsIn(x0,y0,x1,y1){for(let b=Math.max(0,2*y0);b<=Math.min(VH-1,2*y1+2);b++)for(let a=Math.max(0,2*x0);a<=Math.min(VW-1,2*x1+2);a++)vh[b*VW+a]=vertexHeight(a,b)}
 function rebuildAll(){
   lt.set(A.ter);for(let i=0;i<N;i++)lr[i]=way(i);mountainDepth();moving.clear();for(let i=0;i<N;i++)hCur[i]=hTgt[i]=tileHeight(i);vertsIn(0,0,W-1,H-1);
-  for(const c of chunks){c.geo=c.props=true;c.hi=9;c.ready=c.full=c.mip=false;coarse(c)}skirtDirty=true;texQ.clear();topoAll=false;wc=null;
+  for(const c of chunks){c.geo=c.props=true;c.hi=9;c.ready=c.full=c.mip=false;blur(c);coarse(c)}skirtDirty=true;texQ.clear();topoAll=false;wc=null;
 }
 // one flat color per tile stands in until the detailed picture of that piece of land is painted
 function coarse(c){const u=new Uint8Array(CX*CY*4);for(let y=0;y<CY;y++)for(let x=0;x<CX;x++){const i=Math.min(H-1,c.y0+y)*W+Math.min(W-1,c.x0+x),q=PAL[A.ter[i]],o=(y*CX+x)*4;u[o]=q[0];u[o+1]=q[1];u[o+2]=q[2];u[o+3]=ROCK[A.ter[i]]*255}
   gl.bindTexture(gl.TEXTURE_2D,c.tex);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,CX,CY,0,gl.RGBA,gl.UNSIGNED_BYTE,u);gl.generateMipmap(gl.TEXTURE_2D)}
 function workTile(i){paintTile(i,tile);const x=(i%W)-wc.x0,y=((i/W)|0)-wc.y0;for(let q=0;q<TS;q++)work.set(tile.subarray(q*TS*4,(q+1)*TS*4),((y*TS+q)*TEX+x*TS)*4)}
-function paintLand(ms){ // nearest unpainted land first, a slice of time each frame
+// Every piece of land has a half-size picture. Only the nearest few get a full-size one on top, so a big map doesn't fill the phone's memory.
+const SHARP=24,FINE_Z=4,HT=TS/2,half=new Uint8Array(TEX/2*CY*HT*4),halfTile=new Uint8Array(HT*HT*4);let groundPar=null,rest=0;
+const reach=c=>Math.hypot((c.x0+c.x1)/2-cam.x,(c.y0+c.y1)/2-cam.y)+(chunkSeen(c)?0:60);
+function shrink(src,w,h,out){const W2=w>>1,H2=h>>1,s=w*4;for(let y=0;y<H2;y++){let a=y*2*s,o=y*W2*4;for(let x=0;x<W2;x++,a+=8,o+=4)for(let k=0;k<4;k++)out[o+k]=(src[a+k]+src[a+k+4]+src[a+k+s]+src[a+k+s+4]+2)>>2}}
+function blur(c){if(c.fine){gl.deleteTexture(c.fine);c.fine=null}}
+function picture(tex,w,h,px){gl.bindTexture(gl.TEXTURE_2D,tex);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,px);gl.generateMipmap(gl.TEXTURE_2D)}
+// room for one more full-size picture: the one furthest away makes way, unless this piece is further still
+function makeRoom(c){let n=0,b=null,bd=-1;for(const q of chunks)if(q.fine&&q!==c){n++;const d=reach(q);if(d>bd){bd=d;b=q}}if(n<SHARP)return true;if(bd<=reach(c))return false;blur(b);return true}
+function painted(c){
+  if(!c.full){shrink(work,TEX,CY*TS,half);picture(c.tex,TEX/2,CY*HT,half);c.full=true}
+  if(!c.fine&&cam.z>=FINE_Z&&makeRoom(c)){c.fine=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,c.fine);groundPar();picture(c.fine,TEX,CY*TS,work)}
+}
+// what to paint next: land without a picture, then a full-size one for what is close to the eye
+function nextPiece(){
+  let b=null,bd=1e9;for(const c of chunks)if(!c.full){const d=reach(c);if(d<bd){bd=d;b=c}}
+  if(b&&chunkSeen(b)||cam.z<FINE_Z||rest-->0)return b;
+  const near=chunks.map(c=>[reach(c),c]).sort((p,q)=>p[0]-q[0]).slice(0,SHARP).find(q=>!q[1].fine&&chunkSeen(q[1]));if(near)return near[1];rest=15;return b;
+}
+function paintLand(ms){ // a slice of time each frame
   const t0=performance.now();
   while(true){
-    if(!wc){let bd=1e9;for(const c of chunks)if(!c.full){const d=Math.hypot((c.x0+c.x1)/2-cam.x,(c.y0+c.y1)/2-cam.y)+(chunkSeen(c)?0:500);if(d<bd){bd=d;wc=c}}if(!wc)return;wy=wc.y0}
+    if(!wc){wc=nextPiece();if(!wc)return;wy=wc.y0}
     for(;wy<wc.y1;wy++){for(let x=wc.x0;x<wc.x1;x++)workTile(wy*W+x);if(performance.now()-t0>ms){wy++;break}}
-    if(wy>=wc.y1){gl.bindTexture(gl.TEXTURE_2D,wc.tex);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,TEX,CY*TS,0,gl.RGBA,gl.UNSIGNED_BYTE,work);gl.generateMipmap(gl.TEXTURE_2D);wc.full=true;wc=null}
+    if(wy>=wc.y1){painted(wc);wc=null}
     if(performance.now()-t0>ms)return}
 }
 function syncLands(){
@@ -456,10 +475,11 @@ function syncWorld(rdt){
     let x0=1e9,y0=1e9,x1=-1,y1=-1;const k=1-Math.exp(-rdt*9);
     for(const i of moving){const e=hTgt[i]-hCur[i];if(Math.abs(e)<.015){hCur[i]=hTgt[i];moving.delete(i)}else hCur[i]+=e*k;const x=i%W,y=(i/W)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
     vertsIn(x0,y0,x1,y1);touchGeo(x0,y0,x1,y1)}
-  if(texQ.size){let n=0,cur=null;gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
-    for(const i of texQ){texQ.delete(i);const x=i%W,y=(i/W)|0,c=chunkAt(x,y);if(!c.full){if(c===wc&&y<wy)workTile(i);continue}paintTile(i,tile);if(c!==cur){cur=c;gl.bindTexture(gl.TEXTURE_2D,c.tex)}
-      gl.texSubImage2D(gl.TEXTURE_2D,0,(x-c.x0)*TS,(y-c.y0)*TS,TS,TS,gl.RGBA,gl.UNSIGNED_BYTE,tile);c.mip=true;if(++n>=70)break}texFlushT+=1e-6}
-  if(texFlushT>0){texFlushT+=rdt;if(texFlushT>.25||cam.z>14&&texFlushT>.02&&moving.size===0){for(const c of chunks)if(c.mip){c.mip=false;gl.bindTexture(gl.TEXTURE_2D,c.tex);gl.generateMipmap(gl.TEXTURE_2D)}texFlushT=0}}
+  if(texQ.size){let n=0;gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
+    for(const i of texQ){texQ.delete(i);const x=i%W,y=(i/W)|0,c=chunkAt(x,y);if(c===wc&&y<wy)workTile(i);if(!c.full)continue;paintTile(i,tile);shrink(tile,TS,TS,halfTile);
+      gl.bindTexture(gl.TEXTURE_2D,c.tex);gl.texSubImage2D(gl.TEXTURE_2D,0,(x-c.x0)*HT,(y-c.y0)*HT,HT,HT,gl.RGBA,gl.UNSIGNED_BYTE,halfTile);
+      if(c.fine){gl.bindTexture(gl.TEXTURE_2D,c.fine);gl.texSubImage2D(gl.TEXTURE_2D,0,(x-c.x0)*TS,(y-c.y0)*TS,TS,TS,gl.RGBA,gl.UNSIGNED_BYTE,tile)}c.mip=true;if(++n>=70)break}texFlushT+=1e-6}
+  if(texFlushT>0){texFlushT+=rdt;if(texFlushT>.25||cam.z>14&&texFlushT>.02&&moving.size===0){for(const c of chunks)if(c.mip){c.mip=false;for(const t of [c.tex,c.fine])if(t){gl.bindTexture(gl.TEXTURE_2D,t);gl.generateMipmap(gl.TEXTURE_2D)}}texFlushT=0}}
   syncLands();
   if(skirtDirty){buildSkirt();skirtDirty=false}
 }
@@ -740,7 +760,7 @@ function routes(T,rdt){
     for(let k=0;k<pts.length;k++){const a=pts[Math.max(0,k-1)],b=pts[Math.min(pts.length-1,k+1)],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,nx=-(b[1]-a[1])/l*w,ny=(b[0]-a[0])/l*w,P0=pts[k],h=walkY(P0[0],P0[1])+.07,u=[P0[0]+nx,h,P0[1]+ny],v=[P0[0]-nx,h,P0[1]-ny];if(L)strip(L[0],L[1],u,v,c2,.92,L[2],P0[2]);L=[u,v,P0[2]]}
     const e=pts[pts.length-1];bubbles.push({ic:'end',x:e[0],h:walkY(e[0],e[1])+.35,y:e[1]})}
 }
-const viewRadius=()=>Math.min(240,Math.hypot(CWp/2,CHp/2/Math.max(.35,Math.sin(C.p||cam.pitch))*1.35)/cam.z);
+const viewRadius=()=>Math.min(340,Math.hypot(CWp/2,CHp/2/Math.max(.35,Math.sin(C.p||cam.pitch))*1.35)/cam.z);
 
 // ---------- drawing ----------
 const Q={level:0,ratio:2,shadow:2048,skip:1};// quality steps down by itself when frames are slow
@@ -768,7 +788,7 @@ function chunkSeen(c){const x=(c.x0+c.x1)/2,y=(c.y0+c.y1)/2,h=c.hi/2,r=Math.hypo
   const X=Math.abs(a*C.r[0]+d*C.r[2]),Y=Math.abs(a*C.u[0]+b*C.u[1]+d*C.u[2]),kx=CWp/2/C.F,ky=CHp/2/C.F;return X<q*kx+r*Math.sqrt(1+kx*kx)&&Y<q*ky+r*Math.sqrt(1+ky*ky)}
 let calls=0,tris=0;
 const inst=(n,k)=>{ang.drawArraysInstancedANGLE(gl.TRIANGLES,0,n,k);calls++;tris+=n*k/3};
-function drawLand(p,cs){const lo=cam.z<(p===P.landD?16:9),n=lo?landN2:landN;gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,lo?landIdx2:landIdx);for(const c of cs){if(p.u.uTex){gl.bindTexture(gl.TEXTURE_2D,c.tex);gl.uniform2f(p.u.uO,c.x0,c.y0)}attrs(p,{aP:[c.land,3,5126,false,24,0,0],aN:[c.land,3,5126,false,24,12,0]});gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_SHORT,0);calls++;tris+=n/3}}
+function drawLand(p,cs){const lo=cam.z<(p===P.landD?16:9),n=lo?landN2:landN;gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,lo?landIdx2:landIdx);for(const c of cs){if(p.u.uTex){gl.bindTexture(gl.TEXTURE_2D,c.fine||c.tex);gl.uniform2f(p.u.uO,c.x0,c.y0)}attrs(p,{aP:[c.land,3,5126,false,24,0,0],aN:[c.land,3,5126,false,24,12,0]});gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_SHORT,0);calls++;tris+=n/3}}
 function drawStatic(p,cs,names,far){for(const n of names)for(const c of cs){let k=c.cnt[n];if(c.lod[n])k=c.lod[n][far];if(!k)continue;attrs(p,iset(mset(mesh[n].b),c.inst,c.off[n]));inst(mesh[n].n,k)}}
 function upload(){for(const set of[lists,ghosts])for(const n in set){const l=set[n];if(!l.n)continue;l.b=l.b||gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,l.b);gl.bufferData(gl.ARRAY_BUFFER,l.a.subarray(0,l.n*12),gl.DYNAMIC_DRAW)}
   for(const n in bodies){const l=bodies[n];if(!l.n)continue;l.b=l.b||gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,l.b);gl.bufferData(gl.ARRAY_BUFFER,l.a.subarray(0,l.n*20),gl.DYNAMIC_DRAW)}}

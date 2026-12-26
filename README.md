@@ -14,7 +14,7 @@ Open `index.html` in a browser. It's a few files, kept in the same folder, with 
 - `gifts.js`: the gifts that lift one country, and the help or raids that follow
 - `move.js`: moving a world to another device by copy and paste
 
-Your world is saved in the browser as you play. Worlds saved by older versions still open and get new land on every side.
+Your world is saved in the browser as you play. Worlds saved by older versions still open, with everything where it was in the middle of the map and new land on every side. The old save is kept beside the new one.
 
 ## Controls
 
@@ -33,7 +33,8 @@ Your world is saved in the browser as you play. Worlds saved by older versions s
 ## What happens in the valley
 
 - Villagers invent ideas when they struggle: wells, bridges, roads, farming, warm clothes, granaries, fishing boats, palisades against wolves, temples and more.
-- Villages grow into towns and then cities, with markets, halls and stone walls. Strong cities found countries with a capital, borders and a flag.
+- Villages grow into towns and then cities, with markets, halls and stone walls. Strong cities found countries with a capital, borders and a flag. Settlers who go far from their capital are free to found a country of their own.
+- The map is 320 by 224 steps and holds about 1,000 people.
 - Once there are two countries, their towns send traders with a mule and cart, or a boat, to swap food, wood, stone and jugs of water. Places running short get help, and steady trade speeds up building and new ideas.
 - Countries that touch send people to meet at the border. They may become allies and trade more, or fall out over a piece of land and face each other across it, which can shift the border. Nobody dies in these quarrels, and they make peace in the end. Close allies can join into one country. The Places list shows how neighbors get along and lets you bring them closer, stir up trouble or join them.
 - A gift lifts one country for a while, and what it does with that depends on how it feels about its neighbors. Friends get carts, ideas and healers, and may pass the luck on. Rivals get raiders, who can carry off stores or take a village, and a few people may fall. The Places list shows which way each country leans.

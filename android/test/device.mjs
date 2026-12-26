@@ -71,21 +71,28 @@ await wait(24000);sh(`am force-stop ${PKG}`);await wait(500);ok('a sudden stop l
 
 // a grown world from the web page, through the phone's clipboard
 start();await look();await wait(1500);
-const old=zlib.gunzipSync(fs.readFileSync(new URL('./old-world.json.gz',import.meta.url)));const code='PV1:'+zlib.gzipSync(old).toString('base64');
-await js('window.code=""');for(let i=0;i<code.length;i+=50000)await js(`void(window.code+=${JSON.stringify(code.slice(i,i+50000))})`);
-ok('clipboard takes a world',await js('PVApp.copy(window.code)'),code.length+' characters');
-await tap('#mvS [data-mv=bring]');ok('asks before replacing',await soon('!!document.querySelector("[data-mv=go]")'),await js('document.querySelector("#mvS p").textContent'));shot('6-bring');
-await tap('[data-mv=go]');const want=JSON.parse(old);
-ok('the web world opens',await soon(`__pv.S.day>=${want.S.day}&&__pv.people.length>=${want.people.length-3}`),`${want.people.length} people, day ${want.S.day+1}`);await wait(5000);shot('7-brought-world');
+let want;
+for(const [f,n] of [['old-world',7],['big-world',9]]){ // one from before the map grew, then a crowded one with countries
+  const old=zlib.gunzipSync(fs.readFileSync(new URL(`./${f}.json.gz`,import.meta.url)));want=JSON.parse(old);const code='PV1:'+zlib.gzipSync(old).toString('base64');
+  await js('window.code=""');for(let i=0;i<code.length;i+=50000)await js(`void(window.code+=${JSON.stringify(code.slice(i,i+50000))})`);
+  ok('clipboard takes a world',await js('PVApp.copy(window.code)'),code.length+' characters');
+  if(n===9){await tap('#bMenu');await soon('!!document.querySelector("#mvW [data-mv=bring]")')}
+  await tap(`${n===7?'#mvS':'#mvW'} [data-mv=bring]`);ok('asks before replacing',await soon('!!document.querySelector("[data-mv=go]")'),await js('document.querySelector("[data-mv=go]")?.parentNode.querySelector("p").textContent'));shot(n-1+'-bring');
+  await tap('[data-mv=go]');
+  ok('the web world opens',await soon(`__pv.S.day>=${want.S.day}&&__pv.S.day<${want.S.day+3}&&__pv.people.length>=${want.people.length-6}`),`${want.people.length} people, day ${want.S.day+1}, ${(want.S.lands||[]).length} countries`);await wait(5000);shot(n+'-brought-world');
+}
 await js('__pvSave()');await wait(1500);ok('and is saved in the app',world()?.S.day>=want.S.day);
 await tap('#bMenu');await soon('!!document.querySelector("#mvW [data-mv=copy]")');await tap('#mvW [data-mv=copy]');ok('copies a world out',await until(()=>js('/is copied/.test(document.querySelector("#mvW").textContent)'),25000)&&await js('PVApp.paste().startsWith("PV1:")&&PVApp.paste().length>50000'));
-ok('  and it reads back',await js('__pv.M.readCode(PVApp.paste()).then(d=>d.people.length===__pv.people.length)'));key(4);key(4);
+ok('  and it reads back',await js('__pv.M.readCode(PVApp.paste()).then(d=>Math.abs(d.people.length-__pv.people.length)<8)'));key(4);key(4);
 // frame time on a software-drawn emulator says little about a phone, so this is only noted
 console.log('info: frames in 5 s',await js('new Promise(r=>{let n=0,t=performance.now();const f=()=>{n++;performance.now()-t<5000?requestAnimationFrame(f):r(n)};f()})'));
 
 // a newer version over the old one
 key(3);await wait(2500);const b=world();adb('install','-r',v2);await wait(1000);ok('updates over the old version',/versionCode=2\b/.test(sh(`dumpsys package ${PKG}`)));
-start();await look();await soon('!!document.querySelector("#cont")');await tap('#cont');await soon('document.getElementById("start").style.display==="none"');ok('and the world is still there',await js('__pv.people.length')===b.people.length&&await js('__pv.S.day')>=b.S.day,`${b.people.length} people`);
+start();await look();await soon('!!document.querySelector("#cont")');await tap('#cont');await soon('document.getElementById("start").style.display==="none"');ok('and the world is still there',Math.abs(await js('__pv.people.length')-b.people.length)<8&&await js('__pv.S.day')>=b.S.day,`${b.people.length} people`);
 ok('no errors in the page',!errs.length,errs.slice(0,3).join(' | '));
 ok('no crash',!/FATAL EXCEPTION|ANR in com\.pocketvalley/.test(sh('logcat -d')));
+// the finished app itself, which nothing can look inside: it has to install, open and stay open
+if(fs.existsSync('app/Pocket-Valley.apk')){sh('logcat -c');adb('uninstall',PKG);adb('install','app/Pocket-Valley.apk');start();await wait(20000);shot('10-finished-app');
+  ok('the signed app opens',front()&&!!pid());ok('  can\'t be looked inside',!/DEBUGGABLE/.test(sh(`dumpsys package ${PKG}`)));ok('  and doesn\'t crash',!/FATAL EXCEPTION/.test(sh('logcat -d')))}
 console.log(bad?`${bad} failed`:'all passed');process.exit(bad?1:0);

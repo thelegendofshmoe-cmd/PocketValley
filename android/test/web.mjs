@@ -11,8 +11,8 @@ const cdp=(method,params={})=>new Promise((r,j)=>{const id=++seq;calls.set(id,d=
 const js=async e=>{const r=await cdp('Runtime.evaluate',{expression:e,awaitPromise:true,returnByValue:true,userGesture:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description);return r.result.value};
 const until=async e=>{for(let i=0;i<80;i++){try{if(await js(e))return true}catch(_){}await wait(250)}throw Error('waited 20 s for '+e)};
 await cdp('Runtime.enable');await cdp('Page.enable');await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:2,mobile:true});await cdp('Browser.grantPermissions',{permissions:['clipboardReadWrite','clipboardSanitizedWrite']});await until('!!document.querySelector("#mvS button")');
-const shot=async n=>fs.writeFileSync(`${shots}/${n}.png`,Buffer.from((await cdp('Page.captureScreenshot')).data,'base64'));await shot('web-1-start');
-const old=zlib.gunzipSync(fs.readFileSync(new URL('./old-world.json.gz',import.meta.url))).toString(),want=JSON.parse(old);
+const shot=async n=>fs.writeFileSync(`${shots}/${process.argv[3]||'old-world'}-${n}.png`,Buffer.from((await cdp('Page.captureScreenshot')).data,'base64'));await shot('web-1-start');
+const old=zlib.gunzipSync(fs.readFileSync(new URL(`./${process.argv[3]||'old-world'}.json.gz`,import.meta.url))).toString(),want=JSON.parse(old);
 await js(`localStorage.setItem('pocket-valley-v1',${JSON.stringify(old)})`);await js('window.old=1');await cdp('Page.reload');await until('!window.old&&!!document.getElementById("cont")');
 await js(`document.getElementById('cont').click()`);ok('an existing save still opens',await js('__pv.people.length')===want.people.length,want.people.length+' people');
 await js(`document.getElementById('bMenu').click()`);await js(`document.querySelector('#mvW [data-mv=copy]').click()`);await until(`document.querySelector('#mvW p')`);

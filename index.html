@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Pocket Valley</title>
-<meta name="claude:search" content="Pocket Valley is an animated god and colony simulation game. Small villagers live in a 3D landscape that you can spin, tilt and zoom, and that you shape by painting mountains, rivers, forests and hills, changing the weather and adding deer and wolves. The villagers find water and food, build huts, wear paths into trails and invent things like clay jugs, tunnels, wells, bridges and blasting powder to get around obstacles. Pause and speed up time to watch them adapt, like a tiny sandbox world builder.">
+<meta name="claude:search" content="Pocket Valley is an animated god and colony simulation game. Small villagers live in a 3D landscape that you can spin, tilt and zoom, and that you shape by painting mountains, rivers, forests and hills, changing the weather and adding deer and wolves. The villagers find water and food, build huts, wear paths into trails and invent things like clay jugs, tunnels, wells, bridges and blasting powder to get around obstacles. Villages that last grow into towns and cities, and cities join their neighbors into countries with names and borders. Pause and speed up time to watch them adapt, like a tiny sandbox world builder.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -25,6 +25,13 @@ svg{width:22px;height:22px;flex:none}
 #wrap{position:relative;flex:1;overflow:hidden;background:#2f6a3a}
 #c,#g{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 #orbit{position:absolute;right:8px;bottom:8px;width:60px;height:60px;padding:0;border-radius:50%;background:rgba(22,48,43,.82);z-index:3;touch-action:none;box-shadow:0 3px 10px rgba(0,0,0,.3)}
+#bMap{position:absolute;right:14px;bottom:76px;width:48px;height:48px;padding:0;border-radius:50%;background:rgba(22,48,43,.82);z-index:3;box-shadow:0 3px 10px rgba(0,0,0,.3)}
+#bMap.on{background:var(--acc)}
+#mini{position:absolute;right:76px;bottom:8px;width:min(252px,calc(100% - 92px));aspect-ratio:224/160;border-radius:12px;border:3px solid var(--panel);z-index:3;display:none;touch-action:none;box-shadow:0 3px 12px rgba(0,0,0,.4)}
+.place{width:100%;justify-content:flex-start;gap:8px;margin-top:4px;padding:0 10px;text-align:left}
+.place b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.place span:not(.dot){color:var(--dim);font-size:13px;margin-left:auto;white-space:nowrap}.place em{font-style:normal;min-width:30px;text-align:right}
+.land{border-left:5px solid;border-radius:6px;padding:2px 0 2px 10px;margin-top:12px}
+.land h5{margin:0;font-size:18px;font-weight:600;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.land h5 span{font-size:13px;font-weight:400;color:var(--dim)}
 #orbit svg{width:48px;height:48px}
 #orbit.held{background:rgba(42,76,68,.95);box-shadow:0 0 0 3px var(--acc)}
 #needle{transform-origin:24px 24px}
@@ -90,7 +97,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:32px}
 .tl{list-style:none;margin:8px 0 0;padding:0;font-size:14px}
 .tl li{padding:6px 0 6px 10px;border-left:3px solid #2c4a43;margin-left:2px}
 .tl li span{display:block;font-size:12px;color:var(--dim)}
-.tl .k-birth{border-color:#34c38f}.tl .k-death{border-color:#8f8a82}.tl .k-idea{border-color:#ffd84a}.tl .k-event{border-color:#4f8df0}.tl .k-power{border-color:#b46ce0}.tl .k-village{border-color:#ff7a3d}.tl .k-family{border-color:#f0629b}.tl .k-build{border-color:#c99a55}
+.tl .k-birth{border-color:#34c38f}.tl .k-death{border-color:#8f8a82}.tl .k-idea{border-color:#ffd84a}.tl .k-event{border-color:#4f8df0}.tl .k-power{border-color:#b46ce0}.tl .k-village{border-color:#ff7a3d}.tl .k-family{border-color:#f0629b}.tl .k-build{border-color:#c99a55}.tl .k-land{border-color:#ffd84a;font-weight:500}
 p{margin:6px 0;font-size:15px}
 #mvS{margin-top:10px}
 #mvBox{flex-basis:100%;height:84px;font:13px/1.3 monospace;color:var(--ink);background:#0e211d;border:2px solid var(--panel2);border-radius:12px;padding:8px;resize:none;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;touch-action:pan-y}
@@ -113,21 +120,23 @@ p{margin:6px 0;font-size:15px}
     <div id="spd">1×</div>
     <button id="bFast" aria-label="Faster"></button>
     <button id="bPause" aria-label="Pause"></button>
-    <button id="bTowns" aria-label="Villages"></button>
+    <button id="bTowns" aria-label="Places: villages, cities and countries"></button>
   </header>
   <div id="wrap">
     <canvas id="g"></canvas>
     <canvas id="c"></canvas>
     <button id="orbit" style="display:none" aria-label="Turn the view. Drag sideways to spin, up or down to tilt, tap to reset"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 24a17 17 0 0134 0M41 24a17 17 0 01-34 0" fill="none" stroke="currentColor" stroke-width="2.5" stroke-dasharray="20 7"/><g id="needle"><path d="M24 11l5 13H19z" fill="#ff6b5b"/><path d="M24 37l5-13H19z" fill="#f3f1e6"/></g></svg></button>
+    <button id="bMap" aria-label="Map of the whole world"></button>
+    <canvas id="mini" aria-label="Small map of the whole world. Tap to go somewhere"></canvas>
     <div id="toasts"></div>
     <div id="info"></div>
     <div id="sheet">
-      <div id="tabs"><button data-tab="world">World</button><button data-tab="towns">Villages</button><button data-tab="hist">History</button><button data-tab="help">How to</button><button id="shClose" aria-label="Close"></button></div>
+      <div id="tabs"><button data-tab="world">World</button><button data-tab="towns">Places</button><button data-tab="hist">History</button><button data-tab="help">How to</button><button id="shClose" aria-label="Close"></button></div>
       <div id="shBody"></div>
     </div>
     <div id="start"><div class="card">
       <h1>Pocket Valley</h1>
-      <p>Shape a little world and watch its people figure it out. Paint mountains, rivers and forests, change the weather, add deer and wolves, then speed up time.</p>
+      <p>Shape a little world and watch its people figure it out. Paint mountains, rivers and forests, change the weather, add deer and wolves, then speed up time and see villages grow into cities and countries.</p>
       <div class="grid" id="scen"></div>
       <div class="row" id="contRow"></div>
       <div class="seg" id="mvS"></div>

@@ -20,7 +20,7 @@ async function look(){ // connect to the page inside the app
   ws.onmessage=m=>{const d=JSON.parse(m.data);if(d.id){calls.get(d.id)?.(d);calls.delete(d.id)}else if(d.method==='Runtime.exceptionThrown')errs.push(d.params.exceptionDetails.exception?.description||d.params.exceptionDetails.text)};
   await cdp('Runtime.enable');await until(()=>js('!!globalThis.__pv'),60000);
 }
-const cdp=(method,params={})=>new Promise((r,j)=>{const id=++seq;calls.set(id,d=>d.error?j(Error(d.error.message)):r(d.result));ws.send(JSON.stringify({id,method,params}))});
+const cdp=(method,params={})=>new Promise((r,j)=>{const id=++seq;setTimeout(()=>j(Error('no answer from the page: '+(params.expression||method).slice(0,90))),45000).unref();calls.set(id,d=>d.error?j(Error(d.error.message)):r(d.result));ws.send(JSON.stringify({id,method,params}))});
 const js=async e=>{const r=await cdp('Runtime.evaluate',{expression:e,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value};
 async function tap(sel){ // a real touch on the screen, where the page says the thing is
   const at=await js(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});if(!e)return null;e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return [(r.left+r.width/2)*devicePixelRatio,(r.top+r.height/2)*devicePixelRatio]})()`);

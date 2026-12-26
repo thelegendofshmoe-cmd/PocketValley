@@ -1,17 +1,21 @@
 # Pocket Valley
 
-An animated village sim. You shape the land with mountains, water, forests and more, and tiny villagers live in it, get thirsty and hungry, and invent their own ways around what you do to them.
+An animated village sim in 3D. You shape the land with mountains, water, forests and more, and tiny villagers live in it, get thirsty and hungry, and invent their own ways around what you do to them.
 
 ## Play
 
-Open `index.html` in a browser. It's two files, `index.html` and `game.js`, with nothing to install. Your world is saved in the browser as you play.
+Open `index.html` in a browser. It's three files, `index.html`, `game.js` and `view3d.js` (the 3D view), kept in the same folder, with nothing to install. Your world is saved in the browser as you play.
 
 ## Controls
 
 - **Land:** paint mountains, hills, water, forest, plains, sand or berry bushes. **Size** changes the brush, and **Undo** takes back your last strokes.
 - **Life:** drop in a band of people, deer or wolves.
 - **Powers:** lightning, rain clouds, blessings, plague, floods and earthquakes. Pick one and tap the map.
-- **Look:** move around with one finger. Drag with two fingers to move, and pinch to zoom.
+- **Look:** move around with one finger.
+- **Move and zoom:** drag with two fingers to move and pinch to zoom, whichever tool is picked.
+- **Spin and tilt:** twist two fingers to spin, or drag the round compass button sideways to spin and up or down to tilt. Tap the compass to reset the view.
+- **Mouse and keyboard:** right-drag to spin and tilt, scroll to zoom, WASD or the arrow keys to move, Q and E to spin, R and F to tilt.
+- **Flat map:** turn off **3D view** on the World sheet. The game also uses the flat map by itself where 3D isn't available.
 - Tap a villager to follow them and see their family and traits, or tap a village to see how it's doing.
 
 ## What happens in the valley

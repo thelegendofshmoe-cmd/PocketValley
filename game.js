@@ -951,7 +951,7 @@ function genMeadow(seed){
 // ---------- terrain canvas ----------
 const tcan=document.createElement('canvas');tcan.width=W*TS;tcan.height=H*TS;const tc=tcan.getContext('2d');
 const hsl=(h,s,l)=>`hsl(${h},${s}%,${l}%)`;
-function redrawAll(){for(let i=0;i<N;i++)drawTile(i);dirtyTiles.clear()}
+function redrawAll(){if(V)V.all();if(!in3()){for(let i=0;i<N;i++)drawTile(i)}dirtyTiles.clear()}
 function nb(i,f){const x=i%W,y=(i/W)|0;let c=0;for(let d=0;d<8;d++){const X=x+DX[d],Y=y+DY[d];if(inb(X,Y)&&f(idx(X,Y)))c++}return c}
 function drawTile(i){
   const x=(i%W)*TS,y=((i/W)|0)*TS,t=ter[i],h=hash(i),h2=hash(i+N);
@@ -1007,9 +1007,11 @@ function drawTile(i){
 
 // ---------- main canvas & camera ----------
 const cv=document.getElementById('c'),ctx=cv.getContext('2d');
-let dpr=1,CW=300,CH=300;const cam={x:38,y:38,z:18};
+let dpr=1,CW=300,CH=300;const cam={x:38,y:38,z:18,yaw:undefined,pitch:undefined};
+// The 3D view lives in view3d.js. V stays null when the device can't draw 3D, and the flat map below is used instead.
+let V=null,was3=null,brushAt=null;const in3=()=>!!V&&!S.flat&&!V.lost;
 function resize(){dpr=Math.min(2,globalThis.devicePixelRatio||1);CW=cv.clientWidth||300;CH=cv.clientHeight||300;const w=Math.round(CW*dpr),h=Math.round(CH*dpr);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}}
-function clampCam(){cam.z=clamp(cam.z,Math.max(3,Math.min(CW/W,CH/H)*.9),48);cam.x=clamp(cam.x,0,W);cam.y=clamp(cam.y,0,H)}
+function clampCam(){if(in3()){V.clampCam();return}cam.z=clamp(cam.z,Math.max(3,Math.min(CW/W,CH/H)*.9),48);cam.x=clamp(cam.x,0,W);cam.y=clamp(cam.y,0,H)}
 const toScreen=(x,y)=>[(x-cam.x)*cam.z+CW/2,(y-cam.y)*cam.z+CH/2];
 const toWorld=(sx,sy)=>[(sx-CW/2)/cam.z+cam.x,(sy-CH/2)/cam.z+cam.y];
 let sel=null,follow=false,RT=0;
@@ -1018,8 +1020,11 @@ function nightAlpha(){const h=S.time;if(h>=7&&h<=18.5)return 0;if(h>18.5&&h<21)r
 function puff(x,y,col,n){for(let k=0;k<n;k++)particles.push({x,y,vx:rnd(-.8,.8),vy:rnd(-1.4,-.2),life:rnd(.4,.9),max:.9,col,r:rnd(.05,.11),g:0})}
 
 function render(rdt){
-  RT+=rdt;resize();clampCam();
+  RT+=rdt;resize();const now3=in3();
+  if(now3!==was3){was3=now3;$('g').style.display=$('orbit').style.display=now3?'':'none';if(now3)V.all();else{for(let i=0;i<N;i++)drawTile(i);dirtyTiles.clear()}}
+  clampCam();
   if(follow&&sel&&!sel.dead){cam.x+=(sel.x-cam.x)*Math.min(1,rdt*4);cam.y+=(sel.y-cam.y)*Math.min(1,rdt*4)}
+  if(now3){V.frame(rdt,nightAlpha());$('needle').style.transform=`rotate(${(cam.yaw*57.3).toFixed(1)}deg)`;return}
   for(const i of dirtyTiles)drawTile(i);dirtyTiles.clear();
   const z=cam.z;let sx=0,sy=0;if(S.shake>0){S.shake-=rdt;sx=rnd(-1,1)*S.shake*.4;sy=rnd(-1,1)*S.shake*.4}
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#1b3b33';ctx.fillRect(0,0,CW,CH);
@@ -1406,39 +1411,91 @@ function spawnAt(wx,wy){
 
 // ---------- input ----------
 const ptrs=new Map();let gest=null,lastSpawn=0;
+const calm=!!(globalThis.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches);
 const pt=e=>{const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
+// the map spot under a finger, in whichever view is showing
+const groundAt=(sx,sy)=>in3()?V.pick(sx,sy):toWorld(sx,sy);
+const onMap=w=>!in3()||w[3]!==false;
+const SPIN_SLACK=.14; // two fingers must twist about 8 degrees before the view spins, so a pinch stays a pinch
+function ring(w){if(!w||!onMap(w)){brushAt=null;return}brushAt=[w[0],w[1],tool==='flood'?S.brush*2+3:tool==='quake'?6:tool==='rain'||tool==='plague'?5:tool==='bless'?5:TMAP[tool]!==undefined||tool==='berry'?S.brush:.7]}
+function pinchStart(){
+  const[a,b]=[...ptrs.values()],mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+  gest={mode:'pinch',d0:Math.hypot(a.x-b.x,a.y-b.y)||1,z0:cam.z,w:groundAt(mx,my),an:Math.atan2(b.y-a.y,b.x-a.x),turn:0,spun:0,yaw0:cam.yaw};
+  if(in3())gest.h=V.heightAt(gest.w);follow=false;
+}
 cv.addEventListener('pointerdown',e=>{
   try{cv.setPointerCapture(e.pointerId)}catch(_){}
   const p=pt(e);ptrs.set(e.pointerId,p);
+  if(ptrs.size===1&&e.button===2&&in3()){gest={mode:'orbit',lx:p.x,ly:p.y};return}
   if(ptrs.size===1){
-    gest={mode:tool==='look'?'pan':TMAP[tool]!==undefined||tool==='berry'?'paint':'spawn',sx:p.x,sy:p.y,lx:p.x,ly:p.y,cx:cam.x,cy:cam.y,moved:false};
-    if(gest.mode==='paint')strokeStart();
-    const[wx,wy]=toWorld(p.x,p.y);
-    if(gest.mode==='spawn'){spawnAt(wx,wy);lastSpawn=performance.now()}
+    gest={mode:tool==='look'?'pan':TMAP[tool]!==undefined||tool==='berry'?'paint':'spawn',sx:p.x,sy:p.y,lx:p.x,ly:p.y,cx:cam.x,cy:cam.y,moved:false,t:performance.now()};
+    if(in3()&&gest.mode==='pan')gest.dep=V.depthAt(p.x,p.y);
+    if(gest.mode==='paint'){strokeStart();if(in3())V.freeze(true)}
+    if(gest.mode!=='pan')ring(groundAt(p.x,p.y));
   }else if(ptrs.size===2){
-    const[a,b]=[...ptrs.values()];const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
-    strokeEnd();gest={mode:'pinch',d0:Math.hypot(a.x-b.x,a.y-b.y)||1,z0:cam.z,w:toWorld(mx,my)};follow=false;
+    // a second finger soon after the first means "move the view": take back the dab of paint the first one left
+    const slip=gest&&gest.mode==='paint'&&gest.started&&performance.now()-gest.t<350;
+    const drew=stroke&&stroke.size;strokeEnd();if(slip&&drew)undo();if(V)V.freeze(false);brushAt=null;pinchStart();
   }
 });
 cv.addEventListener('pointermove',e=>{
   if(!ptrs.has(e.pointerId)||!gest)return;const p=pt(e);ptrs.set(e.pointerId,p);
+  if(gest.mode==='orbit'){turnView(p.x-gest.lx,p.y-gest.ly);gest.lx=p.x;gest.ly=p.y;return}
   if(gest.mode==='pinch'&&ptrs.size>=2){const[a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+    if(in3()){
+      const an=Math.atan2(b.y-a.y,b.x-a.x);let da=an-gest.an;if(da>Math.PI)da-=2*Math.PI;if(da<-Math.PI)da+=2*Math.PI;gest.an=an;gest.turn+=da;
+      if(!gest.spun&&Math.abs(gest.turn)>SPIN_SLACK)gest.spun=Math.sign(gest.turn)*SPIN_SLACK;
+      if(gest.spun)cam.yaw=gest.yaw0+gest.turn-gest.spun;
+      cam.z=gest.z0*d/gest.d0;V.hold(gest.w,gest.h,mx,my);return}
     cam.z=clamp(gest.z0*d/gest.d0,3,48);cam.x=gest.w[0]-(mx-CW/2)/cam.z;cam.y=gest.w[1]-(my-CH/2)/cam.z;return}
   if(Math.hypot(p.x-gest.sx,p.y-gest.sy)>8)gest.moved=true;
-  if(gest.mode==='pan'){if(gest.moved){follow=false;cam.x=gest.cx-(p.x-gest.sx)/cam.z;cam.y=gest.cy-(p.y-gest.sy)/cam.z}}
-  else if(gest.mode==='paint'){if(!gest.moved)return;if(!gest.started){gest.started=true;gest.lx=gest.sx;gest.ly=gest.sy;const[sx,sy]=toWorld(gest.sx,gest.sy);paintAt(sx,sy)}const[ax,ay]=toWorld(gest.lx,gest.ly),[bx,by]=toWorld(p.x,p.y);const n=Math.ceil(Math.hypot(bx-ax,by-ay)/.5);for(let k=1;k<=n;k++)paintAt(ax+(bx-ax)*k/n,ay+(by-ay)*k/n);afterPaint()}
-  else if(gest.mode==='spawn'&&!POWERS.includes(tool)&&performance.now()-lastSpawn>350&&gest.moved){const[wx,wy]=toWorld(p.x,p.y);spawnAt(wx,wy);lastSpawn=performance.now()}
+  if(gest.mode==='pan'){if(gest.moved){follow=false;if(in3())V.pan(gest.cx,gest.cy,p.x-gest.sx,p.y-gest.sy,gest.dep);else{cam.x=gest.cx-(p.x-gest.sx)/cam.z;cam.y=gest.cy-(p.y-gest.sy)/cam.z}}}
+  else if(gest.mode==='paint'){if(!gest.moved)return;if(!gest.started){gest.started=true;gest.lw=groundAt(gest.sx,gest.sy);if(onMap(gest.lw))paintAt(gest.lw[0],gest.lw[1])}
+    const w=groundAt(p.x,p.y);ring(w);
+    if(onMap(w)&&onMap(gest.lw)){const[ax,ay]=gest.lw,[bx,by]=w,n=Math.min(200,Math.ceil(Math.hypot(bx-ax,by-ay)/.5));for(let k=1;k<=n;k++)paintAt(ax+(bx-ax)*k/n,ay+(by-ay)*k/n);afterPaint()}gest.lw=w}
+  else if(gest.mode==='spawn'){const w=groundAt(p.x,p.y);ring(w);
+    if(!POWERS.includes(tool)&&performance.now()-lastSpawn>350&&gest.moved&&performance.now()-gest.t>200&&onMap(w)){spawnAt(w[0],w[1]);lastSpawn=performance.now();gest.fired=true}}
   gest.lx=p.x;gest.ly=p.y;
 });
 function pend(e){
-  if(!ptrs.has(e.pointerId))return;ptrs.delete(e.pointerId);
-  if(gest&&gest.mode==='paint'&&!gest.started&&ptrs.size===0){const[wx,wy]=toWorld(gest.sx,gest.sy);paintAt(wx,wy);afterPaint()}
-  if(gest&&gest.mode==='pan'&&!gest.moved&&ptrs.size===0){const[wx,wy]=toWorld(gest.sx,gest.sy);tapAt(wx,wy)}
-  if(ptrs.size===0){gest=null;strokeEnd()}else if(gest&&gest.mode==='pinch')gest={mode:'none'};
+  if(!ptrs.has(e.pointerId))return;ptrs.delete(e.pointerId);const off=e.type==='pointercancel';
+  if(gest&&ptrs.size===0&&!off){
+    if(gest.mode==='paint'&&!gest.started){const w=groundAt(gest.sx,gest.sy);if(onMap(w)){paintAt(w[0],w[1]);afterPaint()}}
+    // powers and new creatures land where the finger lifts, so a two-finger move never sets one off
+    if(gest.mode==='spawn'&&!gest.fired){const w=groundAt(gest.lx,gest.ly);if(onMap(w)){spawnAt(w[0],w[1]);lastSpawn=performance.now()}}
+    if(gest.mode==='pan'&&!gest.moved)tapScreen(gest.sx,gest.sy);
+  }
+  if(ptrs.size===0){gest=null;strokeEnd();brushAt=null;if(V)V.freeze(false)}else if(gest&&gest.mode==='pinch'){if(ptrs.size>=2)pinchStart();else gest={mode:'none'}}
 }
-cv.addEventListener('pointerup',pend);cv.addEventListener('pointercancel',pend);
-cv.addEventListener('wheel',e=>{e.preventDefault();const p=pt(e);const w=toWorld(p.x,p.y);cam.z=clamp(cam.z*Math.exp(-e.deltaY*.0015),3,48);cam.x=w[0]-(p.x-CW/2)/cam.z;cam.y=w[1]-(p.y-CH/2)/cam.z},{passive:false});
-addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key===' '){e.preventDefault();togglePause()}if(e.key==='+'||e.key==='=')faster();if(e.key==='-')slower()});
+cv.addEventListener('pointerup',pend);cv.addEventListener('pointercancel',pend);cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('wheel',e=>{e.preventDefault();const p=pt(e),w=groundAt(p.x,p.y);
+  if(in3()){const h=V.heightAt(w);cam.z*=Math.exp(-e.deltaY*.0015);if(onMap(w))V.hold(w,h,p.x,p.y);return}
+  cam.z=clamp(cam.z*Math.exp(-e.deltaY*.0015),3,48);cam.x=w[0]-(p.x-CW/2)/cam.z;cam.y=w[1]-(p.y-CH/2)/cam.z},{passive:false});
+// the round compass button: drag to spin and tilt, tap to go back to the usual view
+function turnView(dx,dy){homing=false;cam.yaw-=dx*.0085;cam.pitch=clamp(cam.pitch+dy*.0065,V.MIN_PITCH,V.MAX_PITCH)}
+let homing=false;const held=new Set();
+{const o=$('orbit');let g=null;
+  o.addEventListener('pointerdown',e=>{if(!in3())return;e.preventDefault();try{o.setPointerCapture(e.pointerId)}catch(_){}g={id:e.pointerId,x:e.clientX,y:e.clientY,far:0};o.classList.add('held')});
+  o.addEventListener('pointermove',e=>{if(!g||e.pointerId!==g.id)return;const dx=e.clientX-g.x,dy=e.clientY-g.y;g.x=e.clientX;g.y=e.clientY;g.far+=Math.abs(dx)+Math.abs(dy);if(g.far>5)turnView(dx,dy)});
+  const end=e=>{if(!g||e.pointerId!==g.id)return;if(g.far<=5&&e.type==='pointerup')homing=true;g=null;o.classList.remove('held')};
+  o.addEventListener('pointerup',end);o.addEventListener('pointercancel',end);
+  o.addEventListener('keydown',e=>{const k={ArrowLeft:[14,0],ArrowRight:[-14,0],ArrowUp:[0,14],ArrowDown:[0,-14]}[e.key];if(k){e.preventDefault();e.stopPropagation();turnView(k[0],k[1])}else if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();homing=true}});
+}
+function viewKeys(rdt){
+  if(homing){let d=(V.DEF_YAW-cam.yaw)%(2*Math.PI);if(d>Math.PI)d-=2*Math.PI;if(d<-Math.PI)d+=2*Math.PI;const e=V.DEF_PITCH-cam.pitch,k=calm?1:Math.min(1,rdt*8);cam.yaw+=d*k;cam.pitch+=e*k;if(Math.abs(d)+Math.abs(e)<.004)homing=false}
+  if(!held.size)return;const t=rdt*1.6,m=rdt*CH*.9;let x=0,y=0;
+  if(held.has('q'))cam.yaw-=t;if(held.has('e'))cam.yaw+=t;if(held.has('r'))cam.pitch+=t*.7;if(held.has('f'))cam.pitch-=t*.7;
+  if(held.has('arrowleft')||held.has('a'))x+=m;if(held.has('arrowright')||held.has('d'))x-=m;if(held.has('arrowup')||held.has('w'))y+=m;if(held.has('arrowdown')||held.has('s'))y-=m;
+  if(x||y){follow=false;V.pan(cam.x,cam.y,x,y,0)}
+}
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key===' '){e.preventDefault();togglePause()}if(e.key==='+'||e.key==='=')faster();if(e.key==='-')slower();if(!e.ctrlKey&&!e.metaKey&&!e.altKey)held.add(e.key.toLowerCase())});
+addEventListener('keyup',e=>held.delete(e.key.toLowerCase()));addEventListener('blur',()=>held.clear());
+function orbitHint(){try{if(localStorage.getItem('pocket-valley-3d-hint'))return;localStorage.setItem('pocket-valley-3d-hint','1')}catch(_){return}
+  setTimeout(()=>{if(in3())notify('Now in 3D: drag the round compass button to spin and tilt, or twist two fingers','look')},1500)}
+function tapScreen(sx,sy){
+  if(!in3()){const[wx,wy]=toWorld(sx,sy);tapAt(wx,wy);return}
+  const hit=V.tap(sx,sy);if(hit&&hit.person)selectPerson(hit.person);else if(hit)openSheet('towns',hit.town.id);else selectPerson(null);
+}
 function tapAt(wx,wy){
   // finger-sized targets: about 26 screen px for people, 30 px for a village, whatever the zoom
   const pr=clamp(26/cam.z,.75,2.2),vr=clamp(30/cam.z,1.3,2.6);
@@ -1508,6 +1565,7 @@ function startScenario(k){
   if(k==='wall')genWall(seed);else if(k==='valley')genValley(seed);else if(k==='islands')genIslands(seed);else if(k==='meadow')genMeadow(seed);else genValley(seed,Math.random()<.6);
   const t=towns[0];if(t){cam.x=t.c%W+.5;cam.y=((t.c/W)|0)+.5}else{cam.x=W/2;cam.y=H/2}
   cam.z=Math.max(14,Math.min(CW,CH)/26);if(k==='wall'){cam.x=56;cam.y=40;cam.z=Math.max(7,Math.min(CW/48,CH/40))}
+  if(V){cam.yaw=V.DEF_YAW;cam.pitch=V.DEF_PITCH;orbitHint()}
   selectPerson(null);S.paused=false;updTop();save();
 }
 const WX=[['auto','Auto'],['clear','Clear'],['rain','Rain'],['storm','Storm'],['drought','Heat wave'],['snow','Snow']];
@@ -1520,7 +1578,7 @@ function renderSheet(){
     <h4>Wildlife</h4><div class="lbl"><span>Fewer deer</span><span>More deer</span></div><input id="deer" type="range" min="0" max="2.5" step=".1" value="${S.deerAmt}">
     <div class="seg"><button id="wolfT" class="${S.wolves?'on':''}">Wolves ${S.wolves?'on':'off'}</button></div>
     <h4>Surprises</h4><div class="seg"><button id="evT" class="${S.events!==false?'on':''}">Surprise events ${S.events!==false?'on':'off'}</button></div>
-    <h4>Show on map</h4><div class="seg"><button id="rtT" class="${S.showRoutes?'on':''}">Paths to water</button><button id="plT" class="${S.showPlans?'on':''}">Building plans</button></div>
+    <h4>Show on map</h4><div class="seg"><button id="rtT" class="${S.showRoutes?'on':''}">Paths to water</button><button id="plT" class="${S.showPlans?'on':''}">Building plans</button>${V?`<button id="v3T" class="${S.flat?'':'on'}">3D view</button>`:''}</div>
     <h4>New world</h4><div class="grid">${SCEN.map(s=>`<button data-scen="${s[0]}" class="${pendingScen===s[0]?'on':''}">${s[1]}</button>`).join('')}</div>
     ${pendingScen?`<p>This replaces your current world.</p><div class="row"><button id="scGo" class="on">Start ${esc(SCEN.find(s=>s[0]===pendingScen)[1])}</button><button id="scNo">Keep this one</button></div>`:''}`;
     for(const b of B.querySelectorAll('[data-wx]'))b.onclick=()=>{S.wxMode=b.dataset.wx;if(S.wxMode!=='auto')S.weather=S.wxMode;else rollWeather();renderSheet();updTop()};
@@ -1528,7 +1586,7 @@ function renderSheet(){
     $('deer').oninput=e=>{S.deerAmt=+e.target.value};
     $('wolfT').onclick=()=>{S.wolves=!S.wolves;if(S.wolves&&!animals.some(a=>a.kind==='wolf'))sprinkle(2,'wolf',i=>ter[i]===FO||ter[i]===G);renderSheet()};
     $('evT').onclick=()=>{S.events=S.events===false;renderSheet()};
-    $('rtT').onclick=()=>{S.showRoutes=!S.showRoutes;renderSheet()};$('plT').onclick=()=>{S.showPlans=!S.showPlans;renderSheet()};
+    $('rtT').onclick=()=>{S.showRoutes=!S.showRoutes;renderSheet()};$('plT').onclick=()=>{S.showPlans=!S.showPlans;renderSheet()};if(V)$('v3T').onclick=()=>{S.flat=!S.flat;renderSheet()};
     for(const b of B.querySelectorAll('[data-scen]'))b.onclick=()=>{pendingScen=b.dataset.scen;renderSheet()};
     if(pendingScen){$('scGo').onclick=()=>{const k=pendingScen;pendingScen=null;closeSheet();startScenario(k)};$('scNo').onclick=()=>{pendingScen=null;renderSheet()}}
   }else if(sheetTab==='towns'){
@@ -1551,7 +1609,8 @@ function renderSheet(){
     const html=historyHtml();if(html!==lastTownsHtml){lastTownsHtml=html;B.innerHTML=html}
   }else{
     B.innerHTML=`<h4>Watching</h4><p>Villagers get thirsty, hungry, tired and cold, and decide for themselves what to do about it. Tap a villager to see what they are thinking and follow them. The dashed line from each village shows the way its people walk to water.</p>
-    <h4>Shaping the world</h4><p>Tap Land at the bottom, pick mountains, water, forests, hills, plains, sand or berries, and drag on the map to paint. Size changes the brush, and Undo takes back your last strokes. Life drops in people, deer and wolves. Powers holds lightning, rain clouds, blessings, plague, floods and earthquakes: pick one and tap the map. Drag with two fingers to move and pinch to zoom, or tap Look to move with one finger. Tap a village to see how it is doing.</p>
+    <h4>Shaping the world</h4><p>Tap Land at the bottom, pick mountains, water, forests, hills, plains, sand or berries, and drag on the map to paint. Size changes the brush, and Undo takes back your last strokes. Life drops in people, deer and wolves. Powers holds lightning, rain clouds, blessings, plague, floods and earthquakes: pick one and tap the map. Tap a village to see how it is doing.</p>
+    ${V?`<h4>Looking around in 3D</h4><p>Drag the round compass button to turn the view: sideways spins it, up and down tilts it, and a tap puts it back. With two fingers you can move, pinch to zoom and twist to spin, whichever tool is picked. Tap Look to move with one finger. To go back to the flat map, or save battery, turn off 3D view in World.</p>`:'<h4>Looking around</h4><p>Drag with two fingers to move and pinch to zoom, or tap Look to move with one finger.</p>'}
     <h4>How they solve problems</h4><p>Busy routes wear into trails, and trails are faster. Struggles give them ideas: long walks for water lead to clay jugs, then picks for tunnels, wells and blasting powder. Hunger leads to spears, fishing and farming. Crowding sends settlers off to found new villages. If water is cut off completely, they drink rain, dig through, or leave to find water. Spoiling food leads to granaries, wolf attacks to palisades, fishing to boats, and big villages build temples.</p>
     <h4>Families</h4><p>Villagers pair up and have children, who play near their parents and take after them. Each person has one or two traits, like Brave or Lazy, that change how they live. Tap a name on a person's card to jump to their family.</p>
     <h4>History</h4><p>The History tab charts how many people there are and keeps a timeline of births, deaths, inventions and surprises. Turn surprise events off in World.</p>
@@ -1627,24 +1686,31 @@ function showStart(){
   for(const b of $('scen').querySelectorAll('button'))b.onclick=()=>{$('start').style.display='none';started=true;startScenario(b.dataset.s)};
   const sv=loadSaved();
   if(sv)$('contRow').innerHTML='<button id="cont" class="on">Continue my world</button>';
-  if(sv)$('cont').onclick=()=>{if(deserialize(sv)){$('start').style.display='none';started=true;updTop()}else $('contRow').innerHTML='<p>That save could not be opened. Pick a new world.</p>'};
+  if(sv)$('cont').onclick=()=>{if(deserialize(sv)){$('start').style.display='none';started=true;updTop();if(V)orbitHint()}else $('contRow').innerHTML='<p>That save could not be opened. Pick a new world.</p>'};
 }
 
 // ---------- loop ----------
-const SEC_PER_HOUR=3,STEP=.02;let last=0,acc=0,uiT=0,saveT=0;
+const SEC_PER_HOUR=3,STEP=.02;let last=0,acc=0,uiT=0,saveT=0,drawT=0;
 function frame(now){
-  const rdt=Math.min(.1,Math.max(0,(now-(last||now))/1000));last=now;
-  if(started&&!S.paused){acc+=rdt*S.speed/SEC_PER_HOUR;let n=0;const t0=performance.now();while(acc>=STEP&&n<80&&(n<6||performance.now()-t0<14)){step(STEP);acc-=STEP;n++}if(acc>STEP*8)acc=STEP*8}
+  const rdt=Math.min(.1,Math.max(0,(now-(last||now))/1000));last=now;let simMs=0;
+  if(started&&!S.paused){acc+=rdt*S.speed/SEC_PER_HOUR;let n=0;const t0=performance.now();while(acc>=STEP&&n<80&&(n<6||performance.now()-t0<14)){step(STEP);acc-=STEP;n++}if(acc>STEP*8)acc=STEP*8;simMs=performance.now()-t0}
   if(fieldsDirty){dirtyTimer-=rdt;if(dirtyTimer<=0)computeFields()}
-  render(rdt);
+  // 3D draws at most 60 to 90 times a second, so fast screens don't drain the battery
+  drawT+=rdt;if(!in3()||drawT>.0105||!rdt){if(in3()){viewKeys(drawT);if(!started&&!calm)cam.yaw+=drawT*.05;V.pace(drawT,simMs)}render(drawT);drawT=0}
   uiT-=rdt;if(uiT<=0){uiT=.3;updTop();if(sel)renderInfo();if((sheetTab==='towns'||sheetTab==='hist')&&!sheetPress&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#sheet')))renderSheet()}
   saveT+=rdt;if(started&&saveT>20){saveT=0;save()}
   requestAnimationFrame(frame);
 }
-globalThis.__pv={S,step,get people(){return people},get towns(){return towns},get animals(){return animals},genWall,genValley,genIslands,genMeadow,computeFields,render,WF:()=>WF,ter:()=>ter,plan:()=>plan,applyPaint:(x,y,t)=>{const o=tool;tool=t;paintAt(x,y);afterPaint();tool=o},cam,startScenario,serialize,deserialize,idx,MO,WA,TU,RU,setStarted:v=>{started=v},undo,strokeStart,strokeEnd,tapAt,get graves(){return graves},get sheetFocus(){return sheetFocus},get undoCount(){return UNDO.length},die,godPower,eventsDay,historyHtml,renderInfo,renderSheet,openSheet,buildTools,get clouds(){return clouds},floodT:()=>floodT,struct:()=>struct,select:p=>{sel=p},hourly};
+globalThis.__pv={S,step,get people(){return people},get towns(){return towns},get animals(){return animals},genWall,genValley,genIslands,genMeadow,computeFields,render,WF:()=>WF,ter:()=>ter,plan:()=>plan,applyPaint:(x,y,t)=>{const o=tool;tool=t;paintAt(x,y);afterPaint();tool=o},cam,startScenario,serialize,deserialize,idx,MO,WA,TU,RU,setStarted:v=>{started=v},undo,strokeStart,strokeEnd,tapAt,get graves(){return graves},get sheetFocus(){return sheetFocus},get undoCount(){return UNDO.length},die,godPower,eventsDay,historyHtml,renderInfo,renderSheet,openSheet,buildTools,get clouds(){return clouds},floodT:()=>floodT,struct:()=>struct,select:p=>{sel=p},hourly,get V(){return V},in3,get sel(){return sel},set tool(v){tool=v},get tool(){return tool},frame};
 addEventListener("resize",()=>{resize();clampCam()});
 // boot
-resize();buildTools();updTop();
+resize();
+if(globalThis.PV3D)V=PV3D({W,H,N,cv,ctx,cam,S,canvas:$('g'),dirtyTiles,NEED,season,downhill,waterAdj4,rr,drawDrop,drawDropScreen,drawBulb,time:()=>RT,
+  get ter(){return ter},get road(){return road},get trailSt(){return trailSt},get bush(){return bush},get berrySt(){return berrySt},get woodA(){return woodA},get fish(){return fish},get fire(){return fire},get burn(){return burn},
+  get plan(){return plan},get struct(){return struct},get structTown(){return structTown},get crop(){return crop},get cropSt(){return cropSt},get prog(){return prog},get houseLvl(){return houseLvl},get WF(){return WF},
+  get people(){return people},get animals(){return animals},get towns(){return towns},get particles(){return particles},get graves(){return graves},get strikes(){return strikes},get clouds(){return clouds},get bombs(){return bombs},
+  get sel(){return sel},get CW(){return CW},get CH(){return CH},get dpr(){return dpr},get rawDpr(){return globalThis.devicePixelRatio||1},get paused(){return S.paused||!started},get brushAt(){return brushAt}});
+buildTools();updTop();
 genWall(12345);cam.x=56;cam.y=40;cam.z=Math.max(7,Math.min(CW/48,CH/40));
 const hot=globalThis.claude&&globalThis.claude.hot;
 function boot(data){

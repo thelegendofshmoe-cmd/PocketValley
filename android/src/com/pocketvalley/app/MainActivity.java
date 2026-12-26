@@ -47,6 +47,8 @@ public class MainActivity extends Activity {
     FrameLayout root;
     WebView web;
     Updates updates;
+    private String page; // the address of the newest load. Each has its own, to tell a page that was cut off from the one replacing it
+    private int loads;
     volatile File game; // the version that is open: a folder from Updates, or null for the one packed in the app
     boolean touched;
     long leftAt;
@@ -112,7 +114,8 @@ public class MainActivity extends Activity {
     void load() {
         touched = false;
         game = updates.open();
-        web.loadUrl(START);
+        page = START + "?" + ++loads;
+        web.loadUrl(page);
     }
 
     /** A newer version has just arrived. It opens at once if nothing has been touched yet, and otherwise next time. */
@@ -150,9 +153,10 @@ public class MainActivity extends Activity {
         @Override
         public void onPageFinished(WebView v, String url) {
             File from = game;
-            if (from == null || v != web) return;
-            v.evaluateJavascript("typeof globalThis.__pvBack==='function'", up -> { // the last thing the game sets up
-                if (from != game || web == null) return;
+            String at = page;
+            if (from == null || v != web || !at.equals(url)) return;
+            v.evaluateJavascript("location.href!=='" + at + "'?null:typeof globalThis.__pvBack==='function'", up -> { // the last thing the game sets up
+                if (!at.equals(page) || web == null || "null".equals(up)) return;
                 if (!"true".equals(up)) {
                     updates.failed(from);
                     load();

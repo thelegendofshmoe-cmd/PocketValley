@@ -120,7 +120,7 @@ const make=(k,game,sign=ours,shell)=>{fs.rmSync('upw',{recursive:true,force:true
   fs.writeFileSync('upw/version.txt',base+k+'\n');fs.rmSync(up,{recursive:true,force:true});return pack('upw',sign,up,shell)};
 const server=http.createServer(async(q,a)=>{asked.push(q.url);await hold;fs.readFile(up+q.url,(e,b)=>{a.writeHead(e?404:200);a.end(b)})});await new Promise(f=>server.listen(9444,'127.0.0.1',f));
 adb('reverse','tcp:9444','tcp:9444');adb('shell',`run-as ${PKG} sh -c 'echo http://127.0.0.1:9444 > files/update-address'`);
-const log=()=>sh('logcat -d -s PocketValley:*'),again=()=>{sh(`am force-stop ${PKG}`);sh('logcat -c');start()},said=t=>until(()=>log().includes(t),60000);
+const log=()=>sh('logcat -d -s PocketValley:*'),again=()=>{sh(`am force-stop ${PKG}`);sh('logcat -c');start()},said=async t=>{const v=await until(()=>log().includes(t),60000);if(!v)console.log('info: instead of "'+t+'":',log().split('\n').slice(-6).join(' | '));return v};
 const kept=()=>sh(`run-as ${PKG} ls no_backup/game`).split(/\s+/).filter(x=>/^\d+$/.test(x)).map(x=>x-base).join();
 const same=async n=>{const w=world();await soon('!!document.querySelector("#cont")');await tap('#cont');await soon('document.getElementById("start").style.display==="none"');const p=await js('__pv.people.length');ok(n,Math.abs(p-w.people.length)<8&&p>100&&await js('__pv.S.day')>=w.S.day,`${p} people`)};
 key(3);await wait(2500);again();ok('no update to be had: the game opens anyway',await said('No update'));await look();await same('  with the world');

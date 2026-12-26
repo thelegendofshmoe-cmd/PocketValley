@@ -68,7 +68,7 @@ class Updates {
         long best = packed;
         String[] names = dir.list();
         if (names != null) for (String s : names) {
-            if (s.matches("[0-9]{1,15}") && Long.parseLong(s) > best && Long.parseLong(s) > number(p, "bad")
+            if (s.matches("[0-9]{1,15}") && Long.parseLong(s) > best && Long.parseLong(s) != number(p, "bad")
                     && new File(dir, s + "/index.html").isFile()) best = Long.parseLong(s);
         }
         return best == packed ? null : new File(dir, "" + best);

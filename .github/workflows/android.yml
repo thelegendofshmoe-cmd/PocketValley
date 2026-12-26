@@ -7,6 +7,8 @@ on:
     branches: [main, android-app]
     paths-ignore: ['README.md']
   workflow_dispatch:
+    inputs:
+      from: {description: 'Try real updates: the run whose app to install before it fetches the newest game', required: true}
 permissions:
   contents: read
 concurrency:
@@ -14,6 +16,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
+    if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -44,6 +47,7 @@ jobs:
         if: hashFiles('app/*.apk') != ''
         with: {name: Pocket-Valley-app, path: app/}
   web:
+    if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -67,22 +71,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: {pattern: Pocket-Valley-app, path: app, merge-multiple: true}
       - name: Start an emulated phone
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
-          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm; sleep 1
-          export ANDROID_AVD_HOME=$HOME/avd PATH=$ANDROID_HOME/platform-tools:$PATH; mkdir -p "$ANDROID_AVD_HOME"
-          echo "$ANDROID_HOME/platform-tools" >>"$GITHUB_PATH"
-          sm=$ANDROID_HOME/cmdline-tools/latest/bin
-          $sm/sdkmanager --install "platform-tools" "emulator" "system-images;android-${{ matrix.api }};google_apis;x86_64" </dev/null >sdk.log || { tail -5 sdk.log; exit 1; }
-          echo no | $sm/avdmanager create avd -n phone -k "system-images;android-${{ matrix.api }};google_apis;x86_64" -d pixel_5
-          # a smaller screen, because everything here is drawn by the processor
-          c=$ANDROID_AVD_HOME/phone.avd/config.ini; sed -i -E '/^(hw\.lcd\.|skin\.|hw\.device\.|showDeviceFrame)/d' "$c"
-          IFS=x- read -r w h d <<<'${{ matrix.screen }}'
-          printf "hw.lcd.width=$w\nhw.lcd.height=$h\nhw.lcd.density=$d\nskin.name=${w}x$h\nskin.path=_no_skin\n" >>"$c"
-          nohup $ANDROID_HOME/emulator/emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 >emu.log 2>&1 &
-          timeout 400 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
-          adb shell settings put global hide_error_dialogs 1; sleep 20; adb shell svc wifi disable; adb shell svc data disable; adb shell input keyevent 82
-          adb shell getprop ro.build.version.release
+        run: android/test/phone.sh ${{ matrix.api }} ${{ matrix.screen }}
       - name: Try the app
         run: mkdir -p shots; SHOW=1 node android/test/device.mjs out/v1.apk out/v2.apk shots
       - if: always()
@@ -93,7 +82,7 @@ jobs:
   # Leaves the finished app and the test pictures on the android-builds branch, which only ever holds the newest run.
   keep:
     needs: [build, web, try]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && github.event_name == 'push' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -116,7 +105,7 @@ jobs:
   # Hands the tested game to the app on people's phones. The app only takes what is signed with its own key.
   send:
     needs: [build, web, try]
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -139,3 +128,20 @@ jobs:
           cd new; git init -q -b app-updates; git add -A
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Game $now, from ${{ github.sha }}"
           git push -qf "$to" app-updates; ls -l
+  # Started by hand: a real, older app with a connection, fetching the real update.
+  live:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {name: Pocket-Valley-app, path: app, run-id: '${{ inputs.from }}', github-token: '${{ github.token }}'}
+      - run: android/test/phone.sh 35 720x1520-320
+      - run: mkdir -p shots; node android/test/live.mjs app shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: live-shots, path: shots/}

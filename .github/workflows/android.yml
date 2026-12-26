@@ -64,17 +64,19 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm; sleep 1
+          export ANDROID_AVD_HOME=$HOME/avd PATH=$ANDROID_HOME/platform-tools:$PATH; mkdir -p "$ANDROID_AVD_HOME"
+          echo "$ANDROID_HOME/platform-tools" >>"$GITHUB_PATH"
           sm=$ANDROID_HOME/cmdline-tools/latest/bin
-          $sm/sdkmanager --install "emulator" "system-images;android-${{ matrix.api }};google_apis;x86_64" </dev/null | tail -2
+          $sm/sdkmanager --install "platform-tools" "emulator" "system-images;android-${{ matrix.api }};google_apis;x86_64" </dev/null >sdk.log || { tail -5 sdk.log; exit 1; }
           echo no | $sm/avdmanager create avd -n phone -k "system-images;android-${{ matrix.api }};google_apis;x86_64" -d pixel_5
           nohup $ANDROID_HOME/emulator/emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 >emu.log 2>&1 &
           timeout 400 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
           sleep 15; adb shell svc wifi disable; adb shell svc data disable; adb shell input keyevent 82
           adb shell getprop ro.build.version.release
       - name: Try the app
-        run: mkdir shots; node android/test/device.mjs out/v1.apk out/v2.apk shots
+        run: mkdir -p shots; node android/test/device.mjs out/v1.apk out/v2.apk shots
       - if: always()
-        run: adb logcat -d >shots/logcat.txt || true; tail -5 emu.log
+        run: mkdir -p shots; adb logcat -d >shots/logcat.txt || true; tail -5 emu.log
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: "phone-shots-${{ matrix.api }}", path: shots/}

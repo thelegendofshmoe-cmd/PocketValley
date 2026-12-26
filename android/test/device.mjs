@@ -4,7 +4,7 @@ import {execFileSync as run} from 'node:child_process';
 import fs from 'node:fs';import zlib from 'node:zlib';
 const [v1,v2,shots]=process.argv.slice(2),PKG='com.pocketvalley.app';let bad=0;
 const adb=(...a)=>run('adb',a,{maxBuffer:1e9}).toString(),sh=c=>adb('shell',c),wait=ms=>new Promise(r=>setTimeout(r,ms));
-const ok=(n,v,x='')=>{if(!v)bad++;console.log(v?'pass':'FAIL',n,x)};
+const ok=(n,v,x='')=>{console.log(v?'pass':'FAIL',n,x);if(!v&&++bad<5)try{shot('fail-'+bad)}catch(_){}};
 const until=async(f,ms=30000)=>{const t=Date.now();for(;;){let v;try{v=await f()}catch(_){}if(v)return v;if(Date.now()-t>ms)return v;await wait(400)}};
 const shot=n=>fs.writeFileSync(`${shots}/${n}.png`,run('adb',['exec-out','screencap','-p'],{maxBuffer:1e9}));
 const pid=()=>{try{return sh(`pidof ${PKG}`).trim()}catch(_){return ''}};
@@ -17,7 +17,8 @@ async function look(){ // connect to the page inside the app
   const t=await until(async()=>(await (await fetch('http://127.0.0.1:9333/json')).json()).find(t=>/index\.html/.test(t.url)),60000);
   if(!t)throw Error('no page in the app');
   ws=new WebSocket(t.webSocketDebuggerUrl);await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j});
-  ws.onmessage=m=>{const d=JSON.parse(m.data);if(d.id){calls.get(d.id)?.(d);calls.delete(d.id)}else if(d.method==='Runtime.exceptionThrown')errs.push(d.params.exceptionDetails.exception?.description||d.params.exceptionDetails.text)};
+  ws.onmessage=m=>{const d=JSON.parse(m.data);if(d.id){calls.get(d.id)?.(d);calls.delete(d.id)}else if(d.method==='Runtime.exceptionThrown'){const x=d.params.exceptionDetails.exception?.description||d.params.exceptionDetails.text;errs.push(x);if(errs.length<4)console.log('Error in the page:',x)}};
+  ws.onclose=e=>{if(e.target===ws){console.log('Error: the page closed its debug line, app is',pid()||'gone');for(const f of calls.values())f({error:{message:'page closed'}});calls.clear()}};
   await cdp('Runtime.enable');await until(()=>js('!!globalThis.__pv'),60000);
 }
 const cdp=(method,params={})=>new Promise((r,j)=>{const id=++seq;setTimeout(()=>j(Error('no answer from the page: '+(params.expression||method).slice(0,90))),45000).unref();calls.set(id,d=>d.error?j(Error(d.error.message)):r(d.result));ws.send(JSON.stringify({id,method,params}))});
@@ -25,7 +26,7 @@ const js=async e=>{const r=await cdp('Runtime.evaluate',{expression:e,awaitPromi
 async function tap(sel){ // a real touch on the screen, where the page says the thing is
   const at=await js(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});if(!e)return null;e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return [(r.left+r.width/2)*devicePixelRatio,(r.top+r.height/2)*devicePixelRatio]})()`);
   if(!at)throw Error('nothing to tap: '+sel);await wait(300);
-  const o=offset();sh(`input tap ${Math.round(at[0]+o[0])} ${Math.round(at[1]+o[1])}`);await wait(900);
+  const o=offset();if(process.env.SHOW)console.log('info: tap',sel,at,o);sh(`input tap ${Math.round(at[0]+o[0])} ${Math.round(at[1]+o[1])}`);await wait(900);
 }
 function offset(){ // where the page starts on the screen, below the status bar
   const m=/android\.webkit\.WebView\{[^}]*? (\d+),(\d+)-\d+,\d+/.exec(sh(`dumpsys activity ${PKG}/.MainActivity`));

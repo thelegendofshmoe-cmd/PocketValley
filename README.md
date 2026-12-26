@@ -4,7 +4,7 @@ An animated village sim in 3D. You shape the land with mountains, water, forests
 
 ## Play
 
-Open `index.html` in a browser. It's three files, `index.html`, `game.js` and `view3d.js` (the 3D view), kept in the same folder, with nothing to install. Your world is saved in the browser as you play.
+Open `index.html` in a browser. It's four files, `index.html`, `game.js`, `view3d.js` (the 3D view) and `move.js` (moving a world to another device), kept in the same folder, with nothing to install. Your world is saved in the browser as you play.
 
 ## Controls
 
@@ -24,3 +24,12 @@ Open `index.html` in a browser. It's three files, `index.html`, `game.js` and `v
 - People pair up, have children who take after them, and carry family names. Each person has a trait or two, like brave, lazy or quick.
 - Surprise events come along now and then: good harvests, sickness, wolf packs, wandering families, storms and cold snaps. You can turn them off on the World sheet.
 - The History sheet charts people and villages over time and keeps a timeline of births, deaths, inventions and your own powers.
+
+## Android app
+
+`android/` turns the game into an Android app that plays offline and asks for no permissions. The **Android app** workflow builds it, tries it on emulated Android 11 and 15 phones, signs it, and leaves it on the `android-builds` branch as `Pocket-Valley.apk`.
+
+- **Changing the game:** edit the files in this folder as usual. The app packs every `.html` and `.js` here.
+- **New version:** raise `code` (and `name`) in `android/version.txt`, or the phone won't see it as an update.
+- **Signing:** the key is made from the repository secret `SIGNING_PHRASE` each time and never stored. Keep that phrase safe: an update made with any other phrase won't install over the app. `android/signing-cert.pem` is the public half, and a build stops if the phrase doesn't match it.
+- **Moving a world:** on the World sheet, **Copy my world** on one device, then **Bring a world here** on the other.

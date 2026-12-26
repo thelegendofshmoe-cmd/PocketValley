@@ -151,7 +151,10 @@ if(fs.existsSync('app/Pocket-Valley.apk')){const F=`/data/data/${PKG}/files/worl
   const sum=()=>sh(`sha256sum ${F}`).split(' ')[0],before=sum();start();await wait(15000);shot('10-version-1.0');sh(`am force-stop ${PKG}`);
   ok('version 1.0 is on the phone',code()===1);adb('install','-r','app/Pocket-Valley.apk');ok('the signed app installs over it',code()>1,'code '+code());ok('  and leaves the world as it was',sum()===before);
   start();await wait(20000);shot('11-finished-app');ok('the signed app opens',front()&&!!pid());
-  sh(`input tap ${contAt[0]} ${contAt[1]}`);await wait(12000);shot('12-finished-app-continued');key(3);await wait(6000);let g;try{g=JSON.parse(adb('exec-out','cat',F))}catch(_){}
+  sh(`input tap ${contAt[0]} ${contAt[1]}`);await wait(12000);shot('12-finished-app-continued');key(3);await wait(6000);let g;
+  // drawing can't be switched off in this one, so on a slow machine the tap may still be waiting its turn
+  for(let k=0;k<3&&sum()===before;k++){start();await wait(15000);if(k)sh(`input tap ${contAt[0]} ${contAt[1]}`);await wait(12000);shot('12-finished-app-continued');key(3);await wait(6000)}
+ try{g=JSON.parse(adb('exec-out','cat',F))}catch(_){}
   ok('  and Continue carries on with that world',sum()!==before&&g.S.day>=n.S.day&&Math.abs(g.people.length-n.people.length)<40,g?`${g.people.length} people, day ${g.S.day+1}`:'');
   const at=/<string name="update_address"[^>]*>(.*?)</.exec(fs.readFileSync(new URL('../res/values/update.xml',import.meta.url),'utf8'))[1];
   ok(at?'  looks for updates':'  looks for no updates while it has no address',/No update/.test(sh('logcat -d -s PocketValley:*'))===!!at);

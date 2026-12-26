@@ -41,6 +41,9 @@ const draw=on=>js(`(()=>{const g=document.getElementById('g').getContext('webgl'
 const pic=async(n,ms=5000)=>{await draw(true);await wait(ms);shot(n);await draw(false);await wait(1500)};
 const start=()=>{sh(`am start -W -n ${PKG}/.MainActivity`)},key=k=>{sh(`input keyevent ${k}`)};
 const day=()=>js('__pv.S.day*24+__pv.S.time');
+function stuck(){ // what the phone's clipboard is doing when it never answers
+  try{adb('root');adb('wait-for-device');for(const p of ['system_server',PKG]){const t=sh(`debuggerd -j $(pidof ${p})`);
+    for(const b of t.split(/\n\n/))if(/lipboard/.test(b))console.log('info: stuck in '+p+'\n'+b.split('\n').slice(0,16).map(l=>'info:  '+l.trim()).join('\n'))}}catch(e){console.log('info: no trace',e.message)}}
 // a phone drawn in software answers taps late, so checks wait for things to happen
 const soon=e=>until(()=>js(e),25000),away=()=>until(()=>!front(),25000);
 
@@ -84,7 +87,7 @@ let want;
 for(const [f,n] of [['old-world',7],['big-world',9]]){ // one from before the map grew, then a crowded one with countries
   const old=zlib.gunzipSync(fs.readFileSync(new URL(`./${f}.json.gz`,import.meta.url)));want=JSON.parse(old);const code='PV1:'+zlib.gzipSync(old).toString('base64');
   await js('window.code=""');for(let i=0;i<code.length;i+=50000)await js(`void(window.code+=${JSON.stringify(code.slice(i,i+50000))})`);
-  ok('clipboard takes a world',await js('PVApp.copy(window.code)'),code.length+' characters');
+  let took;try{took=await js('PVApp.copy(window.code)')}catch(e){stuck();throw e}ok('clipboard takes a world',took,code.length+' characters');
   if(n===9){await tap('#bMenu');await soon('!!document.querySelector("#mvW [data-mv=bring]")')}
   await tap(`${n===7?'#mvS':'#mvW'} [data-mv=bring]`);ok('asks before replacing',await soon('!!document.querySelector("[data-mv=go]")'),await js('document.querySelector("[data-mv=go]")?.parentNode.querySelector("p").textContent'));await pic(n-1+'-bring');
   await tap('[data-mv=go]');

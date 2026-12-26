@@ -28,8 +28,8 @@ async function tap(sel){ // a real touch on the screen, where the page says the 
   const o=offset();sh(`input tap ${Math.round(at[0]+o[0])} ${Math.round(at[1]+o[1])}`);await wait(900);
 }
 function offset(){ // where the page starts on the screen, below the status bar
-  sh('uiautomator dump /sdcard/u.xml >/dev/null 2>&1 || true');const x=sh('cat /sdcard/u.xml');const m=/class="android\.webkit\.WebView"[^>]*bounds="\[(\d+),(\d+)\]/.exec(x);if(m)last=[+m[1],+m[2]];return last}
-let last=[0,0];
+  const m=/android\.webkit\.WebView\{[^}]*? (\d+),(\d+)-\d+,\d+/.exec(sh(`dumpsys activity ${PKG}/.MainActivity`));
+  if(!m)throw Error('cannot see where the page is');return [+m[1],+m[2]]}
 const start=()=>{sh(`am start -W -n ${PKG}/.MainActivity`)},key=k=>{sh(`input keyevent ${k}`)};
 const day=()=>js('__pv.S.day*24+__pv.S.time');
 

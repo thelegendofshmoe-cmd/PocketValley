@@ -1970,10 +1970,12 @@ let turnTo=null;const held=new Set(); // turnTo is the view the camera is glidin
 function turnQuarter(){turnTo={yaw:(turnTo||cam).yaw+Math.PI/2,pitch:(turnTo||cam).pitch}}
 function straighten(){let d=(V.DEF_YAW-cam.yaw)%(2*Math.PI);if(d>Math.PI)d-=2*Math.PI;if(d<-Math.PI)d+=2*Math.PI;turnTo={yaw:cam.yaw+d,pitch:V.DEF_PITCH}}
 {const o=$('orbit'),HOLD=450,SLIP=8;let g=null; // a thumb may slip a few pixels and still be a tap
-  o.addEventListener('pointerdown',e=>{if(!in3())return;e.preventDefault();try{o.setPointerCapture(e.pointerId)}catch(_){}const q=g={id:e.pointerId,x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,drag:false};o.classList.add('held');
-    setTimeout(()=>{if(g===q&&!q.drag){q.done=true;straighten()}},HOLD)});
+  o.addEventListener('pointerdown',e=>{if(!in3())return;e.preventDefault();try{o.setPointerCapture(e.pointerId)}catch(_){}const q=g={id:e.pointerId,x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,drag:false,t:e.timeStamp,was:turnTo||{yaw:cam.yaw,pitch:cam.pitch}};o.classList.add('held');
+    setTimeout(()=>{if(g===q&&!q.drag)straighten()},HOLD)});
   o.addEventListener('pointermove',e=>{if(!g||e.pointerId!==g.id)return;const dx=e.clientX-g.x,dy=e.clientY-g.y;g.x=e.clientX;g.y=e.clientY;if(Math.hypot(g.x-g.x0,g.y-g.y0)>SLIP)g.drag=true;if(g.drag)turnView(dx,dy)});
-  const end=e=>{if(!g||e.pointerId!==g.id)return;if(!g.drag&&!g.done&&e.type==='pointerup')turnQuarter();g=null;o.classList.remove('held')};
+  const end=e=>{if(!g||e.pointerId!==g.id)return;
+    // go by when the finger really lifted: in a big world the phone can be late, and the hold may have started by mistake
+    if(!g.drag&&e.type==='pointerup'){if(e.timeStamp-g.t<HOLD){turnTo=g.was;turnQuarter()}else straighten()}g=null;o.classList.remove('held')};
   o.addEventListener('pointerup',end);o.addEventListener('pointercancel',end);o.addEventListener('contextmenu',e=>e.preventDefault());
   o.addEventListener('keydown',e=>{const k={ArrowLeft:[14,0],ArrowRight:[-14,0],ArrowUp:[0,14],ArrowDown:[0,-14]}[e.key];if(k){e.preventDefault();e.stopPropagation();turnView(k[0],k[1])}else if(e.key==='Enter'||e.key===' '||e.key==='Home'){e.preventDefault();e.stopPropagation();if(e.key==='Home')straighten();else turnQuarter()}});
 }

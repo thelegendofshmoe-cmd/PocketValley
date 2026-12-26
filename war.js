@@ -16,11 +16,13 @@ const tieOf=(a,b)=>B.tie(a,b),pairs=(w,f)=>{for(const a of w.s[0])for(const b of
 
 // ---------- how a war starts ----------
 function can(r){const A=land(r.a),C=land(r.b);return !!A&&!!C&&S.warOn!==false&&!list().length&&r.st==='feud'&&!r.g&&B.shares(r)&&folk(A.id)>=6&&folk(C.id)>=6}
+// what each side is called, kept for when a country is gone
+function named(w){return w.nm=w.who.map((id,e)=>land(id)?land(id).name:w.nm&&w.nm[e]||'A lost country')}
 function start(r,yours){
   if(!can(r))return false;const over=r.over||'land',w={id:S.nextId++,name:'the war over '+over,day:S.day,s:[[r.a],[r.b]],who:[r.a,r.b],will:[100,100],dead:[0,0],took:[],n:0,next:rnd(4,9),idle:0,A:null};
   // friends join the side they are allied with, unless they are friends with both
   const came=[];for(const x of S.ties||[]){if(x.st!=='ally')continue;for(const e of[0,1]){const me=w.who[e],o=x.a===me?x.b:x.b===me?x.a:0;if(!o||side(w,o)>=0||B.isAlly(o,w.who[1-e])||folk(o)<6||!luck(.45+x.mood/200))continue;w.s[e].push(o);came.push(land(o).name+' stands by '+land(me).name)}}
-  list().push(w);const[A,C]=w.who.map(land);pairs(w,q=>{q.st='feud';q.since=S.day;q.mood=Math.min(q.mood,-60);q.shift=0});
+  list().push(w);named(w);const[A,C]=w.who.map(land);pairs(w,q=>{q.st='feud';q.since=S.day;q.mood=Math.min(q.mood,-60);q.shift=0});
   tellAll((yours?'You drove them to it: ':'')+A.name+' and '+C.name+' are at war over '+over+(came.length?'. '+came.join(', and '):''),'spear',r.spot);
   for(const id of[...w.s[0],...w.s[1]])for(const t of places(id))G.log(t,'The country is at war');return true}
 
@@ -117,14 +119,14 @@ function peace(w,won,why){
   const got=won>=0?w.took.filter(([id,,L])=>{const t=G.townById(id);return t&&t.land===L&&w.s[won].includes(L)}).map(q=>q[1]):[];
   pairs(w,r=>{r.st='calm';r.since=S.day;r.last=S.day;r.mood=rnd(-24,-14);r.over='';r.shift=0;r.g=null});for(const ids of w.s)for(const p of ids)for(const q of ids){const r=p<q&&tieOf(p,q);if(r)r.mood=clamp(r.mood+15,-100,100)}
   for(const id of[...w.s[0],...w.s[1]])for(const t of places(id)){t.scar=Math.max(t.scar||0,S.day+Math.min(SCAR,8+w.n*2));t.grief=(t.grief||0)+.5}
-  const N=w.nm||[names([a]),names([b])],end=why==='you'?'You asked for peace, and '+N[0]+' and '+N[1]+' laid down their spears':won<0?N[0]+' and '+N[1]+' made peace. Neither side won':N[won]+' won '+w.name;
+  const N=named(w),end=why==='you'?'You asked for peace, and '+N[0]+' and '+N[1]+' laid down their spears':won<0?N[0]+' and '+N[1]+' made peace. Neither side won':N[won]+' won '+w.name;
   tellAll(end+(got.length?' and keeps '+list2(got):'')+'. The war lasted '+days+(days===1?' day':' days')+(D?', and '+D+(D===1?' person':' people')+' fell':''),'flag',-1);
-  if(!Array.isArray(S.wlog))S.wlog=[];S.wlog.push({n:w.name,a:N[0],b:N[1],from:w.day,to:S.day,dead:w.dead.slice(),won,got:got.slice(0,6),m:[w.s[0].length-1,w.s[1].length-1]});S.wlog=S.wlog.slice(-12)}
+  if(!Array.isArray(S.wlog))S.wlog=[];S.wlog.push({n:w.name,a:N[0],b:N[1],from:w.day,to:S.day,dead:w.dead.slice(),won,got:got.slice(0,6),m:w.s.map(a=>Math.max(0,a.length-1))});S.wlog=S.wlog.slice(-12)}
 const list2=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
 
 // ---------- each midnight ----------
 function day(){
-  for(const w of list().slice()){w.nm=w.nm||w.who.map(id=>land(id)?land(id).name:'');w.will[0]-=2.2;w.will[1]-=2.2;if(S.warOn===false)peace(w,-1);else over(w)}
+  for(const w of list().slice()){named(w);w.will[0]-=2.2;w.will[1]-=2.2;if(S.warOn===false)peace(w,-1);else over(w)}
   if(S.warOn!==false&&!list().length&&S.day-(S.lastWar??(S.lastWar=S.day-REST+6))>=REST)for(const r of S.ties||[])if(r.st==='feud'&&S.day-r.since>=3&&r.mood<=-18&&can(r)&&luck(.2+(G.gifts.nature(land(r.a))<-4||G.gifts.nature(land(r.b))<-4?.04:0))){start(r);break}
   mend()}
 function mend(){ // every place repairs a building or two a day, once it has caught its breath and has the wood
@@ -159,7 +161,7 @@ function spots(){const out=[];for(const w of S.wars||[]){const A=w.A;if(!A)conti
 
 // ---------- by your hand ----------
 function strike(id){const w=of(id);if(!w)return false;w.force=id;w.next=Math.min(w.next,1);return true}
-function calm(id){const w=list().find(q=>q.id===id);if(!w)return false;w.nm=w.who.map(q=>land(q).name);peace(w,-1,'you');return true}
+function calm(id){const w=list().find(q=>q.id===id);if(!w)return false;peace(w,-1,'you');return true}
 function html(esc){const N=(ids)=>ids.map(land).filter(Boolean).map(L=>`<b style="color:${L.col}">${esc(L.name)}</b>`).join(' and ');
   return list().map(w=>{const A=w.A,t=A&&G.townById(A.t),h=A&&G.townById(A.h),s=spots()[0],now=!A||!t||!h?'Both sides are resting':A.st==='fight'?'Fighting for '+t.name:A.st==='march'?'An army is marching on '+t.name:'An army is gathering at '+h.name,will=w.will.map(v=>clamp(Math.round(v),0,100));
     return `<h4>At war</h4><div class="tie"><h5>${N(w.s[0])} against ${N(w.s[1])}</h5><div class="deal" style="color:#ff6b5b">${esc(w.name[0].toUpperCase()+w.name.slice(1))}, since day ${w.day+1}</div><div class="deal">${esc(now)}</div>

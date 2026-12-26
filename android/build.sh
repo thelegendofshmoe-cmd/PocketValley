@@ -22,7 +22,7 @@ if grep -nE '(src|href)="(https?:)?//' "$w"/assets/www/*.html; then echo "The pa
 "$bt/aapt2" compile --dir "$here/res" -o "$w/res.zip"
 "$bt/aapt2" link -o "$w/app.apk" -I "$jar" --manifest "$here/AndroidManifest.xml" -A "$w/assets" \
   --version-code "$code" --version-name "$name" $([ "$mode" = debug ] && echo --debug-mode) "$w/res.zip"
-javac -nowarn -Xlint:-options -source 8 -target 8 -bootclasspath "$jar" -d "$w/classes" $(find "$here/src" -name '*.java')
+javac -nowarn -Xlint:-options -source 8 -target 8 -bootclasspath "$jar:$bt/core-lambda-stubs.jar" -d "$w/classes" $(find "$here/src" -name '*.java')
 "$bt/d8" --min-api 26 --lib "$jar" --output "$w/dex" $(find "$w/classes" -name '*.class')
 (cd "$w/dex" && zip -q "$w/app.apk" classes.dex)
 "$bt/zipalign" -f -p 4 "$w/app.apk" "$out"

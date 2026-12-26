@@ -49,6 +49,7 @@ function draw(el){
     go(){const d=state.world;if(openWorld(d))state=null;else show({box:'',text:FAIL})},
     no:()=>show(null)};
   for(const b of el.querySelectorAll('[data-mv]'))b.onclick=()=>act[b.dataset.mv]();
+  if(m.text&&el.lastElementChild.scrollIntoView)el.lastElementChild.scrollIntoView({block:'nearest'}); // on a small screen the answer can land below the edge
   if(box&&!m.ro)box.oninput=()=>{if(box.value.trim())got(box.value)};
 }
 return {APP,worldCode,readCode,openWorld,draw,get busy(){return !!state},reset(){state=null},

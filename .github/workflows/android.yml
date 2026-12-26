@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build
         run: |
-          mkdir -p out shots
+          mkdir -p out
           android/build.sh out/unsigned.apk
           android/build.sh out/v1.apk debug
           VERSION_CODE=2 android/build.sh out/v2.apk debug
@@ -28,13 +28,8 @@ jobs:
           bt=$(ls -d $ANDROID_HOME/build-tools/3[4-9].* | sort -V | tail -1)
           for v in v1 v2; do $bt/apksigner sign --ks test.jks --ks-pass pass:testtest out/$v.apk; done
           $bt/aapt2 dump badging out/unsigned.apk | head -8
-      - name: Try the web version
-        run: node android/test/web.mjs shots
       - uses: actions/upload-artifact@v4
         with: {name: build, path: out/}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: {name: web-shots, path: shots/}
       - name: Sign
         env:
           SIGNING_PHRASE: ${{ secrets.SIGNING_PHRASE }}
@@ -44,6 +39,16 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: hashFiles('app/*.apk') != ''
         with: {name: Pocket-Valley-app, path: app/}
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Try the web version
+        run: mkdir shots; node android/test/web.mjs shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: web-shots, path: shots/}
   try:
     needs: build
     runs-on: ubuntu-24.04

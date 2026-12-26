@@ -37,9 +37,11 @@ Your world is saved in the browser as you play. Worlds saved by older versions s
 
 ## Android app
 
-`android/` turns the game into an Android app that plays offline and asks for no permissions. The **Android app** workflow builds it, tries it on emulated Android 11 and 15 phones, signs it, and leaves it on the `android-builds` branch as `Pocket-Valley.apk`.
+`android/` turns the game into an Android app that plays offline and updates itself. Its one permission is the internet, used only to fetch newer game files. The **Android app** workflow builds it, tries it on emulated Android 11 and 15 phones, signs it, and leaves it on the `android-builds` branch as `Pocket-Valley.apk`.
 
 - **Changing the game:** edit the files in this folder as usual. The app packs every `.html` and `.js` here.
-- **New version:** raise `code` (and `name`) in `android/version.txt`, or the phone won't see it as an update.
+- **Sending a change to phones:** push it to `main`. Once the tests pass, the workflow puts the signed game on the `app-updates` branch, and the app picks it up the next time it's opened with a connection. The web link is updated by hand with the same files.
+- **How the app updates:** it reads `latest.txt` from the address in `android/res/values/update.xml`, takes a newer game only if it is whole and signed with the app's own key, and goes back to the last one that worked if the new one doesn't open. It never writes to the world. With no connection it just plays.
+- **A new app file** is only needed when something in `android/` changes. Raise `code` (and `name`) in `android/version.txt`, or the phone won't take it. If a game change needs the newer app, raise `SHELL` in `Updates.java` and `pack-update.mjs` too.
 - **Signing:** the key is made from the repository secret `SIGNING_PHRASE` each time and never stored. Keep that phrase safe: an update made with any other phrase won't install over the app. `android/signing-cert.pem` is the public half, and a build stops if the phrase doesn't match it.
 - **Moving a world:** on the World sheet, **Copy my world** on one device, then **Bring a world here** on the other.

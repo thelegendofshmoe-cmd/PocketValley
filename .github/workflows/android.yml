@@ -1,5 +1,6 @@
 # Builds the Android app, tries it on emulated phones, and signs it when the SIGNING_PHRASE secret is there.
-# The finished app lands on the android-builds branch as Pocket-Valley.apk.
+# The finished app lands on the android-builds branch as Pocket-Valley.apk. From main, once every test has passed, the
+# game also goes to the app-updates branch, where the app on people's phones finds it.
 name: Android app
 on:
   push:
@@ -102,11 +103,9 @@ jobs:
         with: {path: got}
       - env:
           TOKEN: ${{ github.token }}
-          PASSED: ${{ needs.build.result == 'success' && needs.web.result == 'success' && needs.try.result == 'success' }}
         run: |
           mkdir keep; cd keep; git init -q -b android-builds
-          if [ -d ../got/Pocket-Valley-app ]; then cp -r ../got/Pocket-Valley-app/* .; fi
-          if [ "$PASSED" = true ]; then echo "${{ github.sha }}" >passed.txt; fi
+          if [ -d ../got/Pocket-Valley-app ]; then cp -r ../got/Pocket-Valley-app/* .; rm -f *.idsig; fi
           for d in ../got/*-shots*; do n=$(basename "$d"); mkdir -p "shots/$n"
             for f in "$d"/*.png; do [ -e "$f" ] && cp "$f" "shots/$n/"; done
             if [ -e "$d/logcat.txt" ]; then grep -E "AndroidRuntime|pocketvalley|chromium|lowmemory|libc |ANR" "$d/logcat.txt" | grep -vE "AppsFilter|FontLog|ImeTracker|CONSOLE" | tail -400 >"shots/$n/log.txt" || true; fi
@@ -114,3 +113,29 @@ jobs:
           echo "Built by the Android app workflow from ${{ github.ref_name }} at ${{ github.sha }}." >README.md
           git add -A; git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "App and test pictures from ${{ github.sha }}"
           git push -qf "https://x-access-token:$TOKEN@github.com/${{ github.repository }}.git" android-builds
+  # Hands the tested game to the app on people's phones. The app only takes what is signed with its own key.
+  send:
+    needs: [build, web, try]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {name: Pocket-Valley-app, path: app}
+      - env:
+          TOKEN: ${{ github.token }}
+        run: |
+          to="https://x-access-token:$TOKEN@github.com/${{ github.repository }}.git"
+          mkdir old new
+          if git ls-remote --exit-code --heads "$to" app-updates >/dev/null; then git clone -q --depth 1 -b app-updates "$to" old; fi
+          now=$(sed -n 's/^game=//p' app/update/latest.txt); was=$(sed -n 's/^game=//p' old/latest.txt 2>/dev/null || true)
+          cp app/Pocket-Valley.apk new/
+          if [ "$now" -gt "${was:-0}" ]; then cp app/update/* new/; else cp old/latest.txt new/; echo "The game hasn't changed since $was"; fi
+          # a phone may be halfway through fetching an earlier one, so the last few stay
+          ls old | grep -E '^game-[0-9]+\.zip$' | sort -t- -k2 -rn | head -3 | while read -r f; do [ -e "new/$f" ] || cp "old/$f" new/; done
+          printf '# Pocket Valley for Android\n\n`Pocket-Valley.apk` is the app. The other files are what it fetches to keep the game up to date.\n' >new/README.md
+          cd new; git init -q -b app-updates; git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Game $now, from ${{ github.sha }}"
+          git push -qf "$to" app-updates; ls -l

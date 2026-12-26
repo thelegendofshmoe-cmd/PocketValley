@@ -26,10 +26,6 @@ import java.util.concurrent.Executors;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
-import javax.crypto.Cipher;
-import javax.crypto.spec.GCMParameterSpec;
-import javax.crypto.spec.SecretKeySpec;
-
 /**
  * Fetches newer game files and decides which copy of the game to open.
  *
@@ -176,9 +172,8 @@ class Updates {
         String note = new String(get(at + "latest.txt", MAX_NOTE), StandardCharsets.UTF_8);
         int cut = note.lastIndexOf("signature=");
         if (!note.startsWith("pocket-valley-update 1\n") || cut < 0) throw new IOException("not an update note");
-        byte[] cert = certificate();
         Signature sig = Signature.getInstance("SHA256withECDSA");
-        sig.initVerify(CertificateFactory.getInstance("X.509").generateCertificate(new ByteArrayInputStream(cert)));
+        sig.initVerify(CertificateFactory.getInstance("X.509").generateCertificate(new ByteArrayInputStream(certificate())));
         sig.update(note.substring(0, cut).getBytes(StandardCharsets.UTF_8));
         if (!sig.verify(Base64.decode(note.substring(cut + 10).trim(), Base64.DEFAULT))) throw new IOException("not signed by us");
 
@@ -190,16 +185,10 @@ class Updates {
         }
         if (number(u, "shell") > SHELL) throw new IOException("version " + n + " needs a newer app");
         if (size <= 0 || size > MAX_FILE) throw new IOException("wrong size");
-        byte[] file = get(at + "game-" + n + ".bin", (int) size);
+        byte[] file = get(at + "game-" + n + ".zip", (int) size);
         String sum = String.format("%064x", new java.math.BigInteger(1, MessageDigest.getInstance("SHA-256").digest(file)));
         if (file.length != size || !sum.equals(u.getProperty("sha256"))) throw new IOException("the file didn't arrive whole");
-
-        // the file is locked with a key worked out from the app's own certificate, so only the app can read it
-        MessageDigest d = MessageDigest.getInstance("SHA-256");
-        d.update("pocket-valley-update file\n".getBytes(StandardCharsets.US_ASCII));
-        Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
-        c.init(Cipher.DECRYPT_MODE, new SecretKeySpec(d.digest(cert), "AES"), new GCMParameterSpec(128, file, 0, 12));
-        unpack(c.doFinal(file, 12, file.length - 12), n);
+        unpack(file, n);
         Log.i(TAG, "Update " + n + " is ready");
         return true;
     }

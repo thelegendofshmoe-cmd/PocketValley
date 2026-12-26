@@ -1,5 +1,5 @@
 // Drives the real app on an emulator that has no connection: adb for taps and buttons, the WebView's debug port to look inside.
-//   node android/test/device.mjs v1-debug.apk v2-debug.apk shots/     (test-key.pem, test-cert.pem and www/ sit beside the apks)
+//   node android/test/device.mjs v1-debug.apk v2-debug.apk shots/     (test-key.pem and www/ sit beside the apks)
 import {execFileSync as run} from 'node:child_process';
 import fs from 'node:fs';import http from 'node:http';import zlib from 'node:zlib';import {pack} from '../pack-update.mjs';
 const [v1,v2,shots]=process.argv.slice(2),PKG='com.pocketvalley.app';let bad=0;
@@ -96,7 +96,9 @@ for(const f of files){const n=f===files[0]?7:9; // one from before the map grew,
   await js('window.code=""');for(let i=0;i<code.length;i+=50000)await js(`void(window.code+=${JSON.stringify(code.slice(i,i+50000))})`);
   const box=shortClip;let took;try{took=await js(box?'PVApp.copy("hello")':'PVApp.copy(window.code)')}catch(e){stuck();throw e}ok(box?'clipboard takes something else':'clipboard takes a world',took,box?'':code.length+' characters');
   if(n===9){await tap('#bMenu');await soon('!!document.querySelector("#mvW [data-mv=bring]")')}
-  await tap(`${n===7?'#mvS':'#mvW'} [data-mv=bring]`);
+  const bring=`${n===7?'#mvS':'#mvW'} [data-mv=bring]`;await tap(bring);
+  // on a slow day the emulator turns the odd tap into a long press
+  if(!await soon('!!document.querySelector("[data-mv=go],#mvBox")')){console.log('info: tapped twice, the page saw',await js('window.seen?seen.join(", "):""'));await tap(bring)}
   if(box){ok('offers a box to paste into',await soon('/isn.t a whole world code/.test(document.getElementById("mvBox")?.parentNode.textContent)'));
     await js('(()=>{const b=document.getElementById("mvBox");b.value=window.code;b.dispatchEvent(new Event("input"))})()')}
   ok('asks before replacing',await soon('!!document.querySelector("[data-mv=go]")'),await js('document.querySelector("[data-mv=go]")?.parentNode.querySelector("p").textContent'));await pic(n-1+'-bring');
@@ -113,9 +115,9 @@ key(3);await wait(2500);const b=world();adb('install','-r',v2);await wait(1000);
 start();await look();await soon('!!document.querySelector("#cont")');const contAt=await tap('#cont');await soon('document.getElementById("start").style.display==="none"');ok('and the world is still there',Math.abs(await js('__pv.people.length')-b.people.length)<8&&await js('__pv.S.day')>=b.S.day,`${b.people.length} people`);
 // updates that the app fetches by itself, served from this computer over the debug cable; the phone is still offline
 {const dir=v1.replace(/[^/]*$/,''),www=dir+'www',base=+fs.readFileSync(www+'/version.txt'),up='updates';
-const key=fs.readFileSync(dir+'test-key.pem'),cert=fs.readFileSync(dir+'test-cert.pem');let hold=null,asked=[];
-const make=(k,game,sign=key,shell)=>{fs.rmSync('upw',{recursive:true,force:true});fs.cpSync(www,'upw',{recursive:true});const g='upw/game.js';fs.writeFileSync(g,game?game:fs.readFileSync(g)+`\nglobalThis.gameTest=${k};`);
-  fs.writeFileSync('upw/version.txt',base+k+'\n');fs.rmSync(up,{recursive:true,force:true});return pack('upw',sign,cert,up,shell)};
+const ours=fs.readFileSync(dir+'test-key.pem');let hold=null,asked=[];
+const make=(k,game,sign=ours,shell)=>{fs.rmSync('upw',{recursive:true,force:true});fs.cpSync(www,'upw',{recursive:true});const g='upw/game.js';fs.writeFileSync(g,game?game:fs.readFileSync(g)+`\nglobalThis.gameTest=${k};`);
+  fs.writeFileSync('upw/version.txt',base+k+'\n');fs.rmSync(up,{recursive:true,force:true});return pack('upw',sign,up,shell)};
 const server=http.createServer(async(q,a)=>{asked.push(q.url);await hold;fs.readFile(up+q.url,(e,b)=>{a.writeHead(e?404:200);a.end(b)})});await new Promise(f=>server.listen(9444,'127.0.0.1',f));
 adb('reverse','tcp:9444','tcp:9444');adb('shell',`run-as ${PKG} sh -c 'echo http://127.0.0.1:9444 > files/update-address'`);
 const log=()=>sh('logcat -d -s PocketValley:*'),again=()=>{sh(`am force-stop ${PKG}`);sh('logcat -c');start()},said=t=>until(()=>log().includes(t),60000);
@@ -129,10 +131,10 @@ key(3);await wait(2500);again();ok('  and opens next time',await said('Opened up
 const k2=(await import('node:crypto')).generateKeyPairSync('ec',{namedCurve:'prime256v1'}).privateKey;
 for(const [n,f,why] of [['signed by someone else',()=>make(3,null,k2),'not signed by us'],
   ['with a changed note',()=>{make(3);const t=up+'/latest.txt';fs.writeFileSync(t,fs.readFileSync(t,'utf8').replace('shell=1','shell=0'))},'not signed by us'],
-  ['cut short',()=>{const x=make(3);fs.truncateSync(`${up}/game-${x}.bin`,50000)},'whole'],
-  ['with one byte changed',()=>{const x=`${up}/game-${make(3)}.bin`,b=fs.readFileSync(x);b[999]^=1;fs.writeFileSync(x,b)},'whole'],
-  ['that is missing its file',()=>{fs.rmSync(`${up}/game-${make(3)}.bin`)},'answer 404'],
-  ['that needs a newer app',()=>make(3,null,key,99),'needs a newer app']]){f();again();ok('turns down one '+n,await said(why)&&kept()==='2',kept())}
+  ['cut short',()=>{const x=make(3);fs.truncateSync(`${up}/game-${x}.zip`,50000)},'whole'],
+  ['with one byte changed',()=>{const x=`${up}/game-${make(3)}.zip`,b=fs.readFileSync(x);b[999]^=1;fs.writeFileSync(x,b)},'whole'],
+  ['that is missing its file',()=>{fs.rmSync(`${up}/game-${make(3)}.zip`)},'answer 404'],
+  ['that needs a newer app',()=>make(3,null,ours,99),'needs a newer app']]){f();again();ok('turns down one '+n,await said(why)&&kept()==='2',kept())}
 make(1);asked=[];again();await until(()=>asked.length);await wait(6000);ok('leaves an older one alone',asked.join()==='/latest.txt'&&kept()==='2',asked.join());
 make(4,'throw Error("broken on purpose")');again();ok('drops one that doesn\'t work',await said('Dropped update '+(base+4)));await look();ok('  and goes back to the last good one',await js('window.gameTest')===2,kept());
 asked=[];again();await until(()=>asked.length);await wait(6000);ok('  and doesn\'t fetch it again',asked.join()==='/latest.txt'&&kept()==='2',asked.join());await look();await same('  with the world');

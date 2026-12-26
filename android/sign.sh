@@ -5,7 +5,6 @@
 # Android only installs an update that is signed with the same key as the app already on the phone. The key is worked
 # out from the phrase every time and never stored, so the phrase is the one thing to keep. signing-cert.pem is the
 # public half: it holds no secret, it's inside every copy of the app, and it lets this script catch a wrong phrase.
-# Keep it out of public places all the same: updates are locked with a key worked out from it (pack-update.mjs).
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); bt=$(ls -d "${ANDROID_HOME:?}"/build-tools/3[4-9].* | sort -V | tail -1)
 cert=$here/signing-cert.pem; umask 077; w=$(mktemp -d); trap 'rm -rf "${w:?}"' EXIT

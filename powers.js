@@ -147,6 +147,15 @@ function grow(o,ds){const r0=o.r;o.r=o.R*(1-(1-Math.min(1,o.t/o.T))**1.7);let ch
   for(const p of near(o.x,o.y,o.r))if(!(p.bl===o.id)){p.bl=o.id;p.health=Math.min(100,p.health+45);p.sick=0}
   if(ch)G.settle();if(o.t>=o.T){o.gone=true;const j=G.nearestPassable(at(o.x+4,o.y+3));if(j>=0)for(let k=0;k<4;k++)G.makeAnimal('deer',j).x+=rnd(-.5,.5)}}
 
+// ---------- gifts to a country: only what is seen of them. gifts.js decides what they do ----------
+function gift(o,ds){
+  if(o.k==='gold'){if(o.t<o.T-1.2)for(let k=0;k<2;k++)if(Math.random()<ds*42){const a=rnd(0,6.283),q=5.5*Math.sqrt(Math.random());bit(o.x+Math.cos(a)*q,o.y+Math.sin(a)*q,rnd(4,7),pick(['#ffd34a','#ffe88a','#ffb92e','#fff6c8']),{vx:0,vy:rnd(3,4.5),vh:-rnd(2,4),vz:0,life:rnd(1.2,2),max:2,r:rnd(.07,.15),g:1,glow:.7})}}
+  else if(o.k==='hero'){const p=G.people.find(q=>q.id===o.who);if(p){o.x=p.x;o.y=p.y}if(Math.random()<ds*26)bit(o.x+rnd(-.7,.7),o.y+rnd(-.7,.7),.1,pick(['#ffe27a','#fff6d0']),{vx:0,vy:-2,vh:rnd(1.5,3),vz:0,life:1,max:1,r:rnd(.05,.1),glow:.8})}
+  else if(o.k==='fete'){o.w=(o.w||0)-ds;if(o.w<=0&&o.t<o.T-1.5){o.w=rnd(.35,.7);const x=o.x+rnd(-5,5),y=o.y+rnd(-5,5),h=rnd(4.5,8),col=pick(['#ff6b8a','#6bd0ff','#ffd34a','#9cff8a','#d79bff']);
+      for(let k=0;k<32;k++){const a=k*2.4,u=1-2*(k+.5)/32,q=Math.sqrt(1-u*u)*3.1;bit(x,y,h,k%5?col:'#fff6d8',{vx:Math.cos(a)*q,vy:-u*2.6,vh:u*3.1+.6,vz:Math.sin(a)*q,life:rnd(.9,1.5),max:1.5,r:.2,soft:1,glow:.85})}}}
+  else{if(o.a===undefined){o.a=rnd(0,6.283);o.hx=o.x;o.hy=o.y}const q=clamp(o.t/5.5,0,1),d=9*(1-q)+1.7,a=o.a+(q>=1?(o.t-5.5)*.35:0),x=clamp(o.hx+Math.cos(a)*d,.3,W-.3),y=clamp(o.hy+Math.sin(a)*d,.3,H-.3);
+    if(Math.hypot(x-o.x,y-o.y)>1e-4&&o.go)o.yaw=Math.atan2(x-o.x,y-o.y);o.go=1;o.x=x;o.y=y;o.up=o.t>o.T-2?(o.t-o.T+2)*2.2:0;if(Math.random()<ds*(q>=1?16:6))bit(o.x+rnd(-.5,.5),o.y+rnd(-.5,.5),.3+o.up,pick(['#cfe6ff','#ffffff','#a6c8ff']),{vx:rnd(-.3,.3),vy:-1,vh:rnd(.6,1.6),vz:rnd(-.3,.3),life:1.3,max:1.3,r:rnd(.05,.1),glow:.8})}
+  if(o.t>=o.T)o.gone=true}
 // ---------- the ones already on their way ----------
 function shot(s,ds){s.t+=ds;const e=Math.min(1,s.t/s.T);
   if(s.k==='ray')return e>=1;
@@ -157,6 +166,7 @@ function move(o,ds){o.t+=ds;if(o.hitT>0)o.hitT-=ds;
   else if(o.k==='mother')MOTHER[o.st](o,ds);
   else if(o.k==='dragon'){DRAGON[o.st](o,ds);if(o.st!=='out'&&o.st!=='in'){scare(o,3.6,ds);defend(o,ds,5.4)}if(o.brT>0)o.brT-=ds}
   else if(o.k==='twister')spin(o,ds);else if(o.k==='volcano')erupt(o,ds);else if(o.k==='bloom')grow(o,ds);
+  else if(o.k==='gold'||o.k==='sage'||o.k==='fete'||o.k==='hero')gift(o,ds);
   else if(o.k==='meteor'){const q=Math.max(0,1-o.t/o.T);o.px=o.x+Math.cos(o.a)*q*22;o.py=o.y+Math.sin(o.a)*q*9;o.h=q*24;for(let k=0;k<2;k++)if(Math.random()<ds*50)bit(o.px+rnd(-.2,.2),o.py+rnd(-.2,.2),o.h,k?pick(FIRE):SMOKE,{vx:0,vz:0,vh:.3,vy:0,life:k?.6:1.3,max:k?.6:1.3,r:k?.22:.26,soft:1,grow:1});if(o.t>=o.T)impact(o)}}
 let landT=0; // a few seconds more for people still floating down
 function tick(ds){
@@ -168,13 +178,14 @@ function tick(ds){
 
 const BIG={ufo:invade,dragon,twister,volcano,meteor,bloom},LIMIT={ufo:2,dragon:3,twister:4,volcano:3,meteor:8,bloom:4};
 return{
-  has:k=>!!BIG[k],get list(){return list},get shots(){return shots},tick,
+  teach:G.teach,inspire:G.inspire,grief:G.grief,has:k=>!!BIG[k],get list(){return list},get shots(){return shots},tick,
   cast(k,x,y){const same=k==='ufo'?'mother':k;if(list.filter(o=>o.k===same).length>=LIMIT[k]){G.notify('One at a time is plenty. Let this one play out first',k,at(x,y));return}BIG[k](x,y)},
   // small surprises that come by themselves, when surprise events are on: one curious saucer that only takes deer, or a star falling far away
+  show(o){if(list.filter(q=>q.k===o.k).length<4)add({h:0,...o})},
   visit(x,y){scout(x,y,null,0)},star(x,y){meteor(x,y,true)},
   clear(){list=[];shots=[]},
   save(){return list.filter(o=>!o.gone).map(o=>({...o,lk:undefined,fly:[]}))},
-  load(a){shots=[];list=Array.isArray(a)?a.filter(o=>o&&(UFO[o.st]&&o.k==='ufo'||MOTHER[o.st]&&o.k==='mother'||DRAGON[o.st]&&o.st!=='fly'&&o.k==='dragon'||['twister','volcano','meteor','bloom'].includes(o.k))&&isFinite(o.x)&&isFinite(o.y)).map(o=>({...o,h:+o.h||0,t:+o.t||0,got:Array.isArray(o.got)?o.got:[],fly:[],flow:Array.isArray(o.flow)?o.flow:[],arms:Array.isArray(o.arms)?o.arms:[],st:o.st==='beam'?'seek':o.st})):[];
+  load(a){shots=[];list=Array.isArray(a)?a.filter(o=>o&&(UFO[o.st]&&o.k==='ufo'||MOTHER[o.st]&&o.k==='mother'||DRAGON[o.st]&&o.st!=='fly'&&o.k==='dragon'||['twister','volcano','meteor','bloom','gold','sage','fete','hero'].includes(o.k))&&isFinite(o.x)&&isFinite(o.y)).map(o=>({...o,h:+o.h||0,t:+o.t||0,got:Array.isArray(o.got)?o.got:[],fly:[],flow:Array.isArray(o.flow)?o.flow:[],arms:Array.isArray(o.arms)?o.arms:[],st:o.st==='beam'?'seek':o.st})):[];
     for(const p of G.people)if(p.held){const o=byId(p.held);if(!(o&&p.up<0&&o.got.includes(p.id)))letGo(p,p.x,p.y)}else p.up=0;for(const a of G.animals)if(a.held)letGo(a,a.x,a.y)},
   draw2,
 };
@@ -184,6 +195,10 @@ function draw2(c,T){
   const E=(x,y,a,b,f)=>{c.fillStyle=f;c.beginPath();c.ellipse(x,y,a,b,0,0,7);c.fill()},U=.55;
   for(const o of list){
     if(o.k==='volcano'){for(const f of o.flow){const k=clamp(1.2-f[2]/16,.15,1);E(f[0],f[1],.62,.46,`rgba(60,34,26,${.8})`);E(f[0],f[1],.5,.36,`rgba(255,${(90+90*Math.sin(T*3+f[0]))|0},30,${k})`)}if(o.pw>0){E(o.x,o.y-.35,.8,.45,'#3a2a26');E(o.x,o.y-.35,.62,.32,'#ff7a2e')}}
+    if(o.k==='gold'){const q=clamp(Math.min(o.t,o.T-o.t),0,1);E(o.x,o.y,5.5,4.4,`rgba(255,214,84,${.16*q})`)}
+    if(o.k==='hero'){const q=clamp(Math.min(o.t*3,o.T-o.t),0,1),g=c.createLinearGradient(0,o.y-9,0,o.y+.3);g.addColorStop(0,'rgba(255,236,160,0)');g.addColorStop(1,`rgba(255,226,122,${.6*q})`);c.fillStyle=g;c.fillRect(o.x-.7,o.y-9,1.4,9.3);E(o.x,o.y+.3,.8,.35,`rgba(255,236,160,${.6*q})`)}
+    if(o.k==='fete')for(let k=0;k<12;k++){const a=k/12*6.283,x=o.x+Math.cos(a)*3.6,y=o.y+Math.sin(a)*3-.8+Math.sin(T*2+k)*.08;E(x,y,.34,.34,'rgba(255,190,90,.3)');E(x,y,.14,.17,['#ff8a5b','#ffd34a','#ff6b8a'][k%3])}
+    if(o.k==='sage'){const y=o.y-(o.up||0)*U,q=o.up?clamp(1-o.up/4,0,1):1;c.globalAlpha=q;E(o.x,o.y+.3,.25,.09,'rgba(0,0,0,.2)');E(o.x,y-.35,.75,.75,'rgba(190,220,255,.3)');c.fillStyle='#e9eef8';c.beginPath();c.moveTo(o.x-.26,y+.3);c.lineTo(o.x-.1,y-.42);c.lineTo(o.x+.1,y-.42);c.lineTo(o.x+.26,y+.3);c.fill();E(o.x,y-.55,.15,.15,'#e0ac7e');E(o.x,y-.44,.13,.14,'#f4f4f4');c.strokeStyle='#8a6a42';c.lineWidth=.06;c.beginPath();c.moveTo(o.x+.32,y+.3);c.lineTo(o.x+.32,y-.75);c.stroke();E(o.x+.32,y-.82,.1,.1,'#bfe0ff');c.globalAlpha=1}
     if(o.k==='bloom'){c.strokeStyle=`rgba(190,255,150,${.8*(1-o.t/o.T)})`;c.lineWidth=.35;c.beginPath();c.arc(o.x,o.y,Math.max(.1,o.r),0,7);c.stroke()}
     if(o.k==='meteor'){const q=o.t/o.T;E(o.x,o.y,.3+q*1.4,.2+q*.9,`rgba(0,0,0,${.1+.3*q})`);const x=o.px??o.x,y=(o.py??o.y)-o.h*U;E(x,y,.75,.75,'rgba(255,150,50,.45)');E(x,y,.5,.5,'#6b5648');E(x-.1,y-.1,.25,.25,'#ffb14a')}
     if(o.k==='twister'){E(o.x,o.y+.1,1.5*(o.pw||0),.7*(o.pw||0),'rgba(80,66,48,.35)');for(let k=0;k<14;k++){const q=k/13,r=(.25+q*q*1.9)*(o.pw||0),x=o.x+Math.sin(T*5-q*4)*.28*q,y=o.y-q*4.6;c.strokeStyle=`rgba(${150-k*2},${138-k*2},${122-k*2},.75)`;c.lineWidth=.3;c.beginPath();c.ellipse(x,y,Math.max(.05,r),Math.max(.03,r*.34),0,T*9+k,T*9+k+4.9);c.stroke()}}

@@ -4,13 +4,14 @@ An animated village sim in 3D. You shape the land with mountains, water, forests
 
 ## Play
 
-Open `index.html` in a browser. It's four files, kept in the same folder, with nothing to install:
+Open `index.html` in a browser. It's a few files, kept in the same folder, with nothing to install:
 
 - `index.html`: the page itself
 - `game.js`: the simulation, controls and saving
 - `view3d.js`: the 3D view
 - `powers.js`: the big powers (aliens, dragon, twister, volcano, falling star, spring)
 - `borders.js`: what neighboring countries think of each other (messengers, alliances, quarrels, joining)
+- `gifts.js`: the gifts that lift one country, and the help or raids that follow
 - `move.js`: moving a world to another device by copy and paste
 
 Your world is saved in the browser as you play. Worlds saved by older versions still open and get new land on every side.
@@ -19,7 +20,8 @@ Your world is saved in the browser as you play. Worlds saved by older versions s
 
 - **Land:** paint mountains, hills, water, forest, plains, sand or berry bushes. **Size** changes the brush for land, berries and floods, and shows it on the map for a moment. **Undo** takes back your last strokes.
 - **Life:** drop in a band of people, deer or wolves.
-- **Powers:** lightning, rain, blessings, a wave of spring, plague, floods, earthquakes, a falling star, a twister, a volcano, a dragon and an alien invasion. Pick one and tap the map.
+- **Gifts:** rain, blessings, a wave of spring, a gold rush, a wise traveler, a festival and a hero. Pick one and tap a village.
+- **Powers:** lightning, plague, floods, earthquakes, a falling star, a twister, a volcano, a dragon and an alien invasion. Pick one and tap the map.
 - **Look:** move around with one finger.
 - **Move and zoom:** drag with two fingers to move and pinch to zoom, whichever tool is picked.
 - **Spin and tilt:** tap the round compass button to turn a quarter, or drag it sideways to spin and up or down to tilt. Hold it to straighten the view. Twisting two fingers spins too.
@@ -33,7 +35,8 @@ Your world is saved in the browser as you play. Worlds saved by older versions s
 - Villagers invent ideas when they struggle: wells, bridges, roads, farming, warm clothes, granaries, fishing boats, palisades against wolves, temples and more.
 - Villages grow into towns and then cities, with markets, halls and stone walls. Strong cities found countries with a capital, borders and a flag.
 - Once there are two countries, their towns send traders with a mule and cart, or a boat, to swap food, wood, stone and jugs of water. Places running short get help, and steady trade speeds up building and new ideas.
-- Countries that touch send people to meet at the border. They may become allies and trade more, or fall out over a piece of land and face each other across it, which can shift the border. Nobody gets hurt, and they make peace in the end. Close allies can join into one country. The Places list shows how neighbors get along and lets you bring them closer, stir up trouble or join them.
+- Countries that touch send people to meet at the border. They may become allies and trade more, or fall out over a piece of land and face each other across it, which can shift the border. Nobody dies in these quarrels, and they make peace in the end. Close allies can join into one country. The Places list shows how neighbors get along and lets you bring them closer, stir up trouble or join them.
+- A gift lifts one country for a while, and what it does with that depends on how it feels about its neighbors. Friends get carts, ideas and healers, and may pass the luck on. Rivals get raiders, who can carry off stores or take a village, and a few people may fall. The Places list shows which way each country leans.
 - People pair up, have children who take after them, and carry family names. Each person has a trait or two, like brave, lazy or quick.
 - Surprise events come along now and then: good harvests, sickness, wolf packs, wandering families, storms, cold snaps, a falling star or a lone saucer. You can turn them off on the World sheet.
 - The big powers play out on the map. Aliens beam people up and bring most of them home with new ideas, a dragon burns houses until spears drive it off, a volcano leaves a mountain and good soil, and a fallen star leaves iron.

@@ -1,5 +1,5 @@
 // What happens where two countries touch: they meet, make friends, celebrate, become one country, or fall out over land and push the border back and forth.
-// Each pair of neighbors has a tie with a mood from -100 to 100. Nobody dies in a quarrel. game.js calls day(), tick() and march(); both views draw posts() and spots().
+// Each pair of neighbors has a tie with a mood from -100 to 100. Nobody dies in an ordinary quarrel. gifts.js adds help and invasions after a gift from the player. game.js calls day(), tick() and march(); both views draw posts() and spots().
 'use strict';
 globalThis.PVBorders=function(G){
 const {W,H,S}=G,N=W*H,{WA,FO,HI,MO,FA,RU}=G.K;
@@ -33,21 +33,24 @@ function ground(i){let f=0,h=0,w=0,m=0,x0=i%W,y0=(i/W)|0;for(let y=-4;y<=4;y++)f
 function claim(r){const t=scan().get(tk(r)),i=r.spot>=0?r.spot:t?t.at[(t.at.length/2)|0][0]:-1,q=i>=0?[nearest(land(r.a),i),nearest(land(r.b),i)].filter(Boolean).sort((a,b)=>far(a.c,i)-far(b.c,i))[0]:null;return 'the '+(i>=0?ground(i):'land')+(q?' near '+q.name:'')}
 
 // ---------- gatherings at the border ----------
-const NEED={meet:2,fest:7,stand:6},LAST={meet:3,fest:9,stand:6};
+const NEED={meet:2,fest:7,stand:6,aid:6,raid:14},LAST={meet:3,fest:9,stand:6,aid:4,raid:8},AWAY=g=>g.k==='aid'||g.k==='raid';
 function tilesAt(s,dx,dy,k){ // the ground around the spot: each side gets its own half, closest first
   const q=[s],see=new Set(q),A=[],B=[];
   for(let n=0;n<q.length&&q.length<90;n++){const i=q[n],x=i%W,y=(i/W)|0;for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const X=x+a,Y=y+b;if(X<0||Y<0||X>=W||Y>=H||Math.hypot(X+.5-tx(s),Y+.5-ty(s))>4.3)continue;const j=Y*W+X;if(see.has(j)||!G.pass(j)||G.ter[j]===WA||G.struct[j])continue;see.add(j);q.push(j)}}
-  for(const i of q){const vx=tx(i)-tx(s),vy=ty(i)-ty(s),d=vx*dx+vy*dy,e=Math.abs(vx*dy-vy*dx);if(i===s)continue;const v=k==='stand'?Math.abs(Math.abs(d)-1.25)*2+e:Math.abs(Math.hypot(vx,vy)-(k==='fest'?2.3:1.2))+Math.random()*.4;(d<0?A:B).push([v,i])}
+  for(const i of q){const vx=tx(i)-tx(s),vy=ty(i)-ty(s),d=vx*dx+vy*dy,e=Math.abs(vx*dy-vy*dx);if(i===s)continue;const v=k==='stand'||k==='raid'?Math.abs(Math.abs(d)-1.25)*2+e:Math.abs(Math.hypot(vx,vy)-(k==='fest'?2.3:1.2))+Math.random()*.4;(d<0?A:B).push([v,i])}
   const o=a=>a.sort((p,q)=>p[0]-q[0]).map(p=>p[1]);return[o(A),o(B)]}
-function crew(L,s,n){ // who goes: grown, well and not busy hauling, from the nearest places
-  const out=[];for(const t of G.members(L).filter(t=>t.founded&&t.pop>=5&&far(t.c,s)<90).sort((a,b)=>far(a.c,s)-far(b.c,s)).slice(0,3)){
-    let left=Math.max(1,Math.floor(t.pop*.2));for(const p of G.people){if(out.length>=n||left<=0)break;if(p.town!==t||p.trip||p.held||p.carry||p.dead||p.sick>0||p.age<14||p.age>p.life-4||p.health<60||Math.hypot(p.x-tx(t.c),p.y-ty(t.c))>16)continue;out.push(p);left--}}
+function crew(L,s,n,part=.2,fit,only){ // who goes: grown, well and not busy hauling, from the nearest places. fit: heroes and the brave first
+  const out=[],all=fit?G.people.filter(p=>p.town&&p.town.land===L.id).sort((a,b)=>rank(b)-rank(a)):G.people;for(const t of G.members(L).filter(t=>t.founded&&(only?t===only:t.pop>=5&&far(t.c,s)<90)).sort((a,b)=>far(a.c,s)-far(b.c,s)).slice(0,3)){
+    let left=Math.max(1,Math.floor(t.pop*part));for(const p of all){if(out.length>=n||left<=0)break;if(p.town!==t||p.trip||p.held||p.carry||p.dead||p.sick>0||p.age<14||p.age>p.life-4||p.health<60||Math.hypot(p.x-tx(t.c),p.y-ty(t.c))>16)continue;out.push(p);left--}}
   return out}
+const rank=p=>(p.hero?9:0)+((p.traits||[]).includes('brave')?1:0);
 function gather(r,k,why){
   if(r.g)return false;const s=findSpot(r);if(s<0)return false;const[A,B]=both(r),a=nearest(A,s),b=nearest(B,s);
-  let dx=tx(b.c)-tx(a.c),dy=ty(b.c)-ty(a.c);const d=Math.hypot(dx,dy)||1;dx/=d;dy/=d;const T=tilesAt(s,dx,dy,k),n=NEED[k],P=[crew(A,s,n),crew(B,s,n)];
+  const n=NEED[k];if(!send(r,k,s,[crew(A,s,n),crew(B,s,n)],[a,b],{why:why||''}))return false;r.spot=s;return true}
+function send(r,k,s,P,[a,b],o){ // two groups set out for one spot. a and b: a place on each side, to know who stands where
+  if(r.g)return false;let dx=tx(b.c)-tx(a.c),dy=ty(b.c)-ty(a.c);const d=Math.hypot(dx,dy)||1;dx/=d;dy/=d;const T=tilesAt(s,dx,dy,k);
   if(!T[0].length||!T[1].length||!P[0].length||!P[1].length)return false;
-  r.spot=s;const id=S.nextId++;r.g={id,k,why:why||'',s,t:0,on:0,dx,dy,n:[P[0].length,P[1].length]};
+  const id=S.nextId++;r.g={id,k,s,t:0,on:0,dx,dy,n:[P[0].length,P[1].length],...o};
   P.forEach((c,e)=>c.forEach((p,m)=>{G.endTask(p);p.inHouse=false;p.scared=0;p.trip=G.asTrip({from:p.town.id,to:(e?a:b).id,k,tie:tk(r),g:id,x:T[e][m%T[e].length],s:e,n:m,re:m*.12})}));
   return true}
 const goers=r=>G.people.filter(p=>p.trip&&p.trip.g===r.g.id);
@@ -61,22 +64,23 @@ function tick(dt){
   for(const r of ties()){const g=r.g;if(!g)continue;g.t+=dt;const P=goers(r);
     if(!g.on){const here=[0,0],all=[0,0];for(const p of P){all[p.trip.s]++;if(p.trip.st==='stay')here[p.trip.s]++}
       if(!all[0]||!all[1]){finish(r,null);continue}
-      if(here[0]>=all[0]*.7&&here[1]>=all[1]*.7||g.t>20&&here[0]&&here[1]){g.on=1;g.t=0;begin(r)}else if(g.t>30)finish(r,null);continue}
+      const slow=AWAY(g)?34:20;if(here[0]>=all[0]*.7&&here[1]>=all[1]*.7||g.t>slow&&here[0]&&here[1]){g.on=1;g.t=0;begin(r)}else if(g.t>slow+14)finish(r,null);continue}
     const now=performance.now();
     if(g.k==='fest'&&now-boomT>420){boomT=now;boom(r)}
-    if(g.k==='stand'&&now-boomT>260){boomT=now;const x=tx(g.s)+rnd(-1.6,1.6)*g.dy,y=ty(g.s)-rnd(-1.6,1.6)*g.dx;for(let k=0;k<5;k++)bit(x,y,.25+Math.random()*.4,k<2?'#ffe27a':'#c9b48c',{vx:rnd(-1.5,1.5),vy:rnd(-1.5,0),vh:rnd(.3,1.8),vz:rnd(-1.5,1.5),life:.6,max:.6,r:rnd(.05,.16),g:k<2?1:0,soft:k<2?0:1})}
+    if((g.k==='stand'&&now-boomT>260||g.k==='raid'&&now-boomT>110)){boomT=now;if(g.k==='raid'&&Math.random()<.25)bit(tx(g.s)+rnd(-3,3),ty(g.s)+rnd(-3,3),.4,'#6d665f',{vx:.2,vy:-.8,vh:1.2,vz:0,life:1.6,max:1.6,r:.22,soft:1,grow:1.4});const x=tx(g.s)+rnd(-1.6,1.6)*(g.k==='raid'?1.8:1)*g.dy+(g.k==='raid'?rnd(-.7,.7):0),y=ty(g.s)-rnd(-1.6,1.6)*(g.k==='raid'?1.8:1)*g.dx+(g.k==='raid'?rnd(-.7,.7):0);for(let k=0;k<5;k++)bit(x,y,.25+Math.random()*.4,k<2?'#ffe27a':'#c9b48c',{vx:rnd(-1.5,1.5),vy:rnd(-1.5,0),vh:rnd(.3,1.8),vz:rnd(-1.5,1.5),life:.6,max:.6,r:rnd(.05,.16),g:k<2?1:0,soft:k<2?0:1})}
     if(g.t>LAST[g.k])finish(r,P)}}
 const say=(msg,icon,r,kind='land')=>{G.notify(msg,icon,r.spot>=0?r.spot:-1);G.tl(msg,kind)};
-function begin(r){const g=r.g,[A,B]=both(r);
+function begin(r){const g=r.g,[A,B]=both(r);if(AWAY(g)){G.gifts.begin(r);return}
   if(g.k==='stand')G.notify('People of '+A.name+' and '+B.name+' face each other over '+claim(r),'spear',g.s);
-  else if(g.k==='fest')G.notify(g.why==='union'?A.name+' and '+B.name+' are holding a great feast at the border':A.name+' and '+B.name+' are celebrating at the border','flag',g.s);
+  else if(g.k==='fest')G.notify(g.why==='fete'?A.name+' and '+B.name+' are dancing at the border together':g.why==='union'?A.name+' and '+B.name+' are holding a great feast at the border':A.name+' and '+B.name+' are celebrating at the border','flag',g.s);
   else G.notify('Messengers from '+A.name+' and '+B.name+' are talking at the border','people',g.s)}
 function finish(r,P){const g=r.g;r.g=null;const went=!!P;
   for(const p of G.people)if(p.trip&&p.trip.g===g.id){p.ox=rnd(-.22,.22);p.oy=rnd(-.18,.18)}
   const[A,B]=both(r);if(!A||!B)return;
+  if(AWAY(g)){G.gifts.finish(r,P,g);return}
   if(g.k==='meet'){if(g.why==='peace')peace(r);else{r.mood=clamp(r.mood+rnd(-26,30)+(r.luck||0)*10,-60,60);r.met=1;
       say(!went?names(r)+' have heard of each other':r.mood>=12?names(r)+' met at the border and got along well':r.mood>-12?names(r)+' met at the border and agreed to keep to their own side':names(r)+' met at the border and argued about '+claim(r),'people',r)}}
-  else if(g.k==='fest'){r.mood=clamp(r.mood+(went?8:0),-100,100);if(g.why==='union')union(r)}
+  else if(g.k==='fest'){r.mood=clamp(r.mood+(went?8:0),-100,100);if(g.why==='union')union(r);else if(g.why==='fete')turn(r,true)}
   else if(g.k==='stand'&&went)push(r,P);
   r.last=S.day}
 
@@ -159,7 +163,8 @@ function march(a,dt){
   if(T.st==='stay'){
     if(!g.on){a.act='';return}
     a.walk+=dt*.3;const w=performance.now()/1000;
-    if(g.k==='stand'){a.act='hunt';const q=Math.max(0,Math.sin(w*3.1+T.n*1.9+(T.s?3.1:0)))*.42,z=T.s?-1:1;a.ox=g.dx*q*z;a.oy=g.dy*q*z}
+    if(g.k==='raid'){a.act='hunt';a.health=Math.max(a.health,20);const q=.18+Math.max(0,Math.sin(w*5.3+T.n*2.3+(T.s?3.1:0)))*.62,z=T.s?-1:1,c=Math.sin(w*3.7+T.n)*.2;a.ox=g.dx*q*z-g.dy*c;a.oy=g.dy*q*z+g.dx*c}
+    else if(g.k==='stand'){a.act='hunt';const q=Math.max(0,Math.sin(w*3.1+T.n*1.9+(T.s?3.1:0)))*.42,z=T.s?-1:1;a.ox=g.dx*q*z;a.oy=g.dy*q*z}
     else if(g.k==='fest'){a.act='play';const an=w*1.1+T.n*.9+T.s*3.1;a.ox=Math.cos(an)*.3;a.oy=Math.sin(an)*.25}
     else a.act='trade';
     a.face=tx(g.s)<a.x?-1:1;return}
@@ -171,21 +176,25 @@ function march(a,dt){
   if(a.pi<a.path.length){const k=G.walk(a,a.path[a.pi],dt,boat);if(k==='blocked'){a.path=null;T.re=T.t+.3;if(++T.miss>12)G.endTrip(a);return}if(k)a.pi++;if(a.pi<a.path.length)return}
   a.path=null;if(T.st==='go')T.st='stay';else G.endTrip(a)}
 function text(p){const T=p.trip,r=byKey(T.tie),L=r&&land(T.s?r.a:r.b),n=L?L.name:'the neighbors';
+  if(T.k==='raid'||T.k==='aid'){const g=r&&r.g,t=g&&G.townById(g.to),A=g&&g.from===(T.s?r.b:r.a),o=t?t.name:n;if(T.st==='back')return T.k==='raid'?'On the way home from the battle':'On the way home from helping out';
+    if(T.k==='raid')return A?(T.st==='stay'?'Fighting for ':'Marching to invade ')+o:(T.st==='stay'?'Defending ':'Running to defend ')+o;
+    return A?(T.st==='stay'?'Helping the people of ':T.amt?'Bringing '+T.amt+' '+T.good+' to ':'Going to help ')+o:'Welcoming help from '+n}
   if(T.st==='back')return 'On the way home from the border';
   if(T.k==='stand')return T.st==='stay'?'Standing up to '+n:'Marching to the border with '+n;
   if(T.k==='fest')return T.st==='stay'?'Celebrating with '+n:'Going to a feast with '+n;
   return T.st==='stay'?'Talking with '+n:'Carrying a message to '+n}
 
 // ---------- what the Places sheet says ----------
-const WORD=r=>r.g&&r.g.k==='fest'&&r.g.why==='union'?'Becoming one country':r.st==='ally'?'Allies':r.st==='feud'?'Fallen out over '+(r.over||'land'):r.mood>=20?'Getting friendly':r.mood<=-18?'Growing cold':'Keeping to their own side';
+const WORD=r=>r.g&&r.g.k==='raid'?land(r.g.from).name+' is invading':r.g&&r.g.k==='aid'?land(r.g.from).name+' is sending help':r.g&&r.g.k==='fest'&&r.g.why==='union'?'Becoming one country':r.st==='ally'?'Allies':r.st==='feud'?'Fallen out over '+(r.over||'land'):r.mood>=20?'Getting friendly':r.mood<=-18?'Growing cold':'Keeping to their own side';
 function html(esc,open){
   const R=ties().filter(r=>land(r.a)&&land(r.b));if(!R.length)return '';
   return '<h4>Neighbors</h4>'+R.map(r=>{const[A,B]=both(r),k=tk(r),used=r.nd===S.day||r.g,col=r.st==='ally'?'#ffd166':r.st==='feud'?'#ff6b5b':'var(--dim)';
-    return `<div class="tie"><h5><b style="color:${A.col}">${esc(A.name)}</b> and <b style="color:${B.col}">${esc(B.name)}</b></h5><div class="deal" style="color:${col}">${esc(WORD(r))}${r.st!=='calm'?', since day '+(r.since+1):''}</div><div class="mood"><i style="left:${(r.mood+100)/2}%"></i></div>
-    <div class="seg wrap">${r.spot>=0?`<button data-go="${r.spot}">See the border</button>`:''}<button data-tie="${k}" data-do="kind"${used?' disabled':''}>Bring closer</button><button data-tie="${k}" data-do="cruel"${used?' disabled':''}>Stir up trouble</button>${r.st==='ally'&&!r.g?`<button data-tie="${k}" data-do="join" class="${open===k?'on':''}">${open===k?'Yes, make them one country':'Join into one'}</button>`:''}</div></div>`}).join('')}
+    return `<div class="tie"><h5><b style="color:${A.col}">${esc(A.name)}</b> and <b style="color:${B.col}">${esc(B.name)}</b></h5><div class="deal" style="color:${col}">${esc(WORD(r))}${r.st!=='calm'?', since day '+(r.since+1):''}</div><div class="mood"><i style="left:${(r.mood+100)/2}%"></i></div>${shares(r)?G.gifts.tieHtml(r,esc):''}
+    <div class="seg wrap">${r.g&&AWAY(r.g)?`<button data-go="${r.g.s}">${r.g.k==='raid'?'See the battle':'See the helpers'}</button>`:r.spot>=0?`<button data-go="${r.spot}">See the border</button>`:''}<button data-tie="${k}" data-do="kind"${used?' disabled':''}>Bring closer</button><button data-tie="${k}" data-do="cruel"${used?' disabled':''}>Stir up trouble</button>${r.st==='ally'&&!r.g?`<button data-tie="${k}" data-do="join" class="${open===k?'on':''}">${open===k?'Yes, make them one country':'Join into one'}</button>`:''}</div></div>`}).join('')}
 // what stands at each border: used by both views
-const spots=()=>ties().filter(r=>r.spot>=0&&land(r.a)&&land(r.b)&&(r.st!=='calm'||r.g));
+const spots=()=>{const out=[];for(const r of ties()){if(!land(r.a)||!land(r.b))continue;const g=r.g,w=g&&AWAY(g);if(r.spot>=0&&(r.st!=='calm'||g&&!w))out.push(w?{...r,g:null}:r);if(w)out.push({a:r.a,b:r.b,spot:g.s,st:g.k==='raid'?'feud':'ally',g:null})}return out};
+const shares=r=>sides(scan().get(tk(r)))>=3;
 // a saved world can come from anywhere, so check it
-function load(){if(!Array.isArray(S.ties))S.ties=[];S.ties=S.ties.filter(r=>r&&land(r.a)&&land(r.b)&&r.a<r.b);for(const r of S.ties){r.mood=clamp(+r.mood||0,-100,100);if(!['calm','ally','feud'].includes(r.st))r.st='calm';if(!(r.spot>=0&&r.spot<N))r.spot=-1;if(r.g&&!(r.g.s>=0&&NEED[r.g.k]))r.g=null;r.g=r.g||null;r.shift=clamp(+r.shift||0,-7,7)}seenVer=-1}
-return {day,tick,march,text,html,nudge,ordeal,posts,spots,load,tie,byKey,land,scan,gather,ally,feud,union,join,turn,tug,isFeud:(a,b)=>{const r=tie(a,b);return !!r&&r.st==='feud'},isAlly:(a,b)=>{const r=tie(a,b);return !!r&&r.st==='ally'}};
+function load(){if(!Array.isArray(S.ties))S.ties=[];S.ties=S.ties.filter(r=>r&&land(r.a)&&land(r.b)&&r.a<r.b);for(const r of S.ties){r.mood=clamp(+r.mood||0,-100,100);if(!['calm','ally','feud'].includes(r.st))r.st='calm';if(!(r.spot>=0&&r.spot<N))r.spot=-1;if(r.g&&!(r.g.s>=0&&r.g.s<N&&NEED[r.g.k]))r.g=null;if(r.g&&AWAY(r.g)&&(!G.townById(r.g.to)||r.g.from!==r.a&&r.g.from!==r.b))r.g=null;r.g=r.g||null;r.shift=clamp(+r.shift||0,-7,7)}seenVer=-1}
+return {shares,crew,send,goers,day,tick,march,text,html,nudge,ordeal,posts,spots,load,tie,byKey,land,scan,gather,ally,feud,union,join,turn,tug,isFeud:(a,b)=>{const r=tie(a,b);return !!r&&r.st==='feud'},isAlly:(a,b)=>{const r=tie(a,b);return !!r&&r.st==='ally'}};
 };

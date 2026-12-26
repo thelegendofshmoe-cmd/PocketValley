@@ -1,3 +1,4 @@
+// Pocket Valley. The web page and the Android app both run these same files.
 (()=>{
 'use strict';
 // ---------- world constants ----------

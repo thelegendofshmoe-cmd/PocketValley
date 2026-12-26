@@ -10,7 +10,7 @@ const start=()=>sh(`am start -W -n ${PKG}/.MainActivity`),stop=()=>sh(`am force-
 const at=/<string name="update_address"[^>]*>(.*?)</.exec(fs.readFileSync(new URL('../res/values/update.xml',import.meta.url),'utf8'))[1];
 const had=num(fs.readFileSync(app+'/update/latest.txt','utf8')),now=num(await (await fetch(at+'latest.txt')).text());
 ok('there is a newer game online than in this app',now>had,`${had} -> ${now}`);
-adb('root');await wait(3000);adb('wait-for-device');
+await until(()=>{adb('root');return true});await wait(3000);adb('wait-for-device');await until(()=>sh('id').includes('uid=0'));
 adb('install',app+'/Pocket-Valley.apk');start();await wait(12000);stop();
 const w=zlib.gunzipSync(fs.readFileSync(new URL('./big-world.json.gz',import.meta.url))),n=JSON.parse(w);fs.writeFileSync('big.json',w);adb('push','big.json','/data/local/tmp/w.json');
 const own=sh(`stat -c %u:%g ${D}`).trim();sh(`mkdir -p ${D}/files && cp /data/local/tmp/w.json ${F} && chown -R ${own} ${D}/files && restorecon -R ${D}/files`);

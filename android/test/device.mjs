@@ -146,7 +146,7 @@ ok('no crash',!/FATAL EXCEPTION|ANR in com\.pocketvalley/.test(sh('logcat -d')))
 if(fs.existsSync('app/Pocket-Valley.apk')){const F=`/data/data/${PKG}/files/world.json`,code=()=>+/versionCode=(\d+)/.exec(sh(`dumpsys package ${PKG}`))[1];
   const w=zlib.gunzipSync(fs.readFileSync(new URL('./big-world.json.gz',import.meta.url))),n=JSON.parse(w);fs.writeFileSync('big.json',w);
   sh('logcat -c');adb('uninstall',PKG);adb('install',new URL('./Pocket-Valley-1.0.apk',import.meta.url).pathname);start();await wait(12000);sh(`am force-stop ${PKG}`);
-  adb('root');await wait(3000);adb('wait-for-device');adb('push','big.json','/data/local/tmp/w.json');
+  await until(()=>{adb('root');return true});await wait(3000);adb('wait-for-device');await until(()=>sh('id').includes('uid=0'));adb('push','big.json','/data/local/tmp/w.json');
   const own=sh(`stat -c %u:%g /data/data/${PKG}`).trim();sh(`mkdir -p /data/data/${PKG}/files && cp /data/local/tmp/w.json ${F} && chown -R ${own} /data/data/${PKG}/files && restorecon -R /data/data/${PKG}/files`);
   const sum=()=>sh(`sha256sum ${F}`).split(' ')[0],before=sum();start();await wait(15000);shot('10-version-1.0');sh(`am force-stop ${PKG}`);
   ok('version 1.0 is on the phone',code()===1);adb('install','-r','app/Pocket-Valley.apk');ok('the signed app installs over it',code()>1,'code '+code());ok('  and leaves the world as it was',sum()===before);

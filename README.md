@@ -15,12 +15,12 @@ Your world is saved in the browser as you play. Worlds saved by older versions s
 
 ## Controls
 
-- **Land:** paint mountains, hills, water, forest, plains, sand or berry bushes. **Size** changes the brush, and **Undo** takes back your last strokes.
+- **Land:** paint mountains, hills, water, forest, plains, sand or berry bushes. **Size** changes the brush for land, berries and floods, and shows it on the map for a moment. **Undo** takes back your last strokes.
 - **Life:** drop in a band of people, deer or wolves.
 - **Powers:** lightning, rain clouds, blessings, plague, floods and earthquakes. Pick one and tap the map.
 - **Look:** move around with one finger.
 - **Move and zoom:** drag with two fingers to move and pinch to zoom, whichever tool is picked.
-- **Spin and tilt:** twist two fingers to spin, or drag the round compass button sideways to spin and up or down to tilt. Tap the compass to reset the view.
+- **Spin and tilt:** tap the round compass button to turn a quarter, or drag it sideways to spin and up or down to tilt. Hold it to straighten the view. Twisting two fingers spins too.
 - **Mouse and keyboard:** right-drag to spin and tilt, scroll to zoom, WASD or the arrow keys to move, Q and E to spin, R and F to tilt.
 - **Flat map:** turn off **3D view** on the World sheet. The game also uses the flat map by itself where 3D isn't available.
 - **Overview map:** the map button above the compass shows the whole land. Tap a spot on it to go there.

@@ -1459,7 +1459,7 @@ function render(rdt){
   if(now3!==was3){was3=now3;$('g').style.display=$('orbit').style.display=now3?'':'none';if(now3)V.all();else{flatAll();dirtyTiles.clear()}}
   clampCam();
   if(follow&&sel&&!sel.dead){cam.x+=(sel.x-cam.x)*Math.min(1,rdt*4);cam.y+=(sel.y-cam.y)*Math.min(1,rdt*4)}
-  if(now3){V.frame(rdt,nightAlpha());$('needle').style.transform=`rotate(${(cam.yaw*57.3).toFixed(1)}deg)`;return}
+  if(now3){V.frame(rdt,nightAlpha());drawSize(rdt);$('needle').style.transform=`rotate(${(cam.yaw*57.3).toFixed(1)}deg)`;return}
   if(tcan.width!==W*TS)flatAll();else for(const i of dirtyTiles)drawTile(i);dirtyTiles.clear();
   const z=cam.z;let sx=0,sy=0;if(S.shake>0){S.shake-=rdt;sx=rnd(-1,1)*S.shake*.4;sy=rnd(-1,1)*S.shake*.4}
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#1b3b33';ctx.fillRect(0,0,CW,CH);
@@ -1551,6 +1551,7 @@ function render(rdt){
     ctx.fillStyle=S.weather==='storm'?'rgba(20,25,45,.22)':'rgba(40,50,80,.12)';ctx.fillRect(0,0,CW,CH)}
   if(S.weather==='snow'){ctx.fillStyle='rgba(255,255,255,.85)';for(let k=0;k<150;k++){const d=drops[k];d.y+=rdt*.12*d.s;d.x+=Math.sin(RT+k)*rdt*.02;if(d.y>1){d.y-=1;d.x=Math.random()}const X=((d.x%1)+1)%1*CW,Y=d.y*CH;ctx.fillRect(X,Y,2.2*d.s,2.2*d.s)}}
   if(S.flash>0){ctx.fillStyle=`rgba(255,255,240,${S.flash})`;ctx.fillRect(0,0,CW,CH);S.flash=Math.max(0,S.flash-rdt*2.2)}
+  drawSize(rdt);
 }
 function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
 function drawDrop(x,y,s,col){ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(x,y-s);ctx.bezierCurveTo(x+s*.9,y-s*.1,x+s*.7,y+s*.7,x,y+s*.7);ctx.bezierCurveTo(x-s*.7,y+s*.7,x-s*.9,y-s*.1,x,y-s);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=s*.18;ctx.stroke()}
@@ -1706,7 +1707,7 @@ const ICONS={
   deer:'<path d="M8 3v4l-3 1M8 7l3 2M16 3v4l3 1M16 7l-3 2"/><path d="M9 10h6l-1 7-2 3-2-3z"/>',
   wolf:'<path d="M5 3l3 6h8l3-6v9l-3 6-4 3-4-3-3-6z"/><circle cx="9.5" cy="12" r=".8" fill="currentColor"/><circle cx="14.5" cy="12" r=".8" fill="currentColor"/>',
   bolt:'<path d="M13 2L4 14h7l-2 8 9-12h-7z"/>',
-  brush:'<circle cx="7" cy="12" r="2"/><circle cx="16" cy="12" r="5"/>',
+  ...Object.fromEntries([[1,2],[2,4],[4,6.5],[8,9.5]].map(([b,r])=>['brush'+b,`<circle cx="12" cy="12" r="10.5" stroke-width="1.5" opacity=".55"/><circle cx="12" cy="12" r="${r}" fill="currentColor" stroke="none"/>`])),
   bulb:'<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 00-3.5 10.9c.6.5 1 1.3 1 2.1h5c0-.8.4-1.6 1-2.1A6 6 0 0012 3z"/>',
   pick:'<path d="M4 9c4-5 12-5 16 0"/><path d="M12 7L6 21"/>',
   bridge:'<path d="M2 10h20M2 10v8M22 10v8M2 18c3-4 6-5 10-5s7 1 10 5M7 10v4M12 10v3M17 10v4"/>',
@@ -1752,14 +1753,14 @@ function buildTools(){
   const btn=(attr,icon,label,cls)=>`<button ${attr} class="${cls||''}" aria-label="${esc(label)}">${ic(icon)}<span>${esc(label)}</span></button>`;
   let h=btn('data-k="look"','look','Look',tool==='look'?'on':'');
   for(const k in CATS){const c=CATS[k],mine=cur===k;h+=btn(`data-cat="${k}"`,mine?tool:c.icon,mine?toolName(tool):c.name,(mine?'on ':'')+(openCat===k?'open':''))}
-  h+=btn('data-k="size"','brush','Size '+S.brush,'');
+  h+=btn('data-k="size"','brush'+S.brush,'Size '+S.brush,'');
   h+=btn('data-k="undo"','undo','Undo',UNDO.length?'':'off');
   $('tools').innerHTML=h;
   const tr=$('tray');
   if(openCat){tr.classList.add('open');tr.innerHTML=CATS[openCat].tools.map(t=>btn(`data-tool="${t[0]}"`,t[0],t[1],tool===t[0]?'on':'')).join('')}
   else{tr.classList.remove('open');tr.innerHTML=''}
   for(const b of $('tools').querySelectorAll('button'))b.onclick=()=>{
-    const k=b.dataset.k,c=b.dataset.cat;
+    const k=b.dataset.k,c=b.dataset.cat;sizeT=k==='size'?2.2:0;
     if(k==='look'){tool='look';openCat=null}
     else if(k==='size'){S.brush=S.brush===1?2:S.brush===2?4:S.brush===4?8:1}
     else if(k==='undo'){undo();return}
@@ -1768,6 +1769,33 @@ function buildTools(){
   for(const b of tr.querySelectorAll('button'))b.onclick=()=>{tool=b.dataset.tool;buildTools()};
 }
 const TMAP={mountain:MO,hill:HI,water:WA,forest:FO,grass:G,sand:SA};
+const paints=t=>TMAP[t]!==undefined||t==='berry';
+// how far from the finger the Size button reaches, in squares
+const reach=()=>tool==='flood'?S.brush*2+3:S.brush===1?.75:S.brush;
+// ---------- brush size preview: tapping Size shows the brush on the map for a moment ----------
+let sizeT=0; // seconds of it left
+function drawReach(x,y,r,fill){ // a circle lying on the land; gives back its top and sides on the screen
+  let top=1e9,left=1e9,right=-1e9;ctx.beginPath();
+  for(let k=0;k<64;k++){const q=k/64*2*Math.PI,X=x+Math.cos(q)*r,Y=y+Math.sin(q)*r,m=in3()?V.project(X,V.heightAt([clamp(X,0,W),clamp(Y,0,H),0,true])+.1,Y):toScreen(X,Y);if(!m)continue;ctx.lineTo(m[0],m[1]);top=Math.min(top,m[1]);left=Math.min(left,m[0]);right=Math.max(right,m[0])}
+  ctx.closePath();if(fill){ctx.fillStyle='rgba(255,242,178,.28)';ctx.fill()}
+  ctx.lineJoin='round';ctx.lineWidth=5;ctx.strokeStyle='rgba(12,26,22,.55)';ctx.stroke();ctx.lineWidth=2.5;ctx.strokeStyle='#fff2b2';ctx.stroke();
+  return{top,left,right};
+}
+function drawSize(rdt){
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  if(!in3()&&brushAt)drawReach(brushAt[0],brushAt[1],brushAt[2],false);
+  if(!(sizeT>0))return;sizeT-=rdt;if(sizeT<=0)return;
+  // the middle of the map that shows above any open card
+  let low=CH;for(const e of[$('info'),$('sheet')])if(e.offsetHeight)low=Math.min(low,e.offsetTop);
+  let w=groundAt(CW/2,low/2);if(!onMap(w))w=[cam.x,cam.y];
+  ctx.save();ctx.globalAlpha=calm?1:Math.min(1,sizeT/.35);
+  const b=drawReach(Math.floor(clamp(w[0],0,W-1))+.5,Math.floor(clamp(w[1],0,H-1))+.5,reach(),true);
+  const T=['Size '+S.brush];if(b.left<0&&b.right>CW)T.push('Wider than the screen, zoom out to see it');if(!paints(tool)&&tool!=='flood')T.push('Pick Land to paint this big');
+  ctx.textAlign='center';ctx.textBaseline='middle';const F=k=>ctx.font=(k?'400 14px':'600 17px')+' Fredoka, system-ui, sans-serif';
+  let tw=0;T.forEach((t,k)=>{F(k);tw=Math.max(tw,ctx.measureText(t).width)});
+  const h=12+T.length*20,y=clamp(b.top-h-10,8,Math.max(8,low-h-8));ctx.fillStyle='rgba(22,48,43,.92)';rr(ctx,CW/2-tw/2-14,y,tw+28,h,12);ctx.fill();
+  ctx.fillStyle='#f3f1e6';T.forEach((t,k)=>{F(k);ctx.fillText(t,CW/2,y+17+k*20)});ctx.restore();
+}
 let painted=false;
 // ---------- undo (painting only) ----------
 const UNDO=[];let stroke=null;
@@ -1882,15 +1910,15 @@ const pt=e=>{const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.cl
 const groundAt=(sx,sy)=>in3()?V.pick(sx,sy):toWorld(sx,sy);
 const onMap=w=>!in3()||w[3]!==false;
 const SPIN_SLACK=.14; // two fingers must twist about 8 degrees before the view spins, so a pinch stays a pinch
-function ring(w){if(!w||!onMap(w)){brushAt=null;return}brushAt=[w[0],w[1],tool==='flood'?S.brush*2+3:tool==='quake'?6:tool==='rain'||tool==='plague'?5:tool==='bless'?5:TMAP[tool]!==undefined||tool==='berry'?S.brush:.7]}
+function ring(w){if(!w||!onMap(w)){brushAt=null;return}brushAt=[w[0],w[1],paints(tool)||tool==='flood'?reach():tool==='quake'?6:tool==='rain'||tool==='plague'?5:tool==='bless'?5:.7]}
 function pinchStart(){
   const[a,b]=[...ptrs.values()],mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
   gest={mode:'pinch',d0:Math.hypot(a.x-b.x,a.y-b.y)||1,z0:cam.z,w:groundAt(mx,my),an:Math.atan2(b.y-a.y,b.x-a.x),turn:0,spun:0,yaw0:cam.yaw};
-  if(in3())gest.h=V.heightAt(gest.w);follow=false;
+  if(in3())gest.h=V.heightAt(gest.w);follow=false;turnTo=null;
 }
 cv.addEventListener('pointerdown',e=>{
   try{cv.setPointerCapture(e.pointerId)}catch(_){}
-  const p=pt(e);ptrs.set(e.pointerId,p);
+  const p=pt(e);ptrs.set(e.pointerId,p);sizeT=0;
   if(ptrs.size===1&&e.button===2&&in3()){gest={mode:'orbit',lx:p.x,ly:p.y};return}
   if(ptrs.size===1){
     gest={mode:tool==='look'?'pan':TMAP[tool]!==undefined||tool==='berry'?'paint':'spawn',sx:p.x,sy:p.y,lx:p.x,ly:p.y,cx:cam.x,cy:cam.y,moved:false,t:performance.now()};
@@ -1936,27 +1964,30 @@ cv.addEventListener('pointerup',pend);cv.addEventListener('pointercancel',pend);
 cv.addEventListener('wheel',e=>{e.preventDefault();const p=pt(e),w=groundAt(p.x,p.y);
   if(in3()){const h=V.heightAt(w);cam.z*=Math.exp(-e.deltaY*.0015);if(onMap(w))V.hold(w,h,p.x,p.y);return}
   cam.z=clamp(cam.z*Math.exp(-e.deltaY*.0015),3,48);cam.x=w[0]-(p.x-CW/2)/cam.z;cam.y=w[1]-(p.y-CH/2)/cam.z},{passive:false});
-// the round compass button: drag to spin and tilt, tap to go back to the usual view
-function turnView(dx,dy){homing=false;cam.yaw-=dx*.0085;cam.pitch=clamp(cam.pitch+dy*.0065,V.MIN_PITCH,V.MAX_PITCH)}
-let homing=false;const held=new Set();
-{const o=$('orbit');let g=null;
-  o.addEventListener('pointerdown',e=>{if(!in3())return;e.preventDefault();try{o.setPointerCapture(e.pointerId)}catch(_){}g={id:e.pointerId,x:e.clientX,y:e.clientY,far:0};o.classList.add('held')});
-  o.addEventListener('pointermove',e=>{if(!g||e.pointerId!==g.id)return;const dx=e.clientX-g.x,dy=e.clientY-g.y;g.x=e.clientX;g.y=e.clientY;g.far+=Math.abs(dx)+Math.abs(dy);if(g.far>5)turnView(dx,dy)});
-  const end=e=>{if(!g||e.pointerId!==g.id)return;if(g.far<=5&&e.type==='pointerup')homing=true;g=null;o.classList.remove('held')};
-  o.addEventListener('pointerup',end);o.addEventListener('pointercancel',end);
-  o.addEventListener('keydown',e=>{const k={ArrowLeft:[14,0],ArrowRight:[-14,0],ArrowUp:[0,14],ArrowDown:[0,-14]}[e.key];if(k){e.preventDefault();e.stopPropagation();turnView(k[0],k[1])}else if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();homing=true}});
+// the round compass button: tap to turn a quarter, hold to go back to the usual view, drag to spin and tilt
+function turnView(dx,dy){turnTo=null;cam.yaw-=dx*.0085;cam.pitch=clamp(cam.pitch+dy*.0065,V.MIN_PITCH,V.MAX_PITCH)}
+let turnTo=null;const held=new Set(); // turnTo is the view the camera is gliding to
+function turnQuarter(){turnTo={yaw:(turnTo||cam).yaw+Math.PI/2,pitch:(turnTo||cam).pitch}}
+function straighten(){let d=(V.DEF_YAW-cam.yaw)%(2*Math.PI);if(d>Math.PI)d-=2*Math.PI;if(d<-Math.PI)d+=2*Math.PI;turnTo={yaw:cam.yaw+d,pitch:V.DEF_PITCH}}
+{const o=$('orbit'),HOLD=450,SLIP=8;let g=null; // a thumb may slip a few pixels and still be a tap
+  o.addEventListener('pointerdown',e=>{if(!in3())return;e.preventDefault();try{o.setPointerCapture(e.pointerId)}catch(_){}const q=g={id:e.pointerId,x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,drag:false};o.classList.add('held');
+    setTimeout(()=>{if(g===q&&!q.drag){q.done=true;straighten()}},HOLD)});
+  o.addEventListener('pointermove',e=>{if(!g||e.pointerId!==g.id)return;const dx=e.clientX-g.x,dy=e.clientY-g.y;g.x=e.clientX;g.y=e.clientY;if(Math.hypot(g.x-g.x0,g.y-g.y0)>SLIP)g.drag=true;if(g.drag)turnView(dx,dy)});
+  const end=e=>{if(!g||e.pointerId!==g.id)return;if(!g.drag&&!g.done&&e.type==='pointerup')turnQuarter();g=null;o.classList.remove('held')};
+  o.addEventListener('pointerup',end);o.addEventListener('pointercancel',end);o.addEventListener('contextmenu',e=>e.preventDefault());
+  o.addEventListener('keydown',e=>{const k={ArrowLeft:[14,0],ArrowRight:[-14,0],ArrowUp:[0,14],ArrowDown:[0,-14]}[e.key];if(k){e.preventDefault();e.stopPropagation();turnView(k[0],k[1])}else if(e.key==='Enter'||e.key===' '||e.key==='Home'){e.preventDefault();e.stopPropagation();if(e.key==='Home')straighten();else turnQuarter()}});
 }
 function viewKeys(rdt){
-  if(homing){let d=(V.DEF_YAW-cam.yaw)%(2*Math.PI);if(d>Math.PI)d-=2*Math.PI;if(d<-Math.PI)d+=2*Math.PI;const e=V.DEF_PITCH-cam.pitch,k=calm?1:Math.min(1,rdt*8);cam.yaw+=d*k;cam.pitch+=e*k;if(Math.abs(d)+Math.abs(e)<.004)homing=false}
-  if(!held.size)return;const t=rdt*1.6,m=rdt*CH*.9;let x=0,y=0;
+  if(turnTo){const d=turnTo.yaw-cam.yaw,e=turnTo.pitch-cam.pitch,k=calm||Math.abs(d)+Math.abs(e)<.004?1:Math.min(1,rdt*8);cam.yaw+=d*k;cam.pitch+=e*k;if(k===1)turnTo=null}
+  if(!held.size)return;for(const k of'qerf')if(held.has(k))turnTo=null;const t=rdt*1.6,m=rdt*CH*.9;let x=0,y=0;
   if(held.has('q'))cam.yaw-=t;if(held.has('e'))cam.yaw+=t;if(held.has('r'))cam.pitch+=t*.7;if(held.has('f'))cam.pitch-=t*.7;
   if(held.has('arrowleft')||held.has('a'))x+=m;if(held.has('arrowright')||held.has('d'))x-=m;if(held.has('arrowup')||held.has('w'))y+=m;if(held.has('arrowdown')||held.has('s'))y-=m;
   if(x||y){follow=false;V.pan(cam.x,cam.y,x,y,0)}
 }
 addEventListener('keydown',e=>{if(/^(INPUT|TEXTAREA)$/.test(e.target.tagName))return;if(e.key===' '){e.preventDefault();togglePause()}if(e.key==='+'||e.key==='=')faster();if(e.key==='-')slower();if(!e.ctrlKey&&!e.metaKey&&!e.altKey)held.add(e.key.toLowerCase())});
 addEventListener('keyup',e=>held.delete(e.key.toLowerCase()));addEventListener('blur',()=>held.clear());
-function orbitHint(){try{if(localStorage.getItem('pocket-valley-3d-hint'))return;localStorage.setItem('pocket-valley-3d-hint','1')}catch(_){return}
-  setTimeout(()=>{if(in3())notify('Now in 3D: drag the round compass button to spin and tilt, or twist two fingers','look')},1500)}
+function orbitHint(){try{if(localStorage.getItem('pocket-valley-turn-hint'))return;localStorage.setItem('pocket-valley-turn-hint','1')}catch(_){return}
+  setTimeout(()=>{if(in3())notify('Tap the round compass to turn the view, hold it to straighten, or drag it to spin and tilt','look')},1500)}
 function tapScreen(sx,sy){
   if(!in3()){const[wx,wy]=toWorld(sx,sy);tapAt(wx,wy);return}
   const hit=V.tap(sx,sy);if(hit&&hit.person)selectPerson(hit.person);else if(hit)openSheet('towns',hit.town.id);else selectPerson(null);
@@ -2046,7 +2077,7 @@ function startScenario(k){
   if(k==='wall')genWall(seed);else if(k==='valley')genValley(seed);else if(k==='islands')genIslands(seed);else if(k==='meadow')genMeadow(seed);else genValley(seed,Math.random()<.6);
   const t=towns[0];if(t){cam.x=t.c%W+.5;cam.y=((t.c/W)|0)+.5}else{cam.x=W/2;cam.y=H/2}
   cam.z=Math.max(14,Math.min(CW,CH)/26);if(k==='wall'){cam.x=OX+56;cam.y=OY+40;cam.z=Math.max(7,Math.min(CW/48,CH/40))}
-  if(V){cam.yaw=V.DEF_YAW;cam.pitch=V.DEF_PITCH;orbitHint()}
+  if(V){turnTo=null;cam.yaw=V.DEF_YAW;cam.pitch=V.DEF_PITCH;orbitHint()}
   selectPerson(null);S.paused=false;updTop();save();
 }
 const WX=[['auto','Auto'],['clear','Clear'],['rain','Rain'],['storm','Storm'],['drought','Heat wave'],['snow','Snow']];
@@ -2095,8 +2126,8 @@ function renderSheet(){
     const html=historyHtml();if(html!==lastTownsHtml){lastTownsHtml=html;B.innerHTML=html}
   }else{
     B.innerHTML=`<h4>Watching</h4><p>Villagers get thirsty, hungry, tired and cold, and decide for themselves what to do about it. Tap a villager to see what they are thinking and follow them. The dashed line from each village shows the way its people walk to water.</p>
-    <h4>Shaping the world</h4><p>Tap Land at the bottom, pick mountains, water, forests, hills, plains, sand or berries, and drag on the map to paint. Size changes the brush, and Undo takes back your last strokes. Life drops in people, deer and wolves. Powers holds lightning, rain clouds, blessings, plague, floods and earthquakes: pick one and tap the map. Tap a village to see how it is doing.</p>
-    ${V?`<h4>Looking around in 3D</h4><p>Drag the round compass button to turn the view: sideways spins it, up and down tilts it, and a tap puts it back. With two fingers you can move, pinch to zoom and twist to spin, whichever tool is picked. Tap Look to move with one finger. To go back to the flat map, or save battery, turn off 3D view in World.</p>`:'<h4>Looking around</h4><p>Drag with two fingers to move and pinch to zoom, or tap Look to move with one finger.</p>'}
+    <h4>Shaping the world</h4><p>Tap Land at the bottom, pick mountains, water, forests, hills, plains, sand or berries, and drag on the map to paint. Tap Size to change how much you paint at once: a circle on the map shows how big it is. It works for land, berries and floods. Undo takes back your last strokes. Life drops in people, deer and wolves. Powers holds lightning, rain clouds, blessings, plague, floods and earthquakes: pick one and tap the map. Tap a village to see how it is doing.</p>
+    ${V?`<h4>Looking around in 3D</h4><p>Tap the round compass button to turn the view a quarter, so four taps go all the way round. Hold it for a moment to straighten the view. You can also drag it: sideways spins, up and down tilts. With two fingers you can move, pinch to zoom and twist to spin, whichever tool is picked. Tap Look to move with one finger. To go back to the flat map, or save battery, turn off 3D view in World.</p>`:'<h4>Looking around</h4><p>Drag with two fingers to move and pinch to zoom, or tap Look to move with one finger.</p>'}
     <h4>How they solve problems</h4><p>Busy routes wear into trails, and trails are faster. Struggles give them ideas: long walks for water lead to clay jugs, then picks for tunnels, wells and blasting powder. Hunger leads to spears, fishing and farming. Crowding sends settlers off to found new villages. If water is cut off completely, they drink rain, dig through, or leave to find water. Spoiling food leads to granaries, wolf attacks to palisades, fishing to boats, and big villages build temples.</p>
     <h4>Towns, cities and countries</h4><p>A village that reaches 20 people and knows 5 inventions becomes a town, with paved streets, a market and bigger houses. At 45 people it becomes a city, with tall houses, a city hall and in time a stone wall. A city can then join the settlements around it into a country with its own name, color and border, and its capital builds a palace. More villages join as the years go by. Tap the house button at the top for a list of every place and what each one needs to grow.</p>
     <h4>Trade</h4><p>Once there are two countries, their towns and cities send traders with a cart, or a boat where there is no way over land, to places in the other country. They take what the other place is short of and bring something back, so a city cut off from food, wood or water can be kept going by its neighbors. Towns near mountains cut stone, and stone makes walls, halls and tall houses go up faster. A place with steady trade also builds and learns faster. In the list of places, tap Follow a trader to go along.</p>

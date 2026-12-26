@@ -15,6 +15,11 @@ const shot=async n=>fs.writeFileSync(`${shots}/${process.argv[3]||'old-world'}-$
 const old=zlib.gunzipSync(fs.readFileSync(new URL(`./${process.argv[3]||'old-world'}.json.gz`,import.meta.url))).toString(),want=JSON.parse(old);
 await js(`localStorage.setItem('pocket-valley-v1',${JSON.stringify(old)})`);await js('window.old=1');await cdp('Page.reload');await until('!window.old&&!!document.getElementById("cont")');
 await js(`document.getElementById('cont').click()`);ok('an existing save still opens',await js('__pv.people.length')===want.people.length,want.people.length+' people');
+// real touches on the Size and compass buttons
+{await js('__pv.S.paused=true');const at=q=>js(`(()=>{const r=document.querySelector('${q}').getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]})()`),down=async q=>{const[x,y]=await at(q);await cdp('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]})},up=()=>cdp('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]}),tap=async q=>{await down(q);await up()};
+  const size=()=>js('__pv.S.brush'),yaw=()=>js('__pv.cam.yaw'),s0=await size();await tap('[data-k=size]');await wait(300);await shot('web-size');ok('a touch on Size changes it',await size()!==s0,`${s0} to ${await size()}`);
+  if(await js(`document.getElementById('orbit').style.display!=='none'`)){const y0=await yaw(),q=Math.PI/2;await tap('#orbit');await until(`Math.abs(__pv.cam.yaw-${y0+q})<.001`);ok('a touch on the compass turns a quarter',true);await shot('web-turned');
+    await down('#orbit');await wait(900);await up();await until('Math.abs(Math.sin((__pv.cam.yaw-.42)/2))<.001');await wait(500);ok('holding it straightens the view',Math.abs(Math.sin((await yaw()-.42)/2))<.001)}else ok('3D is on',false)}
 await js(`document.getElementById('bMenu').click()`);await js(`document.querySelector('#mvW [data-mv=copy]').click()`);await until(`document.querySelector('#mvW p')`);
 ok('Copy my world works',/copied/.test(await js(`document.getElementById('mvW').textContent`)));const code=await js('navigator.clipboard.readText()');ok('and the code is on the clipboard',code.startsWith('PV1:'),code.length+' characters');
 await js(`document.getElementById('mvW').scrollIntoView({block:'end'})`);await wait(400);await shot('web-2-copy');

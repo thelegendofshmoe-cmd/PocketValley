@@ -84,26 +84,27 @@ await wait(24000);sh(`am force-stop ${PKG}`);await wait(500);ok('a sudden stop l
 // a grown world from the web page, through the phone's clipboard
 start();await look();await wait(1500);
 let want;
-// The Android 11 emulator hands every copied text on to the computer it runs on, and stalls for good on one this long.
-// Phones have no such link. There the crowded world goes in through the paste box instead.
+// The Android 11 emulator hands every copied text on to the computer it runs on, and stalls for good on the
+// second long one. Phones have no such link. There worlds go in through the paste box, and only one is copied out.
 const shortClip=+sh('getprop ro.build.version.sdk')<31;
 async function copyOut(){await tap('#bMenu');await soon('!!document.querySelector("#mvW [data-mv=copy]")');await tap('#mvW [data-mv=copy]');
   ok('copies a world out',await until(()=>js('/is copied/.test(document.querySelector("#mvW").textContent)'),25000)&&await js('PVApp.paste().startsWith("PV1:")&&PVApp.paste().length>50000'));
   ok('  and it reads back',await js('__pv.M.readCode(PVApp.paste()).then(d=>Math.abs(d.people.length-__pv.people.length)<8)'));key(4);await wait(1500);key(4);await soon('!document.getElementById("sheet").classList.contains("open")')}
-for(const [f,n] of [['old-world',7],['big-world',9]]){ // one from before the map grew, then a crowded one with countries
+const files=shortClip?['big-world','old-world']:['old-world','big-world'];
+for(const f of files){const n=f===files[0]?7:9; // one from before the map grew, then a crowded one with countries
   const old=zlib.gunzipSync(fs.readFileSync(new URL(`./${f}.json.gz`,import.meta.url)));want=JSON.parse(old);const code='PV1:'+zlib.gzipSync(old).toString('base64');
   await js('window.code=""');for(let i=0;i<code.length;i+=50000)await js(`void(window.code+=${JSON.stringify(code.slice(i,i+50000))})`);
-  const box=shortClip&&n===9;let took;try{took=await js(box?'PVApp.copy("hello")':'PVApp.copy(window.code)')}catch(e){stuck();throw e}ok(box?'clipboard takes something else':'clipboard takes a world',took,box?'':code.length+' characters');
+  const box=shortClip;let took;try{took=await js(box?'PVApp.copy("hello")':'PVApp.copy(window.code)')}catch(e){stuck();throw e}ok(box?'clipboard takes something else':'clipboard takes a world',took,box?'':code.length+' characters');
   if(n===9){await tap('#bMenu');await soon('!!document.querySelector("#mvW [data-mv=bring]")')}
   await tap(`${n===7?'#mvS':'#mvW'} [data-mv=bring]`);
-  if(box){ok('offers a box to paste into',await soon('/isn.t a whole world code/.test(document.querySelector("#mvW").textContent)&&!!document.getElementById("mvBox")'));
+  if(box){ok('offers a box to paste into',await soon('/isn.t a whole world code/.test(document.getElementById("mvBox")?.parentNode.textContent)'));
     await js('(()=>{const b=document.getElementById("mvBox");b.value=window.code;b.dispatchEvent(new Event("input"))})()')}
   ok('asks before replacing',await soon('!!document.querySelector("[data-mv=go]")'),await js('document.querySelector("[data-mv=go]")?.parentNode.querySelector("p").textContent'));await pic(n-1+'-bring');
   await tap('[data-mv=go]');
-  ok('the web world opens',await soon(`__pv.S.day>=${want.S.day}&&__pv.S.day<${want.S.day+3}&&__pv.people.length>=${want.people.length-6}`),`${want.people.length} people, day ${want.S.day+1}, ${(want.S.lands||[]).length} countries`);await pic(n+'-brought-world',9000);if(n===7)await copyOut();
+  ok('the web world opens',await soon(`__pv.S.day>=${want.S.day}&&__pv.S.day<${want.S.day+3}&&__pv.people.length>=${want.people.length-6}`),`${want.people.length} people, day ${want.S.day+1}, ${(want.S.lands||[]).length} countries`);await pic(n+'-brought-world',9000);
 }
 await js('__pvSave()');await wait(1500);ok('and is saved in the app',world()?.S.day>=want.S.day);
-if(!shortClip)await copyOut();
+await copyOut();
 // frame time on a software-drawn emulator says little about a phone, so this is only noted
 await draw(true);console.log('info: frames in 5 s',await js('new Promise(r=>{let n=0,t=performance.now();const f=()=>{n++;performance.now()-t<5000?requestAnimationFrame(f):r(n)};f()})'));await draw(false);
 

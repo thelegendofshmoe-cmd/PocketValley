@@ -23,6 +23,6 @@ const got=JSON.stringify(sh(`sha256sum ${D}/no_backup/game/${now}/game.js`).spli
 sh('svc wifi disable');sh('svc data disable');stop();await wait(2000);sh('logcat -c');start();await wait(15000);shot('2-offline');
 ok('and it still opens offline',/ResumedActivity.*pocketvalley/.test(sh('dumpsys activity activities'))&&kept().includes(now));
 sh('input tap 226 1075');await wait(14000);shot('3-continued');sh('input keyevent 3');await wait(6000);let g;try{g=JSON.parse(adb('exec-out','cat',F))}catch(_){}
-ok('  with the world going on',sum()!==before&&g.S.day>=n.S.day&&Math.abs(g.people.length-n.people.length)<12,g?`${g.people.length} people, day ${g.S.day+1}`:'');
+ok('  with the world going on',sum()!==before&&g.S.day>=n.S.day&&Math.abs(g.people.length-n.people.length)<40,g?`${g.people.length} people, day ${g.S.day+1}`:'');
 ok('no crash',!/FATAL EXCEPTION/.test(sh('logcat -d')));
 console.log(bad?`${bad} failed`:'all passed');process.exit(bad?1:0);

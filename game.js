@@ -316,7 +316,7 @@ function landsDay(){
   S.lands=S.lands||[];
   for(const L of S.lands.slice()){
     const M=members(L);
-    if(!M.length){S.lands.splice(S.lands.indexOf(L),1);S.trade=(S.trade||[]).filter(r=>r.a!==L.id&&r.b!==L.id);landDirty=true;notify(L.name+' is no more','flag',-1);tl(L.name+' is no more','land');continue}
+    if(!M.length){S.lands.splice(S.lands.indexOf(L),1);S.trade=(S.trade||[]).filter(r=>r.a!==L.id&&r.b!==L.id);S.ties=(S.ties||[]).filter(r=>r.a!==L.id&&r.b!==L.id);landDirty=true;notify(L.name+' is no more','flag',-1);tl(L.name+' is no more','land');continue}
     if(!M.some(t=>t.id===L.cap)){const b=M.slice().sort((a,b)=>(b.stage-a.stage)||(b.pop-a.pop))[0];L.cap=b.id;b.planNow=true;notify(b.name+' is the new capital of '+L.name,'crown',b.c);tl(b.name+' became the capital of '+L.name,'land')}
   }
   const free=towns.filter(t=>t.founded&&!t.land);
@@ -340,6 +340,7 @@ function claimLands(){
     // round off the ragged edges
     for(let pass2=0;pass2<3;pass2++){OL.set(own);for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x,me=OL[i];let same=0;for(let d=0;d<8;d++)if(OL[i+DX[d]+DY[d]*W]===me)same++;
       if(same<4){let b=me,bn=same;for(let d=0;d<8;d++){const v=OL[i+DX[d]+DY[d]*W];if(v===b)continue;let n=0;for(let e=0;e<8;e++)if(OL[i+DX[e]+DY[e]*W]===v)n++;if(n>bn){bn=n;b=v}}own[i]=b}}}
+    borders.tug();
     // a hill or lake with one country all the way round belongs to it
     OL.fill(0);const st2=[];for(let i=0;i<N;i++){if(own[i]||OL[i])continue;st2.length=0;st2.push(i);OL[i]=1;let who=-1,edge=false;
       for(let q=0;q<st2.length;q++){const j=st2[q],x=j%W,y=(j/W)|0;if(!x||!y||x===W-1||y===H-1){edge=true}
@@ -353,7 +354,7 @@ function claimLands(){
 // Cities send a villager with a cart to a place in another country that is short of something, and bring something back.
 // Where there is no road they go by boat, if their city knows how to build one. What they carry comes out of one store and goes into the other.
 const GOODS=['food','wood','stone','water'],LOADS={food:120,wood:50,stone:30,water:120},GWT={food:2.2,wood:1.1,stone:1,water:3},TRADERS=40;
-const asTrip=o=>({from:o.from??0,to:o.to??0,st:o.st??'go',good:o.good??'',amt:o.amt??0,t:o.t??0,miss:o.miss??0,re:o.re??0,sold:o.sold??''});
+const asTrip=o=>({from:o.from??0,to:o.to??0,st:o.st??'go',good:o.good??'',amt:o.amt??0,t:o.t??0,miss:o.miss??0,re:o.re??0,sold:o.sold??'',k:o.k??'',tie:o.tie??0,g:o.g??0,x:o.x??-1,s:o.s??0,n:o.n??0});
 const nearWater=t=>t.wd<=8&&has(t,'pottery');
 // how well stocked a place is: below 1 it runs short, and 2 is comfortable
 function stock(t,g){
@@ -384,12 +385,12 @@ function tradeLink(x,y){
 }
 function tradeOut(t,mem){
   if(!t.land||!t.stage||t.pop<15||!S.lands||S.lands.length<2||!countStruct(t,S_MARKET))return;
-  let out=0,all=0;const to={};for(const p of people)if(p.trip){all++;if(p.town===t)out++;if(p.trip.st==='go')to[p.trip.to]=(to[p.trip.to]||0)+1}
+  let out=0,all=0;const to={};for(const p of people)if(p.trip&&!p.trip.k){all++;if(p.town===t)out++;if(p.trip.st==='go')to[p.trip.to]=(to[p.trip.to]||0)+1}
   if(out>=(isCapital(t)?3:t.stage)||all>=TRADERS)return;
-  const c=[];for(const q of towns){if(!q.founded||!q.land||q.land===t.land||q.pop<5)continue;const d=townDist(t,q);if(d>150)continue;
+  const c=[];for(const q of towns){if(!q.founded||!q.land||q.land===t.land||q.pop<5||borders.isFeud(t.land,q.land))continue;const d=townDist(t,q);if(d>150)continue;
     const g=pickGood(t,q,''),need=g?lack(q,g)*GWT[g]:0;let want=0;for(const x of GOODS)if(x!==g&&spare(q,x)>=LOADS[x]*.5)want=Math.max(want,lack(t,x)*GWT[x]);
     if(!g&&want<.3)continue;if(!q.stage&&need<.2)continue;
-    c.push([(need*2+want*2+.25)*(.8+Math.random()*.4)/((45+d)*(1+(to[q.id]||0)*.7)),q,g])}
+    c.push([(need*2+want*2+.25)*(borders.isAlly(t.land,q.land)?1.7:1)*(.8+Math.random()*.4)/((45+d)*(1+(to[q.id]||0)*.7)),q,g])}
   c.sort((a,b)=>b[0]-a[0]);const boat=has(t,'boats');
   for(const [,q,g] of c.slice(0,2)){
     const w=way(t.c,q.c,boat);if(!w||!w.length||w.length>260)continue;
@@ -423,11 +424,11 @@ function runTrip(a,dt){
   // food, water and blankets for the road are packed on the cart
   a.thirst=Math.max(a.thirst,60);a.hunger=Math.max(a.hunger,60);a.energy=Math.max(a.energy,45);a.warmth=Math.max(a.warmth,50);
   if(!home||a.town!==home){endTrip(a);return}
-  T.t+=dt;
+  T.t+=dt;if(T.k){borders.march(a,dt);return}
   if(T.st==='sell'){a.act='trade';if(T.t<1.4)return;a.act='';
     if(q){const ok=q.land&&home.land&&q.land!==home.land;T.sold=T.good;goodsIn(a,q,home);if(ok){swapIdeas(home,q);const g=pickGood(q,home,T.sold);if(g){T.good=g;T.amt=load(q,g)}}}
     T.st='back';T.t=0;a.path=null;return}
-  if(T.st==='go'&&(!q||!q.founded||!q.land||q.land===home.land)){T.st='back';a.path=null}
+  if(T.st==='go'&&(!q||!q.founded||!q.land||q.land===home.land||borders.isFeud(q.land,home.land))){T.st='back';a.path=null}
   const goal=T.st==='go'?q.c:home.c,boat=has(home,'boats');
   if(!a.path){
     if(a.ti===goal)a.path=[];else{if(T.t<T.re)return;const p=wayTo(a.ti,goal,boat);if(!p){T.re=T.t+4;if(++T.miss>4){if(T.st==='go'){T.st='back';T.miss=0}else{log(home,'The trader '+a.name+' could not find the way home');endTrip(a)}}return}a.path=p}
@@ -442,8 +443,9 @@ function runTrip(a,dt){
   if(T.st==='go'){T.st='sell';T.t=0;return}
   const had=T.good;goodsIn(a,home,q);if(q&&had)swapIdeas(q,home);endTrip(a);
 }
-const tradersOf=L=>people.filter(p=>p.trip&&p.town&&p.town.land===L.id);
+const tradersOf=L=>people.filter(p=>p.trip&&!p.trip.k&&p.town&&p.town.land===L.id);
 function tripText(p){
+  if(p.trip.k)return borders.text(p);
   const T=p.trip,q=TM.get(T.to),to=q?q.name:'afar',L=landOf(q),load=T.amt?T.amt+' '+(T.good==='water'?'jugs of water':T.good):'';
   if(T.st==='sell')return 'Trading in '+to;
   if(T.st==='go')return (load?'Taking '+load+' to ':'Going to ask for help in ')+to+(L?' in '+L.name:'');
@@ -460,7 +462,7 @@ function tradeHtml(L){
 }
 function townTrade(t){
   if(!t.founded||!t.land||S.lands.length<2)return '';
-  const out=people.filter(p=>p.trip&&p.town===t),short=GOODS.filter(g=>lack(t,g)>.4&&(g!=='stone'||t.stage));
+  const out=people.filter(p=>p.trip&&!p.trip.k&&p.town===t),short=GOODS.filter(g=>lack(t,g)>.4&&(g!=='stone'||t.stage));
   return (short.length?`<div class="stats"><span>Short of <b>${nameList(short)}</b></span></div>`:'')+(t.tb>0?'<div class="stats"><span>Trade is going well: building and new ideas come faster</span></div>':'')+
     (out.length?`<div class="stats"><span>Traders out</span></div>${out.map(p=>`<button class="place" data-tp="${p.id}"><b>${esc(p.name)}</b><span>${esc(tripText(p))}</span></button>`).join('')}`:t.stage&&!countStruct(t,S_MARKET)?'<div class="stats"><span>Needs a market before it can send traders</span></div>':'');
 }
@@ -561,7 +563,7 @@ function die(a,why){
   a.dead=true;graves.push({x:a.x,y:a.y,t:30});
   people.splice(people.indexOf(a),1);PM.delete(a.id);
   if(sel===a)selectPerson(null);
-  const t=a.town;if(t&&a.trip)log(t,'The trader '+a.name+' never came home');if(t&&why!=='age')log(t,a.name+' died of '+why);
+  const t=a.town;if(t&&a.trip)log(t,(a.trip.k?'':'The trader ')+a.name+' never came home');if(t&&why!=='age')log(t,a.name+' died of '+why);
   if(t)t.grief=(t.grief||0)+1;histInit();S.hist.died++;
   tl(fullName(a)+(why==='age'?' died of old age at '+Math.floor(a.age):' died of '+why)+(t&&t.founded?' in '+t.name:''),'death');
 }
@@ -1259,7 +1261,7 @@ function fireTick(dt){
 }
 function step(dt){
   S.time+=dt;S.hacc=(S.hacc||0)+dt;NT=temp();
-  if(S.time>=24){S.time-=24;S.day++;animalsDay();histDay();eventsDay();landsDay()}
+  if(S.time>=24){S.time-=24;S.day++;animalsDay();histDay();eventsDay();landsDay();if(landDirty)claimLands();borders.day()}
   while(S.hacc>=1){S.hacc-=1;hourly()}
   buildGrid();
   for(const p of people.slice())if(!p.dead)updPerson(p,dt);
@@ -1267,13 +1269,14 @@ function step(dt){
   for(let k=graves.length-1;k>=0;k--){graves[k].t-=dt;if(graves[k].t<=0)graves.splice(k,1)}
   if(clouds.length)cloudsTick(dt);
   for(const b of bombs.slice()){b.fuse-=dt;if(b.fuse<=0){bombs.splice(bombs.indexOf(b),1);explode(b)}}
+  borders.tick(dt);
   fireTick(dt);
 }
 
 // ---------- world generation ----------
 function resetWorld(){
   alloc();TOUCH.clear();PM.clear();TM.clear();burning.clear();CM.fill(1);siDirty=plDirty=true;own.fill(0);ownVer++;people=[];animals=[];towns=[];particles=[];graves=[];strikes=[];bombs=[];UNDO.length=0;stroke=null;
-  Object.assign(S,{time:7,day:0,hacc:0,weather:'clear',nextId:1,nextTown:1,shake:0,flash:0,hist:null,tl:null,lastEvent:0,coldSnap:0,floods:0,lands:[],trade:[],seen:{}});sky.clear();WAYS.clear();histInit();clouds=[];
+  Object.assign(S,{time:7,day:0,hacc:0,weather:'clear',nextId:1,nextTown:1,shake:0,flash:0,hist:null,tl:null,lastEvent:0,coldSnap:0,floods:0,lands:[],trade:[],ties:[],oneDay:-99,seen:{}});sky.clear();WAYS.clear();histInit();clouds=[];
   if(S.wxMode!=='auto')S.weather=S.wxMode;
   sel=null;
 }
@@ -1511,10 +1514,11 @@ function render(rdt){
   for(const g of graves){if(g.x<x0-1||g.x>x1+1||g.y<y0-1||g.y>y1+1)continue;ctx.globalAlpha=Math.min(1,g.t/6);ctx.fillStyle='#8f8a82';ctx.beginPath();ctx.arc(g.x,g.y-.12,.13,Math.PI,0);ctx.lineTo(g.x+.13,g.y+.08);ctx.lineTo(g.x-.13,g.y+.08);ctx.fill();ctx.globalAlpha=1}
   // fire
   for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const i=idx(x,y);if(fire[i]<=0)continue;flame(x+.5,y+.75,.55,i)}
+  drawBorders(z,x0,y0,x1,y1);
   // creatures sorted by y
   const ents=[];for(const p of people)if(p.up>=0&&p.x>x0-1&&p.x<x1+1&&p.y>y0-1&&p.y<y1+1)ents.push(p);for(const a of animals)if(a.x>x0-1&&a.x<x1+1&&a.y>y0-1&&a.y<y1+1)ents.push(a);
   ents.sort((a,b)=>a.y-b.y);
-  for(const e of ents){if(e.kind)drawAnimal(e,z);else{if(e.trip&&!e.held)drawCart(e,z);drawPerson(e,z)}}
+  for(const e of ents){if(e.kind)drawAnimal(e,z);else{if(e.trip&&!e.held)e.trip.k?drawMarcher(e,z):drawCart(e,z);drawPerson(e,z)}}
   sky.draw2(ctx,RT);
   for(const b of bombs){const x=b.i%W+.5,y=((b.i/W)|0)+.6;ctx.fillStyle='#c0392b';ctx.fillRect(x-.12,y-.15,.24,.22);ctx.fillStyle=Math.sin(RT*30)>0?'#ffe16a':'#ff8a2e';ctx.beginPath();ctx.arc(x+.12,y-.22,.07,0,7);ctx.fill()}
   // particles
@@ -1553,6 +1557,7 @@ function render(rdt){
     if(t.bulb>0)drawBulb(px-w/2-12,py-z*1.1-12,9)}
   if(z<11)for(const L of S.lands||[]){const M=members(L);if(!M.length)continue;const[px,py]=toScreen(M.reduce((a,t)=>a+t.c%W,0)/M.length+.5,M.reduce((a,t)=>a+((t.c/W)|0),0)/M.length+.5);
     ctx.font='600 20px Fredoka, system-ui, sans-serif';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='rgba(10,24,21,.75)';ctx.strokeText(L.name,px,py+22);ctx.fillStyle=L.col;ctx.fillText(L.name,px,py+22)}
+  if(S.showLands!==false)for(const r of borders.spots()){const[px,py]=toScreen(r.spot%W+.5,((r.spot/W)|0)+.5);drawTieMark(px,py-z*1.4-14,r.g&&r.g.k==='meet'?'':r.st,z<7?.85:1)}
   if(raining()){const n=S.weather==='storm'?240:130;ctx.strokeStyle='rgba(200,220,255,.45)';ctx.lineWidth=1.2;ctx.beginPath();
     for(let k=0;k<n;k++){const d=drops[k];d.y+=rdt*1.6*d.s;d.x+=rdt*.25*d.s;if(d.y>1){d.y-=1;d.x=Math.random()}if(d.x>1)d.x-=1;const X=d.x*CW,Y=d.y*CH;ctx.moveTo(X,Y);ctx.lineTo(X-3,Y-11*d.s)}ctx.stroke();
     ctx.fillStyle=S.weather==='storm'?'rgba(20,25,45,.22)':'rgba(40,50,80,.12)';ctx.fillRect(0,0,CW,CH)}
@@ -1668,6 +1673,18 @@ function drawPerson(p,z){
 function drawLoad(g,x,y){if(g==='food'){ctx.fillStyle='#e9c548';ctx.fillRect(x-.16,y-.15,.13,.17);ctx.fillRect(x,y-.17,.13,.19);ctx.fillStyle='#e8344a';ctx.beginPath();ctx.arc(x+.17,y-.03,.06,0,7);ctx.fill()}
   else if(g==='wood'){ctx.fillStyle='#7a4a26';for(let k=0;k<3;k++)ctx.fillRect(x-.2,y-.05-k*.08,.4,.07)}else if(g==='stone'){ctx.fillStyle='#a8a29a';for(const k of[-.12,.02,.13]){ctx.beginPath();ctx.arc(x+k,y-.05,.09,0,7);ctx.fill()}}
   else if(g==='water'){ctx.fillStyle='#c46a3a';for(const k of[-.13,.02,.16]){ctx.beginPath();ctx.arc(x+k,y-.06,.08,0,7);ctx.fill()}}}
+function drawMarcher(p,z){const c=flagCol(p.town||0);if(p.trip.n%3===0){const x=p.x+p.ox-p.face*.2,y=p.y+p.oy+.3;drawFlag(x,y-.1,c)}}
+// border flags, camps and the mark over a place where two countries are friends or at odds
+function drawBorders(z,x0,y0,x1,y1){
+  if(!S.lands||S.lands.length<2||S.showLands===false)return;
+  if(z>=9)for(const p of borders.posts()){const x=p.i%W,y=(p.i/W)|0;if(x<x0||y<y0||x>=x1||y>=y1)continue;const L=S.lands.find(q=>q.id===p.l);if(L)drawFlag(x+.4,y+.95,L.col)}
+  for(const r of borders.spots())if(r.g||r.st==='feud'){const x=r.spot%W+.5,y=((r.spot/W)|0)+.5;ctx.fillStyle='#6a4a34';ctx.fillRect(x-.3,y-.02,.6,.1);ctx.fillStyle=Math.sin(RT*9)>0?'#ffb03a':'#ff7a2e';ctx.beginPath();ctx.moveTo(x-.2,y);ctx.lineTo(x,y-.55-.08*Math.sin(RT*13));ctx.lineTo(x+.2,y);ctx.fill()}
+}
+function drawTieMark(px,py,st,k=1){ // two joined rings for allies, crossed spears for a quarrel
+  ctx.save();ctx.translate(px,py);ctx.scale(k,k);ctx.fillStyle='rgba(22,48,43,.88)';ctx.beginPath();ctx.arc(0,0,14,0,7);ctx.fill();ctx.lineWidth=2.4;ctx.lineCap='round';
+  if(st==='feud'){ctx.strokeStyle='#ff6b5b';ctx.beginPath();for(const s of[-1,1]){ctx.moveTo(-6*s,7);ctx.lineTo(6*s,-6);ctx.moveTo(6*s,-6);ctx.lineTo(1.5*s,-5.4);ctx.moveTo(6*s,-6);ctx.lineTo(5.6*s,-1.5)}ctx.stroke()}
+  else{ctx.strokeStyle=st==='ally'?'#ffd166':'#cfe3dc';ctx.beginPath();ctx.arc(-3.4,0,5.2,0,7);ctx.stroke();ctx.beginPath();ctx.arc(3.4,0,5.2,0,7);ctx.stroke()}
+  ctx.restore()}
 function drawCart(p,z){
   const x=p.x+p.ox,y=p.y+p.oy+.3,f=p.face,T=p.trip,c=p.town?flagCol(p.town):'#fff';ctx.save();
   if(ter[p.ti]===WA){const b=Math.sin(RT*2+p.id)*.03;ctx.translate(x,y+b);ctx.scale(f,1);ctx.fillStyle='#6b4226';ctx.beginPath();ctx.moveTo(-.65,-.14);ctx.lineTo(.65,-.14);ctx.lineTo(.42,.14);ctx.lineTo(-.45,.14);ctx.closePath();ctx.fill();
@@ -1858,7 +1875,7 @@ function nearestTown(x,y,r){let best=null,bd=r;for(const t of towns){if(!t.found
 function sparkle(x,y,col,n){for(let k=0;k<n;k++)particles.push({x:x+rnd(-1.5,1.5),y:y+rnd(-1,1),vx:rnd(-.3,.3),vy:rnd(-1.2,-.4),life:rnd(.8,1.6),max:1.6,col,r:rnd(.06,.12),g:0})}
 function godPower(k,wx,wy){
   const x=clamp(wx,0,W-.01),y=clamp(wy,0,H-.01),i=idx(x|0,y|0);
-  if(sky.has(k)){sky.cast(k,x,y);if(S.paused)notify('Press play to watch',k,i);return}
+  if(sky.has(k)){sky.cast(k,x,y);if(k==='ufo'||k==='dragon')borders.ordeal(k==='ufo'?'the aliens':'the dragon');if(S.paused)notify('Press play to watch',k,i);return}
   if(k==='bolt'){strike(i,false);return}
   if(k==='rain'){clouds.push({x,y,t:10,vx:rnd(-.25,.25),vy:rnd(-.12,.12),r:5});notify('A rain cloud gathers','rain',i);tl('You sent a rain cloud','power');return}
   if(k==='bless'){
@@ -1907,6 +1924,10 @@ const sky=globalThis.PVPowers({W,H,S,K:{G,FO,HI,MO,WA,SA,RU,FA,TU,BR,S_HOUSE,S_C
   depart(p){p.dead=true;p.held=0;people.splice(people.indexOf(p),1);PM.delete(p.id);if(sel===p)selectPerson(null);if(p.town)log(p.town,p.name+' went to see the stars');for(const q of people)if(q.partner===p.id)q.partner=null},
   get ter(){return ter},get struct(){return struct},get fire(){return fire},get woodA(){return woodA},get bush(){return bush},get berry(){return berry},get berrySt(){return berrySt},get crop(){return crop},get cropSt(){return cropSt},get burn(){return burn},get plan(){return plan},get road(){return road},get trailSt(){return trailSt},
   get people(){return people},get animals(){return animals},get particles(){return particles}});
+const borders=globalThis.PVBorders({W,H,S,K:{WA,FO,HI,MO,FA,RU},own,notify,tl,log,has,members,townById,way,wayTo,route,pass,lack,asTrip,endTask,endTrip,in3:()=>in3(),ground:(x,y)=>in3()?V.floor(x,y):0,dirty(){landDirty=true},
+  // one step along a path, on foot or by boat
+  walk(a,j,dt,boat){const w=ter[j]===WA||ter[a.ti]===WA;if(ter[j]===WA&&!boat)return 'blocked';return w&&ter[j]!==MO?sail(a,j,dt):moveTo(a,j,dt,1.1)},
+  get ownVer(){return ownVer},get ter(){return ter},get struct(){return struct},get road(){return road},get plan(){return plan},get people(){return people},get towns(){return towns},get particles(){return particles}});
 function quakeAt(c,r){
   const x0=c%W,y0=(c/W)|0;let rock=0,fell=0,spring=false;S.shake=1.6;S.flash=Math.max(S.flash,.15);
   for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const X=x0+dx,Y=y0+dy;if(!inb(X,Y)||dx*dx+dy*dy>r*r)continue;const j=idx(X,Y);
@@ -2030,7 +2051,7 @@ function orbitHint(){try{if(localStorage.getItem('pocket-valley-turn-hint'))retu
   setTimeout(()=>{if(in3())notify('Tap the round compass to turn the view, hold it to straighten, or drag it to spin and tilt','look')},1500)}
 function tapScreen(sx,sy){
   if(!in3()){const[wx,wy]=toWorld(sx,sy);tapAt(wx,wy);return}
-  const hit=V.tap(sx,sy);if(hit&&hit.person)selectPerson(hit.person);else if(hit)openSheet('towns',hit.town.id);else selectPerson(null);
+  const hit=V.tap(sx,sy);if(hit&&hit.person)selectPerson(hit.person);else if(hit&&hit.tie)openSheet('towns');else if(hit)openSheet('towns',hit.town.id);else selectPerson(null);
 }
 function tapAt(wx,wy){
   // finger-sized targets: about 26 screen px for people, 30 px for a village, whatever the zoom
@@ -2039,6 +2060,7 @@ function tapAt(wx,wy){
   let vt=null,vd=vr;for(const t of towns){const d=Math.hypot(t.c%W+.5-wx,((t.c/W)|0)+.5-wy);if(d<vd){vd=d;vt=t}}
   if(best&&(!vt||bd<=vd)){selectPerson(best);return}
   if(vt){openSheet('towns',vt.id);return}
+  if(S.showLands!==false&&borders.spots().some(r=>Math.hypot(r.spot%W+.5-wx,((r.spot/W)|0)+.5-1.4-14/cam.z-wy)<24/cam.z)){openSheet('towns');return}
   selectPerson(null);
 }
 
@@ -2100,17 +2122,19 @@ function nextStep(t){
   const L=landOf(t);if(L)return L.cap===t.id?members(L).length+' places answer to it':'';
   return countStruct(t,S_HALL)?'Can lead a country once other settlements are close enough':'Needs a city hall before it can lead a country';
 }
+let joinAsk=0;
 function placesHtml(){
   const row=t=>`<button class="place" data-town="${t.id}"><span class="dot" style="background:${t.col}"></span><b>${esc(t.name)}</b><span>${t.founded?(isCapital(t)?'Capital':STAGE[t.stage]):'On the move'}</span><em>${t.pop||people.filter(p=>p.town===t).length}</em></button>`;
   const by=a=>a.sort((x,y)=>(isCapital(y)-isCapital(x))||y.stage-x.stage||y.pop-x.pop).map(row).join('');
   let h='';
   for(const L of S.lands){const M=members(L);if(!M.length)continue;h+=`<div class="land" style="border-color:${L.col}"><h5>${esc(L.name)}<span>${M.reduce((a,t)=>a+t.pop,0)} people, since day ${L.born+1}</span></h5>${tradeHtml(L)}${by(M)}</div>`}
+  h=borders.html(esc,joinAsk)+h;
   const free=towns.filter(t=>!t.land);if(free.length)h+=`<h4>${S.lands.length?'On their own':'Settlements'}</h4>${by(free)}`;
   if(!S.lands.length)h+='<p>Villages that do well grow into towns, then cities. A city with a hall can bring the settlements around it together into a country.</p>';
   return h;
 }
 function openSheet(tab,focus){sheetTab=tab;if(M)M.reset();sheetFocus=focus??null;lastTownsHtml='';$('sheet').classList.add('open');renderSheet();if(tab==='towns')$('shBody').scrollTop=0}
-function closeSheet(){sheetTab=null;$('sheet').classList.remove('open')}
+function closeSheet(){joinAsk=0;sheetTab=null;$('sheet').classList.remove('open')}
 const SCEN=[['wall','Mountain wall','A village with water behind a mountain ridge'],['valley','River valley','A wandering band, rivers and hills'],['islands','Islands','Land scattered across the sea'],['meadow','Dry meadow','No water anywhere. Paint some in'],['random','Surprise me','A random new world']];
 function startScenario(k){
   const seed=ri(1,1e9);
@@ -2172,6 +2196,7 @@ function renderSheet(){
     <h4>How they solve problems</h4><p>Busy routes wear into trails, and trails are faster. Struggles give them ideas: long walks for water lead to clay jugs, then picks for tunnels, wells and blasting powder. Hunger leads to spears, fishing and farming. Crowding sends settlers off to found new villages. If water is cut off completely, they drink rain, dig through, or leave to find water. Spoiling food leads to granaries, wolf attacks to palisades, fishing to boats, and big villages build temples.</p>
     <h4>Towns, cities and countries</h4><p>A village that reaches 20 people and knows 5 inventions becomes a town, with paved streets, a market and bigger houses. At 45 people it becomes a city, with tall houses, a city hall and in time a stone wall. A city can then join the settlements around it into a country with its own name, color and border, and its capital builds a palace. More villages join as the years go by. Tap the house button at the top for a list of every place and what each one needs to grow.</p>
     <h4>Trade</h4><p>Once there are two countries, their towns and cities send traders with a cart, or a boat where there is no way over land, to places in the other country. They take what the other place is short of and bring something back, so a city cut off from food, wood or water can be kept going by its neighbors. Towns near mountains cut stone, and stone makes walls, halls and tall houses go up faster. A place with steady trade also builds and learns faster. In the list of places, tap Follow a trader to go along.</p>
+    <h4>Neighbors</h4><p>When two countries grow until they touch, both send messengers to the border. After that they get closer or colder: trade, weddings and facing aliens or a dragon together help, while crowding and hunger hurt. Good friends become allies, hold a feast with fireworks and trade more. In time allies can join into one country. If they fall out over land, trade stops and people march to the border to shout and shove. Nobody dies, but the winner pushes the border back, and a small village can change sides. They make peace after a while. The list of places shows how each pair is getting on, and you can bring them closer, stir up trouble or join allies yourself. A mark on the map shows where it is happening: gold rings for allies, red spears for a quarrel.</p>
     <h4>Getting around the map</h4><p>Tap the map button above the compass for a small map of the whole world, then tap anywhere on it to go there.</p>
     <h4>Families</h4><p>Villagers pair up and have children, who play near their parents and take after them. Each person has one or two traits, like Brave or Lazy, that change how they live. Tap a name on a person's card to jump to their family.</p>
     <h4>History</h4><p>The History tab charts how many people there are and keeps a timeline of births, deaths, inventions and surprises. Turn surprise events off in World.</p>
@@ -2184,6 +2209,8 @@ $('shBody').addEventListener('click',e=>{const h=e.target.closest&&e.target.clos
   const w=e.target.closest&&e.target.closest('[data-town],[data-all]');if(w){sheetFocus=w.dataset.town?+w.dataset.town:null;lastTownsHtml='';sheetPress=false;renderSheet();$('shBody').scrollTop=0;return}
   const tr=e.target.closest&&e.target.closest('[data-trader],[data-tp]');if(tr){sheetPress=false;let p=null;if(tr.dataset.tp)p=byId(+tr.dataset.tp);else{const L=S.lands.find(q=>q.id===+tr.dataset.trader),a=L?tradersOf(L):[];p=a.length?a[(followN++)%a.length]:null}
     if(p&&p.trip){closeSheet();cam.x=p.x;cam.y=p.y;cam.z=Math.max(cam.z,16);selectPerson(p)}else{lastTownsHtml='';renderSheet()}return}
+  const ti=e.target.closest&&e.target.closest('[data-tie]');if(ti){sheetPress=false;const k=+ti.dataset.tie,w=ti.dataset.do;if(w==='join'&&joinAsk!==k){joinAsk=k;lastTownsHtml='';renderSheet();return}
+    joinAsk=0;const r=borders.byKey(k),at=r?r.spot:-1;if(borders.nudge(k,w)&&at>=0){closeSheet();cam.x=at%W+.5;cam.y=((at/W)|0)+.5;cam.z=Math.max(cam.z,14);follow=false}else{lastTownsHtml='';renderSheet()}return}
   const b=e.target.closest&&e.target.closest('[data-go]');if(!b)return;const c=+b.dataset.go;cam.x=c%W+.5;cam.y=((c/W)|0)+.5;cam.z=Math.max(cam.z,14);follow=false;closeSheet()});
 $('sheet').addEventListener('pointerdown',()=>{sheetPress=true});
 $('info').addEventListener('pointerdown',()=>{infoPress=true});
@@ -2269,7 +2296,7 @@ function deserialize(d){
       if(d.arr2)try{const a=unb64(d.arr2.floodT,Float32Array),b=unb64(d.arr2.floodOrig,Uint8Array);if(a.length===ON&&b.length===ON){got.floodT=a;got.floodOrig=b}}catch(_){}}
     else{if(d.v!==2||d.w!==W||d.h!==H)return false;const ids=d.towns.map(t=>t.id),A=ARR();for(const k in A){got[k]=new A[k][0].constructor(N);unpack(d.arr[k],got[k],A[k][1],ids,N)}}
     resetWorld();const keep=S.brush;
-    const st=d.S||{};S.hist=null;S.tl=null;S.lastEvent=0;S.coldSnap=0;S.lands=[];S.trade=[];S.seen=null;Object.assign(S,st);S.shake=0;S.flash=0;S.brush=st.brush||keep;histInit();if(S.events===undefined)S.events=true;
+    const st=d.S||{};S.hist=null;S.tl=null;S.lastEvent=0;S.coldSnap=0;S.lands=[];S.trade=[];S.ties=[];S.oneDay=-99;S.seen=null;Object.assign(S,st);S.shake=0;S.flash=0;S.brush=st.brush||keep;histInit();if(S.events===undefined)S.events=true;
     const A=ARR();
     if(old){for(const k in A)if(got[k]){const a=A[k][0],b=got[k];for(let y=0;y<OH;y++)for(let x=0;x<OW;x++)a[idx(x+OX,y+OY)]=b[y*OW+x]}}
     else for(const k in A)A[k][0].set(got[k]);
@@ -2289,7 +2316,7 @@ function deserialize(d){
       S.seen={};for(const t of towns)for(const id of t.tech||[])S.seen['idea:'+id]=1;for(const k of ['roads','farms','bridge','gran','dock','wall','wallUp'])if(towns.length>2)S.seen[k]=1;
       growLand(OW,OH,ri(1,1e9));tl('New land was found on every side of the valley','event');
     }
-    S.seen=S.seen||{};S.lands=S.lands||[];if(!Array.isArray(S.trade))S.trade=[];for(const L of S.lands)if(!L.name){const t=towns.find(q=>q.id===L.cap);L.name=t?landName(t):'New land'}landDirty=true;
+    S.seen=S.seen||{};S.lands=S.lands||[];if(!Array.isArray(S.trade))S.trade=[];for(const L of S.lands)if(!L.name){const t=towns.find(q=>q.id===L.cap);L.name=t?landName(t):'New land'}landDirty=true;borders.load();
     allFields();claimLands();redrawAll();
     if(old)setTimeout(()=>notify('The valley has grown: there is new land on every side now','world',-1),900);
     return true;
@@ -2334,11 +2361,11 @@ globalThis.__pvBack=()=>{if(!started)return false;
   if(sheetTab){if(pendingScen||(M&&M.busy)){pendingScen=null;M&&M.reset();renderSheet()}else closeSheet();return true}
   if(sel){selectPerson(null);return true}if(miniOn){showMini(false);return true}if(openCat){openCat=null;buildTools();return true}return false};
 globalThis.__pvSave=()=>{if(started)save()};
-globalThis.__pv={M,S,sky,step,tradeOut,stock,spare,tripText,way,WAYS,get people2(){return people.filter(p=>p.trip)},get people(){return people},get towns(){return towns},get animals(){return animals},genWall,genValley,genIslands,genMeadow,computeFields,render,showMini,get miniOn(){return miniOn},tick:fieldsTick,landsDay,claimLands,own:()=>own,allFields,openTown:id=>openSheet('towns',id),houseLvl:()=>houseLvl,get lands(){return S.lands},byId,tidy,townPlan,WF:()=>WF,ter:()=>ter,plan:()=>plan,applyPaint:(x,y,t)=>{const o=tool;tool=t;paintAt(x,y);afterPaint();tool=o},cam,startScenario,serialize,deserialize,idx,MO,WA,TU,RU,setStarted:v=>{started=v},undo,strokeStart,strokeEnd,tapAt,get graves(){return graves},get sheetFocus(){return sheetFocus},get undoCount(){return UNDO.length},die,godPower,eventsDay,historyHtml,renderInfo,renderSheet,openSheet,buildTools,get clouds(){return clouds},floodT:()=>floodT,struct:()=>struct,select:p=>{sel=p},hourly,get V(){return V},in3,get sel(){return sel},set tool(v){tool=v},get tool(){return tool},frame};
+globalThis.__pv={M,S,sky,borders,step,tradeOut,stock,spare,tripText,way,WAYS,get people2(){return people.filter(p=>p.trip)},get people(){return people},get towns(){return towns},get animals(){return animals},genWall,genValley,genIslands,genMeadow,computeFields,render,showMini,get miniOn(){return miniOn},tick:fieldsTick,landsDay,claimLands,own:()=>own,allFields,openTown:id=>openSheet('towns',id),houseLvl:()=>houseLvl,get lands(){return S.lands},byId,tidy,townPlan,WF:()=>WF,ter:()=>ter,plan:()=>plan,applyPaint:(x,y,t)=>{const o=tool;tool=t;paintAt(x,y);afterPaint();tool=o},cam,startScenario,serialize,deserialize,idx,MO,WA,TU,RU,setStarted:v=>{started=v},undo,strokeStart,strokeEnd,tapAt,get graves(){return graves},get sheetFocus(){return sheetFocus},get undoCount(){return UNDO.length},die,godPower,eventsDay,historyHtml,renderInfo,renderSheet,openSheet,buildTools,get clouds(){return clouds},floodT:()=>floodT,struct:()=>struct,select:p=>{sel=p},hourly,get V(){return V},in3,get sel(){return sel},set tool(v){tool=v},get tool(){return tool},frame};
 addEventListener("resize",()=>{resize();clampCam()});
 // boot
 resize();
-if(globalThis.PV3D)V=PV3D({W,H,N,cv,ctx,cam,S,canvas:$('g'),dirtyTiles,NEED,season,downhill,waterAdj4,rr,drawDrop,drawDropScreen,drawBulb,time:()=>RT,
+if(globalThis.PV3D)V=PV3D({borders,drawTieMark,W,H,N,cv,ctx,cam,S,canvas:$('g'),dirtyTiles,NEED,season,downhill,waterAdj4,rr,drawDrop,drawDropScreen,drawBulb,time:()=>RT,
   own,get ownVer(){return ownVer},townById,flagCol,members,isCapital,get ter(){return ter},get road(){return road},get trailSt(){return trailSt},get bush(){return bush},get berrySt(){return berrySt},get woodA(){return woodA},get fish(){return fish},get fire(){return fire},get burn(){return burn},
   get plan(){return plan},get struct(){return struct},get structTown(){return structTown},get crop(){return crop},get cropSt(){return cropSt},get prog(){return prog},get houseLvl(){return houseLvl},get WF(){return WF},
   get people(){return people},get animals(){return animals},get towns(){return towns},get particles(){return particles},get graves(){return graves},get strikes(){return strikes},get clouds(){return clouds},get bombs(){return bombs},sky,get sky(){return sky.list},get shots(){return sky.shots},

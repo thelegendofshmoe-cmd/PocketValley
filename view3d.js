@@ -631,7 +631,7 @@ function gather(rdt,na){
     const s=(p.age<5?.68:1)*big,a=col(p.shirt),b=col(p.skin),c=col(p.hair);
     putBody('person',[m.x,m.h,m.y,m.yaw,s,Math.sin(m.ph)*m.amp,act,p.id%50,a[0],a[1],a[2],p.carry&&act!==8?LOOK[p.carry.look]||0:0,b[0],b[1],b[2],0,c[0],c[1],c[2],0]);
     if(p.up>0){m.h-=m.up;continue}m.h-=m.up||0;
-    if(p.trip)trader(p,m,big,col(A.flagCol(p.town||0)),rdt,T);
+    if(p.trip&&!p.trip.k)trader(p,m,big,col(A.flagCol(p.town||0)),rdt,T);else if(p.trip)marcher(p,m,big,col(A.flagCol(p.town||0)),rdt,T);
     if(A.sel===p){put(ghosts,'ring',m.x,m.h+.05,m.y,T,.42*big,1,.42*big,0,[1,.82,.4],.95)}
     if(p.sick>0){const w=Math.sin(T*4+p.id);sprite(m.x+.1,m.h+.85*s,m.y,.07*big,[.56,.82,.31],.6+.3*w,1,0);sprite(m.x-.08,m.h+(.98+.05*w)*s,m.y+.04,.05*big,[.56,.82,.31],.6,1,0)}
     if(act===5&&near){const sn=Math.sin(m.yaw),cs=Math.cos(m.yaw),X=m.x+cs*.143*s+sn*.62*s,Z=m.y-sn*.143*s+cs*.62*s,x2=X+sn*.16,z2=Z+cs*.16,r=C.r,w=.006*Math.max(1,18/z);strip([X-r[0]*w,m.h+.62*s,Z-r[2]*w],[X+r[0]*w,m.h+.62*s,Z+r[2]*w],[x2-r[0]*w,WL,z2-r[2]*w],[x2+r[0]*w,WL,z2+r[2]*w],[1,1,1],.7)}
@@ -643,10 +643,11 @@ function gather(rdt,na){
   const ps=A.particles;for(let k=ps.length-1;k>=0;k--){const p=ps[k];p.life-=rdt;if(p.life<=0){ps.splice(k,1);continue}
     if(p.h===undefined){p.h=walkY(p.x,p.y)+.3;p.vh=-p.vy+(p.g?2:0);p.vz=p.g?rnd(-5,5)*.7:rnd(-.5,.5);p.vx*=p.g?.7:1}
     p.x+=p.vx*rdt;p.y+=p.vz*rdt;p.h+=p.vh*rdt;if(p.g){p.vh-=9*rdt;const g=walkY(p.x,p.y)+.05;if(p.h<g){p.h=g;p.vh*=-.35;p.vx*=.6;p.vz*=.6}}
-    const a=Math.min(1,p.life/p.max*1.5);sprite(p.x,p.h,p.y,p.r*(p.grow?p.grow+(1-p.life/p.max)*2.4:1.25)*Math.max(1,12/z),col(p.col),a*(p.al||1),p.soft?0:1,p.col==='#ffe27a'?.8:0)}
+    const a=Math.min(1,p.life/p.max*1.5);sprite(p.x,p.h,p.y,p.r*(p.grow?p.grow+(1-p.life/p.max)*2.4:1.25)*Math.max(1,12/z),col(p.col),a*(p.al||1),p.soft?0:1,p.glow||(p.col==='#ffe27a'?.8:0))}
   // god rain clouds
   for(const c of A.clouds){const a=clamp(Math.min(c.t/1.5,(10-c.t+.3)/1.5),0,1),h=5.2;for(let k=0;k<9;k++){const q=hash(k+7),an=k*2.39,rr=c.r*.62*Math.sqrt(k/9);const s=c.r*(.34+q*.16)*(.5+.5*a);put(ghosts,'puff',c.x+Math.cos(an)*rr,h+q*.7+Math.sin(T*.8+k)*.08,c.y+Math.sin(an)*rr,an,s,s*.55,s,0,[.80,.84,.92],.93*a)}}
   skyThings(rdt,T,night,lod);
+  borderland(T,night,lod,vis);
   // jumping fish leave rings
   if(near){const x0=Math.max(0,(cam.x-R)|0),x1=Math.min(W,cam.x+R),y0=Math.max(0,(cam.y-R)|0),y1=Math.min(H,cam.y+R);for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const i=y*W+x;if(ter[i]!==WA)continue;const q=hash(i);if(q<=.93||A.fish[i]<2)continue;const ph=(T*.7+q*90)%5;if(ph<1.2){const s=.08+ph*.3;put(ghosts,'ring',x+.5,WL+.035,y+.5,0,s,1,s,0,[.92,.97,1],.6*(1.2-ph)/1.2)}}}
   // paths to water
@@ -696,6 +697,17 @@ function pull(m,k,x,y,d){let q=m[k];if(!q||Math.hypot(q.x-x,q.y-y)>d+3)q=m[k]={x
 function cargo(g,x,h,y,yaw,s,dz){const n=CARGO[g];if(!n)return;const sn=Math.sin(yaw),cs=Math.cos(yaw),at=(a,b,c,r,k)=>put(lists,n,x+(a*cs+b*sn)*s,h+c*s,y+(b*cs-a*sn)*s,yaw+r,k*s,k*s,k*s,0,ONE,1);
   if(g==='food'){at(0,dz+.14,0,.2,1);at(0,dz-.16,0,2,.95)}else if(g==='wood'){for(let k=0;k<5;k++)at(k<3?(k-1)*.12:(k-3.5)*.12,dz,k<3?0:.1,1.571,1.3)}
   else if(g==='stone'){at(-.08,dz+.15,0,0,.75);at(.09,dz-.02,0,1,.7);at(-.05,dz-.18,0,2,.7)}else{at(-.1,dz+.17,0,0,1);at(.1,dz+.08,0,1,1);at(-.09,dz-.09,0,2,1);at(.08,dz-.19,0,3,1)}}
+function marcher(p,m,big,q,rdt,T){ // on the way to the border: every third one carries the flag
+  const s=big*1.05,g=p.trip,r=A.borders.byKey(g.tie);m.mule=m.cart=null;
+  if(g.st==='stay'&&r&&r.g)turn(m,Math.atan2(r.g.s%W+.5-m.x,((r.g.s/W)|0)+.5-m.y),rdt,8);
+  if(A.ter[clamp(m.y|0,0,H-1)*W+clamp(m.x|0,0,W-1)]===WA)put(lists,'tboat',m.x,WL+.02+Math.sin(T*1.8+p.id)*.025,m.y,m.yaw,s*1.1,s*1.1,s*1.1,0,q,1);
+  if(g.n%3===0){const cs=Math.cos(m.yaw),sn=Math.sin(m.yaw);put(lists,'flag',m.x-cs*.17*s,m.h+.06,m.y+sn*.17*s,m.yaw+1.57,s*1.05,s*1.05,s*1.05,0,q,1)}
+}
+function borderland(T,night,lod,vis){ // flags along a shared border, and a fire where two countries meet
+  if(!S.lands||S.lands.length<2||S.showLands===false)return;
+  if(cam.z>=7)for(const p of A.borders.posts()){const x=p.i%W+.5,y=((p.i/W)|0)+.5;if(!vis(x,y))continue;const L=S.lands.find(q=>q.id===p.l);if(!L)continue;add('flag',x,y,hash(p.i)*.6,1.15*lod,0,col(L.col))}
+  for(const r of A.borders.spots()){const x=r.spot%W+.5,y=((r.spot/W)|0)+.5;if(!(r.g||r.st==='feud')||!vis(x,y))continue;add('camp',x,y,0,lod*.8);add('flame',x,y,0,.36*lod,r.spot,ONE,.05);sprite(x,gy(x,y)+.3,y,(.9+.06*Math.sin(T*9))*lod,[1,.55,.2],.2+.6*night,0,1);if(cam.z>=9&&!A.paused&&Math.random()<.04)smoke(x,y,.6,.3)}
+}
 function trader(p,m,big,q,rdt,T){
   const s=big*1.05,g=p.trip.amt?p.trip.good:'';
   if(A.ter[clamp(m.y|0,0,H-1)*W+clamp(m.x|0,0,W-1)]===WA){const h=WL+.02+Math.sin(T*1.8+p.id)*.025;put(lists,'tboat',m.x,h,m.y,m.yaw,s*1.1,s*1.1,s*1.1,0,q,1);cargo(g,m.x,h+.1*s,m.y,m.yaw,s*.9,-.3);m.mule=m.cart=null;return}
@@ -849,13 +861,15 @@ function overlay(rdt,na){
     if(cap){ctx.fillStyle='#ffd84a';ctx.beginPath();const a=X+6,b=Y+5;ctx.moveTo(a,b+9);ctx.lineTo(a-1,b+1);ctx.lineTo(a+3,b+4.5);ctx.lineTo(a+6,b);ctx.lineTo(a+9,b+4.5);ctx.lineTo(a+13,b+1);ctx.lineTo(a+12,b+9);ctx.fill()}
     ctx.fillStyle='#fff';ctx.fillText(t.name,p[0]+e/2,Y+14.5);
     if(A.WF[t.c]===Infinity)A.drawDropScreen(X+w+10,Y+10,Math.max(7,Math.min(12,z*.35)),'#ff6b5b',true);if(t.bulb>0)A.drawBulb(X-12,Y+10,9)}
+  if(S.showLands!==false)for(const r of A.borders.spots()){const x=r.spot%W+.5,y=((r.spot/W)|0)+.5,p=project(x,gy(x,y)+1.9*clamp(9/z,1,1.7),y);if(!p||p[0]<-20||p[0]>CWp+20||p[1]<-20||p[1]>CHp+20)continue;
+    A.drawTieMark(p[0],p[1]-14,r.g&&r.g.k==='meet'?'':r.st,z<7?.85:1);labelBox.push({x:p[0]-15,y:p[1]-29,w:30,h:30,tie:r})}
   if(S.flash>0){ctx.fillStyle=`rgba(255,255,240,${S.flash})`;ctx.fillRect(0,0,CWp,CHp);S.flash=Math.max(0,S.flash-rdt*2.2)}
 }
 function tap(sx,sy){ // what is under a finger: {person} or {town} or null
-  const onLabel=m=>labelBox.find(q=>sx>=q.x-m&&sx<=q.x+q.w+m&&sy>=q.y-m*1.6&&sy<=q.y+q.h+m);let lab=onLabel(0);if(lab)return{town:lab.t};
+  const onLabel=m=>labelBox.find(q=>sx>=q.x-m&&sx<=q.x+q.w+m&&sy>=q.y-m*1.6&&sy<=q.y+q.h+m);let lab=onLabel(0);if(lab)return lab.tie?{tie:lab.tie}:{town:lab.t};
   const pr=cam.z<6?Math.max(8,cam.z*3):Math.max(26,cam.z*.5),vr=Math.max(30,cam.z*.9);let best=null,bd=pr;
   for(const p of A.people){if(p.act==='sleep'&&p.inHouse)continue;const m=seen.get(p.id);if(!m)continue;const q=project(m.x,m.h+.35,m.y);if(!q)continue;let d=Math.hypot(q[0]-sx,q[1]-sy);if(p.trip&&m.cart)for(const e of[m.mule,m.cart]){const c=project(e.x,walkY(e.x,e.y)+.3,e.y);if(c)d=Math.min(d,Math.hypot(c[0]-sx,c[1]-sy))}if(d<bd&&!hidden(m.x,m.h+.5,m.y)){bd=d;best=p}}
-  lab=bd>14&&onLabel(7);if(lab)return{town:lab.t};
+  lab=bd>14&&onLabel(7);if(lab)return lab.tie?{tie:lab.tie}:{town:lab.t};
   let vt=null,vd=vr;for(const t of A.towns){const x=t.c%W+.5,y=((t.c/W)|0)+.5,q=project(x,gy(x,y)+.3,y);if(!q)continue;const d=Math.hypot(q[0]-sx,q[1]-sy);if(d<vd&&!hidden(x,gy(x,y)+.8,y)){vd=d;vt=t}}
   if(best&&(!vt||bd<=vd))return{person:best};if(vt)return{town:vt};return null;
 }

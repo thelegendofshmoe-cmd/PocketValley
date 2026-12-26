@@ -10,6 +10,7 @@ Open `index.html` in a browser. It's four files, kept in the same folder, with n
 - `game.js`: the simulation, controls and saving
 - `view3d.js`: the 3D view
 - `powers.js`: the big powers (aliens, dragon, twister, volcano, falling star, spring)
+- `borders.js`: what neighboring countries think of each other (messengers, alliances, quarrels, joining)
 - `move.js`: moving a world to another device by copy and paste
 
 Your world is saved in the browser as you play. Worlds saved by older versions still open and get new land on every side.
@@ -32,6 +33,7 @@ Your world is saved in the browser as you play. Worlds saved by older versions s
 - Villagers invent ideas when they struggle: wells, bridges, roads, farming, warm clothes, granaries, fishing boats, palisades against wolves, temples and more.
 - Villages grow into towns and then cities, with markets, halls and stone walls. Strong cities found countries with a capital, borders and a flag.
 - Once there are two countries, their towns send traders with a mule and cart, or a boat, to swap food, wood, stone and jugs of water. Places running short get help, and steady trade speeds up building and new ideas.
+- Countries that touch send people to meet at the border. They may become allies and trade more, or fall out over a piece of land and face each other across it, which can shift the border. Nobody gets hurt, and they make peace in the end. Close allies can join into one country. The Places list shows how neighbors get along and lets you bring them closer, stir up trouble or join them.
 - People pair up, have children who take after them, and carry family names. Each person has a trait or two, like brave, lazy or quick.
 - Surprise events come along now and then: good harvests, sickness, wolf packs, wandering families, storms, cold snaps, a falling star or a lone saucer. You can turn them off on the World sheet.
 - The big powers play out on the map. Aliens beam people up and bring most of them home with new ideas, a dragon burns houses until spears drive it off, a volcano leaves a mountain and good soil, and a fallen star leaves iron.

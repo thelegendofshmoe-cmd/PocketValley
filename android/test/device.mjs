@@ -31,6 +31,9 @@ async function tap(sel){ // a real touch on the screen, where the page says the 
 function offset(){ // where the page starts on the screen, below the status bar
   const m=/android\.webkit\.WebView\{[^}]*? (\d+),(\d+)-\d+,\d+/.exec(sh(`dumpsys activity ${PKG}/.MainActivity`));
   if(!m)throw Error('cannot see where the page is');return [+m[1],+m[2]]}
+// what the page itself saw of the last taps, and how long one drawn frame takes
+const listen=()=>js(`if(!window.seen){window.seen=[];for(const t of ['pointerdown','pointerup','pointercancel','contextmenu','click'])addEventListener(t,e=>{seen.push(t+' '+Math.round(performance.now()-e.timeStamp)+'ms late on '+(e.target.id||e.target.dataset?.s||e.target.tagName));if(seen.length>12)seen.shift()},true)}`);
+const frameMs=()=>js('new Promise(r=>{let n=0,t=performance.now();const f=()=>{n++;const d=performance.now()-t;d<4000?requestAnimationFrame(f):r(Math.round(d/n))};requestAnimationFrame(f)})');
 const start=()=>{sh(`am start -W -n ${PKG}/.MainActivity`)},key=k=>{sh(`input keyevent ${k}`)};
 const day=()=>js('__pv.S.day*24+__pv.S.time');
 // a phone drawn in software answers taps late, so checks wait for things to happen
@@ -45,7 +48,8 @@ ok('draws in 3D',await js('__pv.in3()'),await js('navigator.userAgent.match(/Chr
 ok('has its own font',await js('document.fonts.load("600 16px Fredoka").then(f=>f.length>0&&f[0].status==="loaded")'));
 ok('offers to bring a world',await js('!!document.querySelector("#mvS [data-mv=bring]")'));
 
-await tap('#scen [data-s=valley]');ok('a world starts',await soon('__pv.people.length>0&&document.getElementById("start").style.display==="none"'));
+await listen();console.log('info: one frame on the start screen takes',await frameMs(),'ms');
+await tap('#scen [data-s=valley]');await wait(3000);console.log('info: the page saw',await js('seen.join(", ")')||'nothing');ok('a world starts',await soon('__pv.people.length>0&&document.getElementById("start").style.display==="none"'));
 const t0=await day();ok('time moves',await until(async()=>await day()>t0));shot('2-valley');
 await js('window.samepage=1');
 

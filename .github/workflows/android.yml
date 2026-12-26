@@ -1,5 +1,5 @@
 # Builds the Android app, tries it on emulated phones, and signs it when the SIGNING_PHRASE secret is there.
-# The finished app is on the run's page as "Pocket-Valley-app".
+# The finished app lands on the android-builds branch as Pocket-Valley.apk.
 name: Android app
 on:
   push:
@@ -78,3 +78,26 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: "phone-shots-${{ matrix.api }}", path: shots/}
+  # Leaves the finished app and the test pictures on the android-builds branch, which only ever holds the newest run.
+  keep:
+    needs: [build, web, try]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {path: got}
+      - env:
+          TOKEN: ${{ github.token }}
+        run: |
+          mkdir keep; cd keep; git init -q -b android-builds
+          if [ -d ../got/Pocket-Valley-app ]; then cp ../got/Pocket-Valley-app/* .; fi
+          for d in ../got/*-shots*; do n=$(basename "$d"); mkdir -p "shots/$n"
+            for f in "$d"/*.png; do [ -e "$f" ] && convert "$f" -resize 50% -quality 85 "shots/$n/$(basename "$f" .png).jpg"; done
+            if [ -e "$d/logcat.txt" ]; then grep -E "AndroidRuntime|pocketvalley|chromium" "$d/logcat.txt" | tail -300 >"shots/$n/log.txt" || true; fi
+          done
+          echo "Built by the Android app workflow from ${{ github.ref_name }} at ${{ github.sha }}." >README.md
+          git add -A; git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "App and test pictures from ${{ github.sha }}"
+          git push -qf "https://x-access-token:$TOKEN@github.com/${{ github.repository }}.git" android-builds

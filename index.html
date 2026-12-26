@@ -67,7 +67,7 @@ svg{width:22px;height:22px;flex:none}
 .bar span{width:58px;color:var(--dim)}
 .row{display:flex;gap:6px;margin-top:8px}
 #sheet{position:absolute;left:0;right:0;bottom:0;max-height:78%;background:var(--panel);border-radius:18px 18px 0 0;z-index:6;display:none;flex-direction:column;box-shadow:0 -6px 20px rgba(0,0,0,.35)}
-#sheet.open{display:flex}
+#sheet.open{display:flex;z-index:11}
 #tabs{display:flex;gap:6px;padding:8px}
 #tabs button{flex:1}
 #tabs #shClose{flex:none}
@@ -110,13 +110,25 @@ input[type=range]{width:100%;accent-color:var(--acc);height:32px}
 p{margin:6px 0;font-size:15px}
 #mvS{margin-top:10px}
 #mvBox{flex-basis:100%;height:84px;font:13px/1.3 monospace;color:var(--ink);background:#0e211d;border:2px solid var(--panel2);border-radius:12px;padding:8px;resize:none;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;touch-action:pan-y}
-#start{position:absolute;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;background:rgba(10,24,21,.72);padding:16px}
-#start .card{background:var(--panel);border-radius:20px;padding:18px;width:min(520px,100%);max-height:100%;overflow-y:auto;touch-action:pan-y}
-#start h1{margin:0 0 4px;font-size:36px;line-height:1.05;font-weight:600}
-#start p{color:var(--dim)}
-#start .grid button{min-height:64px;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px}
-#start .grid small{display:block;font-size:13px;color:var(--dim)}
-#start .grid button.on small{color:#4a3208}
+#start{position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;padding:0;max-width:400px;margin:0 auto;width:100%;overflow-x:hidden}
+#start::before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,12,10,.7) 0%,rgba(5,12,10,.35) 40%,rgba(5,12,10,.55) 70%,rgba(5,12,10,.85) 100%);z-index:-1;pointer-events:none}
+#start h1{margin:0 0 6px;font-size:44px;line-height:1.05;font-weight:700;color:#ffb547;text-shadow:0 2px 0 #8a6210,0 3px 6px rgba(0,0,0,.6),0 0 40px rgba(255,181,71,.2);letter-spacing:.02em;text-align:center;padding-top:clamp(20vh,80px,28%)}
+#start .subtitle{font-size:14px;color:var(--dim);text-align:center;margin-bottom:18px;letter-spacing:.08em;text-transform:uppercase}
+.btn-stack{display:flex;flex-direction:column;gap:8px;width:100%;max-width:360px;padding:0 16px 24px}
+.big-btn{width:100%;justify-content:center;padding:14px 16px;font-size:19px;font-weight:600;border-radius:14px;background:linear-gradient(180deg,var(--panel) 0%,var(--panel2) 100%);box-shadow:0 3px 12px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.06);transition:background .15s,box-shadow .15s;position:relative}
+.big-btn:hover{background:linear-gradient(180deg,var(--panel2) 0%,#356359 100%);box-shadow:0 4px 16px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.08)}
+.big-btn:active{transform:scale(.97);box-shadow:0 1px 6px rgba(0,0,0,.2)}
+.big-btn.continue{border-left:4px solid var(--good)}
+.big-btn.new-world{border-left:4px solid var(--acc)}
+#titleBtns.hidden{display:none}
+.world-picker{display:flex;flex-direction:column;align-items:center;gap:10px;width:100%;max-width:360px;padding:24px 16px 24px}
+.world-picker h2{margin:0 0 4px;font-size:28px;color:#ffb547;text-shadow:0 2px 0 #8a6210,0 3px 6px rgba(0,0,0,.6);letter-spacing:.02em}
+.world-picker .grid{width:100%;display:grid;gap:8px}
+.world-picker .grid button{min-height:64px;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;background:linear-gradient(180deg,var(--panel) 0%,var(--panel2) 100%);border-radius:12px;padding:8px 12px;font-size:15px;text-align:left;border-left:4px solid var(--dim)}
+.world-picker .grid button.on{border-left-color:var(--acc)}
+.world-picker .grid button small{display:block;font-size:13px;color:var(--dim)}
+.world-picker .grid button.on small{color:#4a3208}
+.back-btn{background:var(--panel2);font-size:17px;margin-top:6px;border-left:none}
 @media(prefers-reduced-motion:reduce){.toast{animation:none}}
 </style>
 </head>
@@ -145,13 +157,22 @@ p{margin:6px 0;font-size:15px}
       <div id="tabs"><button data-tab="world">World</button><button data-tab="towns">Places</button><button data-tab="hist">History</button><button data-tab="help">How to</button><button id="shClose" aria-label="Close"></button></div>
       <div id="shBody"></div>
     </div>
-    <div id="start"><div class="card">
+    <div id="start">
       <h1>Pocket Valley</h1>
-      <p>Shape a little world and watch its people figure it out. Paint mountains, rivers and forests, change the weather, add deer and wolves, then speed up time and see villages grow into cities and countries.</p>
-      <div class="grid" id="scen"></div>
-      <div class="row" id="contRow"></div>
-      <div class="seg" id="mvS"></div>
-    </div></div>
+      <!-- Title screen buttons -->
+      <div class="btn-stack" id="titleBtns">
+        <button class="big-btn continue" id="btnContinue">Continue</button>
+        <button class="big-btn new-world" id="btnNewWorld">New World</button>
+        <button class="big-btn" id="btnBringWorld">Bring a World Here</button>
+        <button class="big-btn" id="btnHowToPlay">How to Play</button>
+      </div>
+      <!-- Second screen: world picker -->
+      <div class="world-picker" id="worldPicker" style="display:none">
+        <h2>Pick a World</h2>
+        <div class="grid" id="scen"></div>
+        <button class="big-btn back-btn" id="btnBack">← Back</button>
+      </div>
+    </div>
   </div>
   <div id="tray" role="toolbar" aria-label="Tools"></div>
   <nav id="tools"></nav>

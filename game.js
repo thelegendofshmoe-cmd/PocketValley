@@ -2447,18 +2447,42 @@ async function unsqueeze(s){return s.startsWith('PV1:')?new TextDecoder().decode
 // ---------- start screen ----------
 let started=false;
 const M=globalThis.PVMove?PVMove({serialize,deserialize,started:()=>started,hasWorld:()=>started||!!loadSaved(),
-  opened(){UNDO.length=0;stroke=null;started=true;$('start').style.display='none';selectPerson(null);closeSheet();buildTools();updTop();save();if(V)orbitHint()}}):null; // move.js
+  opened(){UNDO.length=0;stroke=null;started=true;$('start').style.display='none';document.getElementById('tools').style.display='';document.getElementById('tray').style.display='';selectPerson(null);closeSheet();buildTools();updTop();save();if(V)orbitHint()}}):null; // move.js
 function showStart(){
   $('start').style.display='flex';
+  $('top').style.display='none';
+  // show title buttons, hide world picker
+  $('titleBtns').classList.remove('hidden');
+  $('worldPicker').style.display='none';
+  // build the world picker grid (inside worldPicker)
   $('scen').innerHTML=SCEN.map(s=>`<button data-s="${s[0]}">${s[1]}<small>${s[2]}</small></button>`).join('');
-  for(const b of $('scen').querySelectorAll('button'))b.onclick=()=>{$('start').style.display='none';started=true;startScenario(b.dataset.s)};
-  const sv=loadSaved();if(M)M.draw($('mvS'));
-  if(sv)$('contRow').innerHTML='<button id="cont" class="on">Continue my world</button>';
-  if(sv)$('cont').onclick=()=>{
-    // keep one untouched copy of a world from before the map grew
+  for(const b of $('scen').querySelectorAll('button'))b.onclick=()=>{$('start').style.display='none';document.getElementById('tools').style.display='';document.getElementById('tray').style.display='';started=true;startScenario(b.dataset.s)};
+  // show/hide Continue button based on saved world
+  const sv=loadSaved();
+  if(sv)$('btnContinue').style.display='flex';
+  else $('btnContinue').style.display='none';
+  // wire Continue: load saved world
+  if(sv){$('btnContinue').onclick=()=>{
     if(sv.v===1||sv.w!==W)try{localStorage.setItem(KEY+(sv.v===1?'-before-cities':'-before-bigger'),JSON.stringify(sv))}catch(_){}
     if(deserialize(sv)){
-    $('start').style.display='none';started=true;updTop();if(V)orbitHint()}else $('contRow').innerHTML='<p>That save could not be opened. Pick a new world.</p>'};
+      $('start').style.display='none';document.getElementById('tools').style.display='';document.getElementById('tray').style.display='';started=true;updTop();if(V)orbitHint()}else {
+        $('btnContinue').textContent='Save corrupted — pick New World';$('btnContinue').onclick=null;
+      }
+  }};
+  // wire New World: show second screen (world picker), hide title buttons
+  $('btnNewWorld').onclick=()=>{
+    $('titleBtns').classList.add('hidden');
+    $('worldPicker').style.display='flex';
+  };
+  // wire Bring a World Here
+  $('btnBringWorld').onclick=()=>{if(M)M.draw($('mvS'))};
+  // wire How to Play
+  $('btnHowToPlay').onclick=()=>{openSheet('help')};
+  // wire Back button
+  $('btnBack').onclick=()=>{
+    $('worldPicker').style.display='none';
+    $('titleBtns').classList.remove('hidden');
+  };
 }
 
 // ---------- loop ----------
@@ -2493,7 +2517,9 @@ buildTools();updTop();
 genWall(12345);cam.x=OX+56;cam.y=OY+40;cam.z=Math.max(7,Math.min(CW/48,CH/40));
 const hot=globalThis.claude&&globalThis.claude.hot;
 function boot(data){
-  if(data&&data.world&&deserialize(data.world)){started=true;$('start').style.display='none';updTop()}
+  document.getElementById('tools').style.display='none';
+  document.getElementById('tray').style.display='none';
+  if(data&&data.world&&deserialize(data.world)){document.getElementById('tools').style.display='';document.getElementById('tray').style.display='';started=true;$('start').style.display='none';$('top').style.display='';updTop()}
   else showStart();
   hot&&hot.snapshot&&hot.snapshot(()=>started?{world:serialize()}:{});
   requestAnimationFrame(frame);

@@ -57,7 +57,7 @@ ok('has its own font',await js('document.fonts.load("600 16px Fredoka").then(f=>
 ok('offers to bring a world',await js('!!document.querySelector("#mvS [data-mv=bring]")'));
 
 await listen();await draw(true);console.log('info: one frame on the start screen takes',await frameMs(),'ms');await draw(false);await wait(1500);console.log('info: and without drawing',await frameMs(),'ms');
-await tap('#scen [data-s=valley]');await wait(3000);console.log('info: the page saw',await js('seen.join(", ")')||'nothing');ok('a world starts',await soon('__pv.people.length>0&&document.getElementById("start").style.display==="none"'));
+await tap('#ttNew');await soon('!document.getElementById("newW").hidden');await tap('#scen [data-s=valley]');await wait(3000);console.log('info: the page saw',await js('seen.join(", ")')||'nothing');ok('a world starts',await soon('__pv.people.length>0&&document.getElementById("start").style.display==="none"'));
 const t0=await day();ok('time moves',await until(async()=>await day()>t0));await pic('2-valley',8000);
 await js('window.samepage=1');
 

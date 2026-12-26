@@ -33,6 +33,8 @@ function offset(){ // where the page starts on the screen, below the status bar
   if(!m)throw Error('cannot see where the page is');return [+m[1],+m[2]]}
 const start=()=>{sh(`am start -W -n ${PKG}/.MainActivity`)},key=k=>{sh(`input keyevent ${k}`)};
 const day=()=>js('__pv.S.day*24+__pv.S.time');
+// a phone drawn in software answers taps late, so checks wait for things to happen
+const soon=e=>until(()=>js(e),25000),away=()=>until(()=>!front(),25000);
 
 adb('install','-r',v1);sh('logcat -c');
 ok('asks for no permissions',!/android\.permission\.INTERNET/.test(sh(`dumpsys package ${PKG}`)));
@@ -43,26 +45,26 @@ ok('draws in 3D',await js('__pv.in3()'),await js('navigator.userAgent.match(/Chr
 ok('has its own font',await js('document.fonts.load("600 16px Fredoka").then(f=>f.length>0&&f[0].status==="loaded")'));
 ok('offers to bring a world',await js('!!document.querySelector("#mvS [data-mv=bring]")'));
 
-await tap('#scen [data-s=valley]');ok('a world starts',await js('__pv.people.length>0&&document.getElementById("start").style.display==="none"'));
-const t0=await day();await wait(5000);ok('time moves',await day()>t0);shot('2-valley');
+await tap('#scen [data-s=valley]');ok('a world starts',await soon('__pv.people.length>0&&document.getElementById("start").style.display==="none"'));
+const t0=await day();ok('time moves',await until(async()=>await day()>t0));shot('2-valley');
 await js('window.samepage=1');
 
-await tap('#bMenu');ok('World sheet opens',await js('document.getElementById("sheet").classList.contains("open")'));shot('3-world-sheet');
-key(4);await wait(900);ok('back closes the sheet',!await js('document.getElementById("sheet").classList.contains("open")')&&front());
-await tap('[data-cat=land]');ok('tool row opens',await js('document.getElementById("tray").classList.contains("open")'));key(4);await wait(900);ok('back closes the tool row',!await js('document.getElementById("tray").classList.contains("open")')&&front());
-key(4);await wait(2500);ok('back then leaves the game',!front());
-let w=world();ok('leaving saves the world',w&&w.people.length>0,w?JSON.stringify(w).length+' bytes':'');
-start();await wait(2000);ok('coming back carries on where it was',front()&&await js('window.samepage===1&&document.getElementById("start").style.display==="none"'));
+await tap('#bMenu');ok('World sheet opens',await soon('document.getElementById("sheet").classList.contains("open")'));shot('3-world-sheet');
+key(4);ok('back closes the sheet',await soon('!document.getElementById("sheet").classList.contains("open")')&&front());
+await tap('[data-cat=land]');ok('tool row opens',await soon('document.getElementById("tray").classList.contains("open")'));key(4);ok('back closes the tool row',await soon('!document.getElementById("tray").classList.contains("open")')&&front());
+key(4);ok('back then leaves the game',await away());
+let w=await until(world);ok('leaving saves the world',w&&w.people.length>0,w?JSON.stringify(w).length+' bytes':'');
+start();ok('coming back carries on where it was',await soon('window.samepage===1&&document.getElementById("start").style.display==="none"'));
 
-sh('settings put system accelerometer_rotation 0');sh('settings put system user_rotation 1');await wait(3500);shot('4-sideways');
+sh('settings put system accelerometer_rotation 0');sh('settings put system user_rotation 1');await soon('innerWidth>innerHeight');await wait(2500);shot('4-sideways');
 ok('turns sideways without restarting',await js('innerWidth>innerHeight&&window.samepage===1'),await js('innerWidth+"x"+innerHeight'));
 ok('everything still fits',await js('[...document.querySelectorAll("#top button,#tools button")].every(b=>{const r=b.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&r.top>=0&&r.bottom<=innerHeight+1})'));
-sh('settings put system user_rotation 0');await wait(3000);shot('5-upright');
+sh('settings put system user_rotation 0');await soon('innerWidth<innerHeight');await wait(2500);shot('5-upright');
 ok('and turns back',await js('innerWidth<innerHeight&&window.samepage===1'));
 
 // stopped by Android while it was in the background
-key(3);await wait(2500);w=world();sh(`am force-stop ${PKG}`);await wait(800);start();await look();await wait(2500);
-await tap('#cont');const p1=await js('__pv.people.length'),d1=await day();
+key(3);await wait(2500);w=world();sh(`am force-stop ${PKG}`);await wait(800);start();await look();await soon('!!document.querySelector("#cont")');
+await tap('#cont');await soon('document.getElementById("start").style.display==="none"');const p1=await js('__pv.people.length'),d1=await day();
 ok('Continue brings the world back',p1===w.people.length&&Math.abs(d1-(w.S.day*24+w.S.time))<8,`${p1} people`);
 // killed while playing: at most the last 20 seconds or so are lost
 await wait(24000);sh(`am force-stop ${PKG}`);await wait(500);ok('a sudden stop leaves a whole save',!!world()?.people.length&&world().S.day*24+world().S.time>=d1-1);
@@ -72,18 +74,18 @@ start();await look();await wait(1500);
 const old=zlib.gunzipSync(fs.readFileSync(new URL('./old-world.json.gz',import.meta.url)));const code='PV1:'+zlib.gzipSync(old).toString('base64');
 await js('window.code=""');for(let i=0;i<code.length;i+=50000)await js(`void(window.code+=${JSON.stringify(code.slice(i,i+50000))})`);
 ok('clipboard takes a world',await js('PVApp.copy(window.code)'),code.length+' characters');
-await tap('#mvS [data-mv=bring]');await wait(1500);ok('asks before replacing',await js('!!document.querySelector("[data-mv=go]")'),await js('document.querySelector("#mvS p").textContent'));shot('6-bring');
-await tap('[data-mv=go]');await wait(2500);const want=JSON.parse(old);
-ok('the web world opens',await js('__pv.people.length')>=want.people.length-3&&await js('__pv.S.day')>=want.S.day,`${want.people.length} people, day ${want.S.day+1}`);await wait(5000);shot('7-brought-world');
+await tap('#mvS [data-mv=bring]');ok('asks before replacing',await soon('!!document.querySelector("[data-mv=go]")'),await js('document.querySelector("#mvS p").textContent'));shot('6-bring');
+await tap('[data-mv=go]');const want=JSON.parse(old);
+ok('the web world opens',await soon(`__pv.S.day>=${want.S.day}&&__pv.people.length>=${want.people.length-3}`),`${want.people.length} people, day ${want.S.day+1}`);await wait(5000);shot('7-brought-world');
 await js('__pvSave()');await wait(1500);ok('and is saved in the app',world()?.S.day>=want.S.day);
-await tap('#bMenu');await tap('#mvW [data-mv=copy]');await wait(1500);ok('copies a world out',await js('PVApp.paste().startsWith("PV1:")&&PVApp.paste().length>50000'));
+await tap('#bMenu');await soon('!!document.querySelector("#mvW [data-mv=copy]")');await tap('#mvW [data-mv=copy]');ok('copies a world out',await until(()=>js('/is copied/.test(document.querySelector("#mvW").textContent)'),25000)&&await js('PVApp.paste().startsWith("PV1:")&&PVApp.paste().length>50000'));
 ok('  and it reads back',await js('__pv.M.readCode(PVApp.paste()).then(d=>d.people.length===__pv.people.length)'));key(4);key(4);
 // frame time on a software-drawn emulator says little about a phone, so this is only noted
 console.log('info: frames in 5 s',await js('new Promise(r=>{let n=0,t=performance.now();const f=()=>{n++;performance.now()-t<5000?requestAnimationFrame(f):r(n)};f()})'));
 
 // a newer version over the old one
 key(3);await wait(2500);const b=world();adb('install','-r',v2);await wait(1000);ok('updates over the old version',/versionCode=2\b/.test(sh(`dumpsys package ${PKG}`)));
-start();await look();await wait(2000);await tap('#cont');ok('and the world is still there',await js('__pv.people.length')===b.people.length&&await js('__pv.S.day')>=b.S.day,`${b.people.length} people`);
+start();await look();await soon('!!document.querySelector("#cont")');await tap('#cont');await soon('document.getElementById("start").style.display==="none"');ok('and the world is still there',await js('__pv.people.length')===b.people.length&&await js('__pv.S.day')>=b.S.day,`${b.people.length} people`);
 ok('no errors in the page',!errs.length,errs.slice(0,3).join(' | '));
 ok('no crash',!/FATAL EXCEPTION|ANR in com\.pocketvalley/.test(sh('logcat -d')));
 console.log(bad?`${bad} failed`:'all passed');process.exit(bad?1:0);

@@ -16,6 +16,8 @@ mkdir -p "$w/assets/www/fonts" "$w/classes" "$w/dex"
 cp "$game"/*.html "$game"/*.js "$w/assets/www/"
 cp "$here"/fonts/* "$w/assets/www/fonts/"
 sed -i -e '/<link rel="preconnect"/d' -e 's#<link href="https://fonts.googleapis.com[^>]*>#<link rel="stylesheet" href="fonts/fonts.css">#' "$w/assets/www/index.html"
+# phones that never updated their WebView don't know the short way to say this
+sed -i 's/inset:0;/top:0;right:0;bottom:0;left:0;/g' "$w"/assets/www/*.html
 grep -q 'fonts/fonts.css' "$w/assets/www/index.html" || { echo "index.html: the font link has changed, so it wasn't swapped"; exit 1; }
 if grep -nE '(src|href)="(https?:)?//' "$w"/assets/www/*.html; then echo "The page loads something from the web, which the app can't do"; exit 1; fi
 

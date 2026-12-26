@@ -30,7 +30,7 @@ let state=null; // what the panel shows: {text, box, ro, world}
 function draw(el){
   if(!el)return;
   const m=state||{},show=s=>{state=s;draw(el)};
-  el.innerHTML=`${G.started()?'<button data-mv="copy">Copy my world</button>':''}<button data-mv="bring">Bring a world here</button>
+  el.innerHTML=`${G.started()?'<button data-mv="copy">Copy my world</button>':''}<button data-mv="bring">${G.started()?'Bring a world here':'Bring a World Here'}</button>
     ${m.text?`<p style="flex-basis:100%">${esc(m.text)}</p>`:''}
     ${m.box!==undefined?`<textarea id="mvBox" aria-label="World code" ${m.ro?'readonly':'placeholder="Paste your world here"'}></textarea>`:''}
     ${m.world?'<button data-mv="go" class="on">Open this world</button><button data-mv="no">Cancel</button>':''}`;

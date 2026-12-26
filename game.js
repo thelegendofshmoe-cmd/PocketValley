@@ -2289,7 +2289,10 @@ function renderSheet(){
   }else if(sheetTab==='hist'){
     const html=historyHtml();if(html!==lastTownsHtml){lastTownsHtml=html;B.innerHTML=html}
   }else{
-    B.innerHTML=`<h4>Watching</h4><p>Villagers get thirsty, hungry, tired and cold, and decide for themselves what to do about it. Tap a villager to see what they are thinking and follow them. The dashed line from each village shows the way its people walk to water.</p>
+    B.innerHTML=howTo();
+  }
+}
+const howTo=()=>`<h4>Watching</h4><p>Villagers get thirsty, hungry, tired and cold, and decide for themselves what to do about it. Tap a villager to see what they are thinking and follow them. The dashed line from each village shows the way its people walk to water.</p>
     <h4>Shaping the world</h4><p>Tap Land at the bottom, pick mountains, water, forests, hills, plains, sand or berries, and drag on the map to paint. Tap Size to change how much you paint at once: a circle on the map shows how big it is. It works for land, berries and floods. Undo takes back your last strokes. Life drops in people, deer and wolves. Tap a village to see how it is doing.</p>
     <h4>Powers</h4><p>Pick a power and tap the map. Lightning, plague, floods and earthquakes work at once. Meteor drops a falling star that leaves star iron behind. Twister wanders and throws things about. Volcano raises a mountain that pours lava, and the ash makes berries grow. Dragon circles a village and breathes fire. Aliens bring a mother ship and saucers that beam people up. Most of them come home later with new ideas. People with spears or blasting powder fight back, and a saucer they bring down teaches them something. Play has to be running to watch.</p>
     <h4>Gifts</h4><p>Pick a gift and tap a village. Rain and blessings work at once, and Spring regrows the land and heals people. Gold, Sage and Hero lift a whole country for about 12 days. A country that likes its neighbors sends people over with carts, ideas or healing, and that neighbor may pass it on. A country that has fallen out with a neighbor, or is simply bold, sends raiders instead, and a won battle can take a village. The list of places says who would help and who would invade, so you can bring two countries closer or stir up trouble first. A festival cools old quarrels.</p>
@@ -2306,8 +2309,6 @@ function renderSheet(){
     <h4>History</h4><p>The History tab charts how many people there are and keeps a timeline of births, deaths, inventions and surprises. Turn surprise events off in World.</p>
     <h4>Try this</h4><p>In Mountain wall, close the gap at the bottom of the ridge with the Mountain tool and watch what they do. Or paint a river through the middle of a village.</p>
     <h4>Time</h4><p>Use the arrows at the top to slow down or speed up time, and the pause button to freeze it. Your world is saved ${APP?'on this phone':'in this browser'} as you play.</p>`;
-  }
-}
 for(const b of $('tabs').querySelectorAll('[data-tab]'))b.onclick=()=>openSheet(b.dataset.tab);
 $('shBody').addEventListener('click',e=>{const h=e.target.closest&&e.target.closest('[data-hf]');if(h){histFilter=h.dataset.hf;lastTownsHtml='';renderSheet();return}
   const w=e.target.closest&&e.target.closest('[data-town],[data-all]');if(w){sheetFocus=w.dataset.town?+w.dataset.town:null;lastTownsHtml='';sheetPress=false;renderSheet();$('shBody').scrollTop=0;return}
@@ -2447,18 +2448,35 @@ async function unsqueeze(s){return s.startsWith('PV1:')?new TextDecoder().decode
 // ---------- start screen ----------
 let started=false;
 const M=globalThis.PVMove?PVMove({serialize,deserialize,started:()=>started,hasWorld:()=>started||!!loadSaved(),
-  opened(){UNDO.length=0;stroke=null;started=true;$('start').style.display='none';selectPerson(null);closeSheet();buildTools();updTop();save();if(V)orbitHint()}}):null; // move.js
+  opened(){UNDO.length=0;stroke=null;started=true;leaveStart();selectPerson(null);closeSheet();buildTools();updTop();save();if(V)orbitHint()}}):null; // move.js
+// little pictures of the five worlds, drawn here so there is nothing to download
+const HILLS='<path d="M0 62q40-16 84-4t76-6v32H0z" fill="#6fae58"/>',TREE=(x,y,s=1)=>`<path d="M${x} ${y-15*s}l${7*s} ${15*s}h${-14*s}z" fill="#2f6f45"/><path d="M${x-1} ${y}h2v3h-2z" fill="#6d4a2a"/>`,
+  HUT=(x,y)=>`<path d="M${x-6} ${y-6}h12v8h-12z" fill="#f2dfb4"/><path d="M${x-9} ${y-6}l9-8 9 8z" fill="#c8633a"/>`,SKY=c=>`<path d="M0 0h160v84H0z" fill="${c}"/>`;
+const PICS={
+  wall:SKY('#a9dbe8')+'<path d="M-8 66l34-46 20 24 26-36 30 40 22-30 44 48z" fill="#8c9296"/><path d="M26 20l-11 15 9-3 6 5 7-4zM72 8L59 26l10-3 6 5 10-4zM124 18l-10 14 8-2 7 4 6-4z" fill="#fff"/>'+HILLS+HUT(52,72)+HUT(74,76)+HUT(96,71)+TREE(20,76)+TREE(134,74),
+  valley:SKY('#bfe5e2')+'<path d="M0 50q36-30 72-6 40-28 88 2v38H0z" fill="#8fc06a"/>'+HILLS+'<path d="M84 50q-22 8-4 16t-26 18h36q24-10 6-19t-4-15z" fill="#4aa3d8"/>'+TREE(24,72,1.2)+TREE(38,77)+TREE(122,72,1.1)+TREE(138,78),
+  islands:SKY('#bfe8f2')+'<path d="M0 40h160v44H0z" fill="#3b95cf"/><path d="M14 56q24-14 50 0-26 8-50 0zM92 50q20-11 44 0-22 7-44 0zM66 76q30-14 62 0-30 8-62 0z" fill="#f0d79a"/><path d="M20 54q18-13 38 0zM98 48q15-10 32 0zM74 73q22-13 46 0z" fill="#6fae58"/>'+TREE(38,51)+TREE(114,46,.8)+TREE(90,69,1.1)+HUT(106,70),
+  meadow:SKY('#f6dfa6')+'<circle cx="126" cy="20" r="11" fill="#ffb547"/><path d="M0 56q44-12 88-2t72-4v34H0z" fill="#cdb765"/><path d="M0 70q50-9 160 0v14H0z" fill="#b89d50"/>'+HUT(60,68)+'<path d="M22 72l3-8 3 8M100 76l3-8 3 8M138 68l3-8 3 8" fill="none" stroke="#8a7437" stroke-width="2"/>',
+  random:SKY('#7a6cc0')+'<path d="M0 58q40-18 84-4t76-6v36H0z" fill="#4f8f7a"/><path d="M30 14l2 5 5 2-5 2-2 5-2-5-5-2 5-2zM126 12l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#ffe08a"/><g fill="none" stroke="#fff6dc" stroke-width="7" stroke-linecap="round"><path d="M66 32q0-14 15-14t15 13q0 9-10 13-5 2-5 9"/><path d="M81 66v.1"/></g>'};
+function leaveStart(){$('start').style.display='none';$('app').classList.remove('title');resize();clampCam()}
+let titleView='home';
+function titleShow(v){titleView=v;$('start').classList.toggle('sub',v!=='home');$('logo').hidden=$('home').hidden=v!=='home';$('newW').hidden=v!=='new';$('how').hidden=v!=='how';$('start').scrollTop=0;
+  if(v==='how')$('howBody').innerHTML=howTo();
+  const to=v==='home'?null:$(v==='new'?'newW':'how').querySelector('.back');if(to)to.focus({preventScroll:true})}
 function showStart(){
-  $('start').style.display='flex';
-  $('scen').innerHTML=SCEN.map(s=>`<button data-s="${s[0]}">${s[1]}<small>${s[2]}</small></button>`).join('');
-  for(const b of $('scen').querySelectorAll('button'))b.onclick=()=>{$('start').style.display='none';started=true;startScenario(b.dataset.s)};
+  $('app').classList.add('title');$('start').style.display='flex';resize();
+  if(V){cam.x=OX+50;cam.y=OY+46;cam.z=Math.max(9,Math.min(CW/38,CH/32));cam.pitch=.5}
+  $('scen').innerHTML=SCEN.map(s=>`<button class="wcard" data-s="${s[0]}"><svg viewBox="0 0 160 84" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${PICS[s[0]]}</svg><b>${s[1]}</b><small>${s[2]}</small></button>`).join('');
+  for(const b of $('scen').querySelectorAll('button'))b.onclick=()=>{leaveStart();started=true;startScenario(b.dataset.s)};
+  for(const b of $('start').querySelectorAll('.back')){b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Back';b.onclick=()=>titleShow('home')}
+  $('ttNew').onclick=()=>titleShow('new');$('ttHow').onclick=()=>titleShow('how');titleShow('home');
   const sv=loadSaved();if(M)M.draw($('mvS'));
-  if(sv)$('contRow').innerHTML='<button id="cont" class="on">Continue my world</button>';
+  if(sv){const n=(sv.people||[]).length;$('contRow').innerHTML=`<button id="cont">Continue<small>Day ${((sv.S&&sv.S.day)|0)+1} · ${n} ${n===1?'person':'people'}</small></button>`}
   if(sv)$('cont').onclick=()=>{
     // keep one untouched copy of a world from before the map grew
     if(sv.v===1||sv.w!==W)try{localStorage.setItem(KEY+(sv.v===1?'-before-cities':'-before-bigger'),JSON.stringify(sv))}catch(_){}
-    if(deserialize(sv)){
-    $('start').style.display='none';started=true;updTop();if(V)orbitHint()}else $('contRow').innerHTML='<p>That save could not be opened. Pick a new world.</p>'};
+    if(V){cam.yaw=V.DEF_YAW;cam.pitch=V.DEF_PITCH}
+    if(deserialize(sv)){leaveStart();started=true;updTop();if(V)orbitHint()}else $('contRow').innerHTML='<p>That save could not be opened. Pick a new world.</p>'};
 }
 
 // ---------- loop ----------
@@ -2476,7 +2494,7 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 // the phone's back button closes whatever is open and returns true, or false when there is nothing left to close
-globalThis.__pvBack=()=>{if(!started)return false;
+globalThis.__pvBack=()=>{if(!started){if(titleView==='home')return false;titleShow('home');return true}
   if(sheetTab){if(pendingScen||(M&&M.busy)){pendingScen=null;M&&M.reset();renderSheet()}else closeSheet();return true}
   if(sel){selectPerson(null);return true}if(miniOn){showMini(false);return true}if(openCat){openCat=null;buildTools();return true}return false};
 globalThis.__pvSave=()=>{if(started)save()};
@@ -2493,7 +2511,7 @@ buildTools();updTop();
 genWall(12345);cam.x=OX+56;cam.y=OY+40;cam.z=Math.max(7,Math.min(CW/48,CH/40));
 const hot=globalThis.claude&&globalThis.claude.hot;
 function boot(data){
-  if(data&&data.world&&deserialize(data.world)){started=true;$('start').style.display='none';updTop()}
+  if(data&&data.world&&deserialize(data.world)){started=true;leaveStart();updTop()}
   else showStart();
   hot&&hot.snapshot&&hot.snapshot(()=>started?{world:serialize()}:{});
   requestAnimationFrame(frame);

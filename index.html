@@ -27,6 +27,10 @@ svg{width:22px;height:22px;flex:none}
 #orbit{position:absolute;right:8px;bottom:8px;width:60px;height:60px;padding:0;border-radius:50%;background:rgba(22,48,43,.82);z-index:3;touch-action:none;box-shadow:0 3px 10px rgba(0,0,0,.3)}
 #bMap{position:absolute;right:14px;bottom:76px;width:48px;height:48px;padding:0;border-radius:50%;background:rgba(22,48,43,.82);z-index:3;box-shadow:0 3px 10px rgba(0,0,0,.3)}
 #bMap.on{background:var(--acc)}
+#bSea{position:absolute;right:14px;bottom:132px;width:48px;height:48px;padding:0;border-radius:50%;background:rgba(22,48,43,.82);z-index:3;box-shadow:0 3px 10px rgba(0,0,0,.3)}
+#bSea.on{background:var(--acc)}
+#veil{position:absolute;inset:0;z-index:8;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;font-size:22px;font-weight:600;background:#17456b;opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s}
+#veil.on{opacity:1;visibility:visible}
 #mini{position:absolute;right:76px;bottom:8px;width:min(252px,calc(100% - 92px));aspect-ratio:320/224;border-radius:12px;border:3px solid var(--panel);z-index:3;display:none;touch-action:none;box-shadow:0 3px 12px rgba(0,0,0,.4)}
 .place{width:100%;justify-content:flex-start;gap:8px;margin-top:4px;padding:0 10px;text-align:left}
 .place b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.place span:not(.dot){color:var(--dim);font-size:13px;margin-left:auto;white-space:nowrap}.place em{font-style:normal;min-width:30px;text-align:right}
@@ -132,8 +136,10 @@ p{margin:6px 0;font-size:15px}
     <canvas id="c"></canvas>
     <button id="orbit" style="display:none" aria-label="Turn the view. Tap to turn a quarter, hold to straighten, drag sideways to spin, up or down to tilt"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 24a17 17 0 0134 0M41 24a17 17 0 01-34 0" fill="none" stroke="currentColor" stroke-width="2.5" stroke-dasharray="20 7"/><g id="needle"><path d="M24 11l5 13H19z" fill="#ff6b5b"/><path d="M24 37l5-13H19z" fill="#f3f1e6"/></g></svg></button>
     <button id="bMap" aria-label="Map of the whole world"></button>
+    <button id="bSea" style="display:none" aria-label="Sail to the other land"></button>
     <canvas id="mini" aria-label="Small map of the whole world. Tap to go somewhere"></canvas>
     <div id="toasts"></div>
+    <div id="veil" role="status"></div>
     <div id="info"></div>
     <div id="sheet">
       <div id="tabs"><button data-tab="world">World</button><button data-tab="towns">Places</button><button data-tab="hist">History</button><button data-tab="help">How to</button><button id="shClose" aria-label="Close"></button></div>
@@ -155,6 +161,7 @@ p{margin:6px 0;font-size:15px}
 <script src="powers.js"></script>
 <script src="borders.js"></script>
 <script src="gifts.js"></script>
+<script src="sea.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

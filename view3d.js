@@ -346,6 +346,16 @@ const SHAPES={};
  const bt=s('tboat');bt.quad([-.3,.36,-.55],[-.15,-.02,-.45],[-.15,-.02,.4],[-.32,.36,.36],'#7a4a2a',0).quad([.15,-.02,-.45],[.3,.36,-.55],[.32,.36,.36],[.15,-.02,.4],'#7a4a2a',0).tri([-.32,.36,.36],[-.15,-.02,.4],[0,.5,.9],'#8a5732',0).tri([.15,-.02,.4],[.32,.36,.36],[0,.5,.9],'#8a5732',0).tri([-.15,-.02,.4],[.15,-.02,.4],[0,.5,.9],'#6b4226',0).quad([-.15,-.02,-.45],[-.3,.36,-.55],[.3,.36,-.55],[.15,-.02,-.45],'#6b4226',0).quad([-.28,.1,.36],[.28,.1,.36],[.27,.1,-.52],[-.27,.1,-.52],'#a8764a',0)
   .tri([-.3,.33,.36],[.3,.33,.36],[0,.47,.87],'#a8764a',0).tri([.3,.33,.36],[-.3,.33,.36],[0,.47,.87],'#a8764a',0).quad([-.32,.36,.36],[-.27,.1,.36],[-.27,.1,-.52],[-.3,.36,-.55],'#8a5a34',0).quad([.3,.36,-.55],[.27,.1,-.52],[.27,.1,.36],[.32,.36,.36],'#8a5a34',0).quad([.3,.36,-.55],[-.3,.36,-.55],[-.27,.1,-.52],[.27,.1,-.52],'#8a5a34',0)
   .cyl(0,.08,.2,.026,.018,1.35,5,'#5a3a22',0).tri([0,1.38,.17],[0,.38,.14],[.05,.38,-.52],'#ffffff',1).tri([0,.38,.14],[0,1.38,.17],[.05,.38,-.52],'#ffffff',1).tri([0,1.22,.24],[.03,.4,.72],[0,.4,.26],'#f6f1e4',0).tri([.03,.4,.72],[0,1.22,.24],[0,.4,.26],'#f6f1e4',0);
+ // the ship that crosses the sea: a deep hull with a raised stern, two masts and square sails with the country's band
+ const sp=s('ship'),hull=[[-1.5,.2,.62,.95],[-1.1,.34,.6,.72],[-.4,.44,.6,.6],[.4,.42,.6,.6],[1,.28,.62,.68],[1.55,.03,.72,.86]];
+ for(let k=0;k<5;k++){const a=hull[k],b=hull[k+1],c=k%2?'#7a4a2a':'#744627';for(const d of[-1,1]){const A=[d*a[1]*1.15,a[3],a[0]],B=[d*b[1]*1.15,b[3],b[0]],A2=[d*a[1]*.55,-.12,a[0]*.9],B2=[d*b[1]*.55,-.12,b[0]*.9];
+   if(d>0)sp.quad(A2,A,B,B2,c,0).quad(A,A2,B2,B,c,0);else sp.quad(A,A2,B2,B,c,0).quad(A2,A,B,B2,c,0);const A3=[d*a[1]*1.19,a[3]-.1,a[0]],B3=[d*b[1]*1.19,b[3]-.1,b[0]],A4=[d*a[1]*1.19,a[3],a[0]],B4=[d*b[1]*1.19,b[3],b[0]];if(d>0)sp.quad(A3,A4,B4,B3,'#c9925a',0);else sp.quad(A4,A3,B3,B4,'#c9925a',0)}
+  const y=k?.42:.62,y2=k?.42:.62;sp.quad([-a[1]*1.05,y,a[0]],[-b[1]*1.05,y2,b[0]],[b[1]*1.05,y2,b[0]],[a[1]*1.05,y,a[0]],'#a8764a',0)}
+ sp.quad([-.23,.95,-1.5],[-.11,-.12,-1.35],[.11,-.12,-1.35],[.23,.95,-1.5],'#6b4226',0).quad([.23,.95,-1.5],[.11,-.12,-1.35],[-.11,-.12,-1.35],[-.23,.95,-1.5],'#6b4226',0).cyl(0,.8,1.75,.03,.02,.02,4,'#5a3a22',0);
+ for(const[z,h,w,b]of[[.62,2.75,.82,.3],[-.55,2.3,.68,.26]]){sp.cyl(0,.3,z,.05,.03,h-.3,6,'#5a3a22',0).box(0,h-.28,z+.03,w*2+.1,.05,.05,'#5a3a22',0);
+  const n=4,y0=h-.28,y1=.95,bul=q=>Math.sin(q*3.1416)*b+.06;for(let k=0;k<n;k++){const u=k/n,v=(k+1)/n,ya=y0+(y1-y0)*u,yb=y0+(y1-y0)*v,wa=w*(1-.1*u),wb=w*(1-.1*v),band=k===1,c=band?'#ffffff':'#f3ead2',m=band?1:0;
+   sp.quad([-wa,ya,z+bul(u)],[-wb,yb,z+bul(v)],[wb,yb,z+bul(v)],[wa,ya,z+bul(u)],c,m).quad([wa,ya,z+bul(u)],[wb,yb,z+bul(v)],[-wb,yb,z+bul(v)],[-wa,ya,z+bul(u)],c,m)}}
+ sp.quad([0,2.95,.62],[0,2.72,.62],[.02,2.78,.1],[.02,2.9,.12],'#ffffff',1).quad([.02,2.9,.12],[.02,2.78,.1],[0,2.72,.62],[0,2.95,.62],'#ffffff',1);
  // villager
  const pe=s('person');pe.box(-.052,0,0,.078,.22,.09,'#454857',4).box(.052,0,0,.078,.22,.09,'#454857',5).box(-.052,0,.02,.082,.04,.12,'#4f3524',4).box(.052,0,.02,.082,.04,.12,'#4f3524',5)
   .box(0,.18,0,.25,.26,.155,'#ffffff',1,.82).box(0,.2,0,.262,.035,.168,'#6b4a30',0).ball(0,.535,0,.105,.11,.105,'#ffffff',2,0).ball(0,.572,-.018,.112,.092,.112,'#ffffff',3,0)
@@ -668,7 +678,7 @@ function gather(rdt,na){
   // god rain clouds
   for(const c of A.clouds){const a=clamp(Math.min(c.t/1.5,(10-c.t+.3)/1.5),0,1),h=5.2;for(let k=0;k<9;k++){const q=hash(k+7),an=k*2.39,rr=c.r*.62*Math.sqrt(k/9);const s=c.r*(.34+q*.16)*(.5+.5*a);put(ghosts,'puff',c.x+Math.cos(an)*rr,h+q*.7+Math.sin(T*.8+k)*.08,c.y+Math.sin(an)*rr,an,s,s*.55,s,0,[.80,.84,.92],.93*a)}}
   skyThings(rdt,T,night,lod);
-  borderland(T,night,lod,vis);
+  borderland(T,night,lod,vis);shipping(T,lod,vis);
   // jumping fish leave rings
   if(near){const x0=Math.max(0,(cam.x-R)|0),x1=Math.min(W,cam.x+R),y0=Math.max(0,(cam.y-R)|0),y1=Math.min(H,cam.y+R);for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const i=y*W+x;if(ter[i]!==WA)continue;const q=hash(i);if(q<=.93||A.fish[i]<2)continue;const ph=(T*.7+q*90)%5;if(ph<1.2){const s=.08+ph*.3;put(ghosts,'ring',x+.5,WL+.035,y+.5,0,s,1,s,0,[.92,.97,1],.6*(1.2-ph)/1.2)}}}
   // paths to water
@@ -724,7 +734,7 @@ function cargo(g,x,h,y,yaw,s,dz){const n=CARGO[g];if(!n)return;const sn=Math.sin
   if(g==='food'){at(0,dz+.14,0,.2,1);at(0,dz-.16,0,2,.95)}else if(g==='wood'){for(let k=0;k<5;k++)at(k<3?(k-1)*.12:(k-3.5)*.12,dz,k<3?0:.1,1.571,1.3)}
   else if(g==='stone'){at(-.08,dz+.15,0,0,.75);at(.09,dz-.02,0,1,.7);at(-.05,dz-.18,0,2,.7)}else{at(-.1,dz+.17,0,0,1);at(.1,dz+.08,0,1,1);at(-.09,dz-.09,0,2,1);at(.08,dz-.19,0,3,1)}}
 function marcher(p,m,big,q,rdt,T){ // on the way to the border: every third one carries the flag
-  const s=big*1.05,g=p.trip,r=A.borders.byKey(g.tie);m.mule=m.cart=null;
+  const s=big*1.05,g=p.trip,r=A.borders.byKey(g.tie);m.mule=m.cart=null;if(g.k==='ship')return;
   if(g.st==='stay'&&r&&r.g)turn(m,Math.atan2(r.g.s%W+.5-m.x,((r.g.s/W)|0)+.5-m.y),rdt,8);
   if(A.ter[clamp(m.y|0,0,H-1)*W+clamp(m.x|0,0,W-1)]===WA)put(lists,'tboat',m.x,WL+.02+Math.sin(T*1.8+p.id)*.025,m.y,m.yaw,s*1.1,s*1.1,s*1.1,0,q,1);
   if(g.n%3===0){const cs=Math.cos(m.yaw),sn=Math.sin(m.yaw);put(lists,'flag',m.x-cs*.17*s,m.h+.06,m.y+sn*.17*s,m.yaw+1.57,s*1.05,s*1.05,s*1.05,0,q,1)}
@@ -733,6 +743,12 @@ function borderland(T,night,lod,vis){ // flags along a shared border, and a fire
   if(!S.lands||S.lands.length<2||S.showLands===false)return;
   if(cam.z>=7)for(const p of A.borders.posts()){const x=p.i%W+.5,y=((p.i/W)|0)+.5;if(!vis(x,y))continue;const L=S.lands.find(q=>q.id===p.l);if(!L)continue;add('flag',x,y,hash(p.i)*.6,1.15*lod,0,col(L.col))}
   for(const r of A.borders.spots()){const x=r.spot%W+.5,y=((r.spot/W)|0)+.5;if(!(r.g||r.st==='feud')||!vis(x,y))continue;add('camp',x,y,0,lod*.8);add('flame',x,y,0,.36*lod,r.spot,ONE,.05);sprite(x,gy(x,y)+.3,y,(.9+.06*Math.sin(T*9))*lod,[1,.55,.2],.2+.6*night,0,1);if(cam.z>=9&&!A.paused&&Math.random()<.04)smoke(x,y,.6,.3)}
+}
+function shipping(T,lod,vis){ // ships that carry settlers across the sea, with everyone aboard on deck
+  for(const s of A.ships){if(s.land||!vis(s.x,s.y))continue;const k=1.15*Math.max(1,lod*.9),h=WL+.02+Math.sin(T*1.3+s.id)*.04,cs=Math.cos(s.yaw),sn=Math.sin(s.yaw);
+    put(lists,'ship',s.x,h,s.y,s.yaw+Math.sin(T*.9)*.02,k,k,k,0,col(s.col||'#e8483f'),1);
+    for(let n=0;n<Math.min(10,s.ppl.length);n++){const p=s.ppl[n],dx=(n%2?.2:-.2)*k,dz=(-1.15+(n>>1)*.5)*k,a=col(p.shirt),b=col(p.skin),c=col(p.hair);putBody('person',[s.x+dx*cs+dz*sn,h+(n<2?.62:.42)*k,s.y+dz*cs-dx*sn,s.yaw+Math.sin(T*.5+n)*.5,(p.age<5?.6:.85)*k,0,0,n,a[0],a[1],a[2],0,b[0],b[1],b[2],0,c[0],c[1],c[2],0])}
+    if(s.st!=='load')for(let n=0;n<6;n++){const q=(T*.7+n/6)%1,b=1.2+q*2.6,w=(.25+q*.7)*(n%2?1:-1);sprite(s.x-sn*b*k+w*cs*k,WL+.05,s.y-cs*b*k-w*sn*k,(.35+q*.5)*k,[.92,.97,1],.38*(1-q),0,0)}}
 }
 function trader(p,m,big,q,rdt,T){
   const s=big*1.05,g=p.trip.amt?p.trip.good:'';

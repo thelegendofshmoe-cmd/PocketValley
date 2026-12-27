@@ -293,7 +293,13 @@ function tl(txt,k){histInit();S.tl.push({d:S.day+1,h:Math.floor(S.time),txt,k:k|
     // births and deaths make room first, so the big moments stay
     const small=S.tl.findIndex(e=>e.k==='birth'||e.k==='death'||e.k==='family');S.tl.splice(small>=0&&small<330?small:0,1)}}
 function histDay(){histInit();const H=S.hist;if(S.day%H.every!==0)return;H.pop.push(people.length);H.vil.push(towns.filter(t=>t.founded).length);
-  if(H.pop.length>240){H.pop=H.pop.filter((_,k)=>k%2===0);H.vil=H.vil.filter((_,k)=>k%2===0);H.every*=2}}
+  if(H.pop.length>240){H.pop=H.pop.filter((_,k)=>k%2===0);H.vil=H.vil.filter((_,k)=>k%2===0);H.every*=2}
+  goalDay()}
+// the goal you set in History: so many people, by a day or whenever
+function setGoal(n,days){S.goal={n,from:people.length,by:days?S.day+days:null}}
+function goalDay(){const g=S.goal;if(!g)return;
+  if(people.length>=g.n){S.goal=null;notify('Goal reached: '+g.n+' people live here','people',-1);tl('The valley reached '+g.n+' people','goal')}
+  else if(g.by!=null&&S.day>=g.by){S.goal=null;notify('Time is up: '+people.length+' of '+g.n+' people','people',-1);tl('The valley missed its goal of '+g.n+' people','goal')}}
 // a toast for the first time something happens in this world. After that it only goes in the village's own notes
 function news(key,msg,icon,tile){S.seen=S.seen||{};if(S.seen[key])return;S.seen[key]=1;notify(msg,icon,tile)}
 function log(t,msg){t.log.unshift('Day '+(S.day+1)+': '+msg);if(t.log.length>6)t.log.pop()}
@@ -2196,6 +2202,13 @@ function renderInfo(){
 let sheetTab=null,pendingScen=null;
 let followN=0,sheetFocus=null,sheetPress=false,lastTownsHtml='',histFilter='all';
 const TLK={all:'All',birth:'Births',death:'Deaths',idea:'Inventions',family:'Families',village:'Settlements',land:'Countries',trade:'Trade',war:'Wars',event:'Events',power:'Your powers',build:'Buildings'};
+const GOAL_DAYS=[[0,'No rush'],[10,'10 days'],[25,'25 days'],[50,'50 days']];let goalDays=0;
+function goalHtml(){
+  const g=S.goal;if(g){const left=g.by==null?'':`, ${g.by-S.day} ${g.by-S.day===1?'day':'days'} left`;
+    return `<h4>Goal</h4><div class="idea">${people.length} of ${g.n} people${left}<i><b style="width:${Math.min(100,Math.round(people.length/g.n*100))}%"></b></i></div><div class="row"><button data-goal="stop">Give up on it</button></div>`}
+  return `<h4>Goal</h4><div class="lbl"><span>How many people should live here?</span></div><div class="row"><input id="goalN" type="number" min="1" max="999" inputmode="numeric" placeholder="50" aria-label="People"><button data-goal="set" class="on">Set goal</button></div>
+  <div class="seg">${GOAL_DAYS.map(d=>`<button data-gd="${d[0]}" class="${goalDays===d[0]?'on':''}">${d[1]}</button>`).join('')}</div>`;
+}
 function historyHtml(){
   histInit();const H=S.hist,P=H.pop.concat([people.length]),V=H.vil.concat([towns.filter(t=>t.founded).length]);
   const mx=Math.max(10,...P),n=P.length,Wc=320,Hc=120,X=k=>n<2?Wc:k/(n-1)*Wc,Y=v=>Hc-4-v/mx*(Hc-14);
@@ -2210,7 +2223,7 @@ function historyHtml(){
     <text x="4" y="${Y(mx)+12}" class="ct">${mx} people</text></svg>
   <div class="lbl"><span>Day ${(H.from||0)+1}</span><span><b class="k1">People</b> · <b class="k2">Settlements</b></span><span>Day ${S.day+1}</span></div>
   <div class="stats"><span>Now <b>${people.length}</b></span>${[0,1,2].map(k=>{const n=towns.filter(t=>t.founded&&t.stage===k).length;return k&&!n?'':`<span>${['Villages','Towns','Cities'][k]} <b>${n}</b></span>`}).join('')}${S.lands.length?`<span>Countries <b>${S.lands.length}</b></span>`:''}<span>Born <b>${H.born}</b></span><span>Died <b>${H.died}</b></span><span>Inventions <b>${inv}</b></span></div>
-  ${war.history(esc)}<h4>Timeline</h4><div class="seg wrap">${Object.keys(TLK).map(k=>`<button data-hf="${k}" class="${histFilter===k?'on':''}">${TLK[k]}</button>`).join('')}</div>
+  ${goalHtml()}${war.history(esc)}<h4>Timeline</h4><div class="seg wrap">${Object.keys(TLK).map(k=>`<button data-hf="${k}" class="${histFilter===k?'on':''}">${TLK[k]}</button>`).join('')}</div>
   ${ev.length?`<ul class="tl">${ev.map(e=>`<li class="k-${e.k}"><span>Day ${e.d}</span>${esc(e.txt)}</li>`).join('')}</ul>`:'<p>Nothing here yet.</p>'}`;
 }
 // what a settlement still needs before it grows into the next thing
@@ -2306,11 +2319,17 @@ const howTo=()=>`<h4>Watching</h4><p>Villagers get thirsty, hungry, tired and co
     <h4>Wars</h4><p>A quarrel that goes on for too long can turn into a war. Allies may join in on either side. An army gathers at one place, marches across the land under its flags and fights for the next one, while its people run out to defend it. People die in wars. A side that wins a battle can take the place, even a city or a capital. Houses and walls are left broken until they are repaired, fields are trampled, and for some weeks there are fewer births, less food and fewer traders. A war ends when one side has lost its will to go on, and you can make peace yourself in the list of places. You can also start a war there between two countries that have fallen out. History keeps a list of every war. To live without them, turn wars off in World.</p>
     <h4>Getting around the map</h4><p>Tap the map button above the compass for a small map of the whole world, then tap anywhere on it to go there.</p>
     <h4>Families</h4><p>Villagers pair up and have children, who play near their parents and take after them. Each person has one or two traits, like Brave or Lazy, that change how they live. Tap a name on a person's card to jump to their family.</p>
-    <h4>History</h4><p>The History tab charts how many people there are and keeps a timeline of births, deaths, inventions and surprises. Turn surprise events off in World.</p>
+    <h4>History</h4><p>The History tab charts how many people there are and keeps a timeline of births, deaths, inventions and surprises. You can also set a goal there for how many people should live in the valley. Turn surprise events off in World.</p>
     <h4>Try this</h4><p>In Mountain wall, close the gap at the bottom of the ridge with the Mountain tool and watch what they do. Or paint a river through the middle of a village.</p>
     <h4>Time</h4><p>Use the arrows at the top to slow down or speed up time, and the pause button to freeze it. Your world is saved ${APP?'on this phone':'in this browser'} as you play.</p>`;
 for(const b of $('tabs').querySelectorAll('[data-tab]'))b.onclick=()=>openSheet(b.dataset.tab);
-$('shBody').addEventListener('click',e=>{const h=e.target.closest&&e.target.closest('[data-hf]');if(h){histFilter=h.dataset.hf;lastTownsHtml='';renderSheet();return}
+$('shBody').addEventListener('click',e=>{const go=e.target.closest&&e.target.closest('[data-goal],[data-gd]');
+  if(go){const box=$('goalN'),typed=box?box.value:'';sheetPress=false;
+    if(go.dataset.gd)goalDays=+go.dataset.gd;
+    else if(go.dataset.goal==='stop')S.goal=null;
+    else{const n=Math.round(+typed);if(isNaN(n)||n>999){notify('Pick a number from 1 to 999','people',-1);return}setGoal(n,goalDays)}
+    lastTownsHtml='';renderSheet();if($('goalN'))$('goalN').value=typed;return}
+  const h=e.target.closest&&e.target.closest('[data-hf]');if(h){histFilter=h.dataset.hf;lastTownsHtml='';renderSheet();return}
   const w=e.target.closest&&e.target.closest('[data-town],[data-all]');if(w){sheetFocus=w.dataset.town?+w.dataset.town:null;lastTownsHtml='';sheetPress=false;renderSheet();$('shBody').scrollTop=0;return}
   const tr=e.target.closest&&e.target.closest('[data-trader],[data-tp]');if(tr){sheetPress=false;let p=null;if(tr.dataset.tp)p=byId(+tr.dataset.tp);else{const L=S.lands.find(q=>q.id===+tr.dataset.trader),a=L?tradersOf(L):[];p=a.length?a[(followN++)%a.length]:null}
     if(p&&p.trip){closeSheet();cam.x=p.x;cam.y=p.y;cam.z=Math.max(cam.z,16);selectPerson(p)}else{lastTownsHtml='';renderSheet()}return}

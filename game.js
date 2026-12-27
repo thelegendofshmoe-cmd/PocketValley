@@ -2221,12 +2221,23 @@ function nextStep(t){
   return countStruct(t,S_HALL)?'Can lead a country once other settlements are close enough':'Needs a city hall before it can lead a country';
 }
 let joinAsk=0;
+// how the Places list is shown: in what order, and with or without the empty ones. Remembered on this phone, not in the world
+const PSORT=[['rank','Rank'],['people','People'],['name','Name']],PKEY='pocket-valley-places';
+let placeSort='rank',placeHide=false;
+try{placeSort=localStorage.getItem(PKEY+'-sort')||'rank';placeHide=localStorage.getItem(PKEY+'-hide')||false}catch(_){}
+function placesKeep(){try{localStorage.setItem(PKEY+'-sort',placeSort);localStorage.setItem(PKEY+'-hide',placeHide)}catch(_){}}
+const PORDER={rank:(x,y)=>(isCapital(y)-isCapital(x))||y.stage-x.stage||y.pop-x.pop,people:(x,y)=>x.pop-y.pop,name:(x,y)=>x.name.localeCompare(y.name)};
+const placeShown=t=>!placeHide||t.pop>0;
+function placeBar(){
+  return `<div class="seg">${PSORT.map(k=>`<button data-psort="${k[0]}" class="${placeSort===k[0]?'on':''}">${k[1]}</button>`).join('')}</div>
+  <div class="row"><button data-phide="1" class="${placeHide?'on':''}">${placeHide?'Show empty places':'Hide empty places'}</button></div><p>Showing ${towns.filter(placeShown).length} of ${towns.length} places</p>`;
+}
 function placesHtml(){
   const row=t=>`<button class="place" data-town="${t.id}"><span class="dot" style="background:${t.col}"></span><b>${esc(t.name)}</b><span>${t.founded?(isCapital(t)?'Capital':STAGE[t.stage]):'On the move'}</span><em>${t.pop||people.filter(p=>p.town===t).length}</em></button>`;
-  const by=a=>a.sort((x,y)=>(isCapital(y)-isCapital(x))||y.stage-x.stage||y.pop-x.pop).map(row).join('');
+  const by=a=>a.filter(placeShown).sort(PORDER[placeSort]||PORDER.rank).map(row).join('');
   let h='';
   for(const L of S.lands){const M=members(L);if(!M.length)continue;h+=`<div class="land" style="border-color:${L.col}"><h5>${esc(L.name)}<span>${M.reduce((a,t)=>a+t.pop,0)} people, since day ${L.born+1}</span></h5>${gifts.landHtml(L,esc)}${tradeHtml(L)}${by(M)}</div>`}
-  h=war.html(esc)+borders.html(esc,joinAsk)+h;
+  h=war.html(esc)+borders.html(esc,joinAsk)+(towns.length>1?placeBar():'')+h;
   const free=towns.filter(t=>!t.land);if(free.length)h+=`<h4>${S.lands.length?'On their own':'Settlements'}</h4>${by(free)}`;
   h+=ruins.html(esc);
   if(!S.lands.length)h+='<p>Villages that do well grow into towns, then cities. A city with a hall can bring the settlements around it together into a country.</p>';
@@ -2311,6 +2322,7 @@ const howTo=()=>`<h4>Watching</h4><p>Villagers get thirsty, hungry, tired and co
     <h4>Time</h4><p>Use the arrows at the top to slow down or speed up time, and the pause button to freeze it. Your world is saved ${APP?'on this phone':'in this browser'} as you play.</p>`;
 for(const b of $('tabs').querySelectorAll('[data-tab]'))b.onclick=()=>openSheet(b.dataset.tab);
 $('shBody').addEventListener('click',e=>{const h=e.target.closest&&e.target.closest('[data-hf]');if(h){histFilter=h.dataset.hf;lastTownsHtml='';renderSheet();return}
+  const ps=e.target.closest&&e.target.closest('[data-psort],[data-phide]');if(ps){if(ps.dataset.psort)placeSort=ps.dataset.psort;else placeHide=!placeHide;placesKeep();lastTownsHtml='';sheetPress=false;renderSheet();return}
   const w=e.target.closest&&e.target.closest('[data-town],[data-all]');if(w){sheetFocus=w.dataset.town?+w.dataset.town:null;lastTownsHtml='';sheetPress=false;renderSheet();$('shBody').scrollTop=0;return}
   const tr=e.target.closest&&e.target.closest('[data-trader],[data-tp]');if(tr){sheetPress=false;let p=null;if(tr.dataset.tp)p=byId(+tr.dataset.tp);else{const L=S.lands.find(q=>q.id===+tr.dataset.trader),a=L?tradersOf(L):[];p=a.length?a[(followN++)%a.length]:null}
     if(p&&p.trip){closeSheet();cam.x=p.x;cam.y=p.y;cam.z=Math.max(cam.z,16);selectPerson(p)}else{lastTownsHtml='';renderSheet()}return}

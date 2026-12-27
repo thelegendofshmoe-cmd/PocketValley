@@ -2221,19 +2221,30 @@ function nextStep(t){
   return countStruct(t,S_HALL)?'Can lead a country once other settlements are close enough':'Needs a city hall before it can lead a country';
 }
 let joinAsk=0;
+const favs=new Set();let naming=0; // the villages you starred, and the one you are naming right now
+const isFav=t=>favs.has(t.id);
+function toggleFav(id){if(!favs.delete(id))favs.add(id)}
+function favsHtml(){const f=towns.filter(isFav);return f.length?`<div class="favs">${f.map(t=>`<button class="fav" data-fav="${t.id}"><span class="dot" style="background:${t.col}"></span>${t.name}</button>`).join('')}</div>`:''}
+function nameHtml(t){return `<div class="row"><input id="tnName" maxlength="18" value="${esc(t.name)}" aria-label="Name"><button data-nsave="${t.id}" class="on">Save</button><button data-ncancel="1">Cancel</button></div>`}
+function saveName(id){
+  const t=townById(id),v=$('tnName')?$('tnName').value:'';naming=0;
+  if(!t||!v||v===t.name)return;
+  const old=t.name;t.name=v.trim();
+  notify(`${old} is now called ${t.name}`,'town',t.c);
+}
 function placesHtml(){
-  const row=t=>`<button class="place" data-town="${t.id}"><span class="dot" style="background:${t.col}"></span><b>${esc(t.name)}</b><span>${t.founded?(isCapital(t)?'Capital':STAGE[t.stage]):'On the move'}</span><em>${t.pop||people.filter(p=>p.town===t).length}</em></button>`;
-  const by=a=>a.sort((x,y)=>(isCapital(y)-isCapital(x))||y.stage-x.stage||y.pop-x.pop).map(row).join('');
+  const row=t=>`<button class="place" data-town="${t.id}"><span class="dot" style="background:${t.col}"></span><b>${isFav(t)?'★ ':''}${esc(t.name)}</b><span>${t.founded?(isCapital(t)?'Capital':STAGE[t.stage]):'On the move'}</span><em>${t.pop||people.filter(p=>p.town===t).length}</em></button>`;
+  const by=a=>a.sort((x,y)=>(isFav(y)-isFav(x))||(isCapital(y)-isCapital(x))||y.stage-x.stage||y.pop-x.pop).map(row).join('');
   let h='';
   for(const L of S.lands){const M=members(L);if(!M.length)continue;h+=`<div class="land" style="border-color:${L.col}"><h5>${esc(L.name)}<span>${M.reduce((a,t)=>a+t.pop,0)} people, since day ${L.born+1}</span></h5>${gifts.landHtml(L,esc)}${tradeHtml(L)}${by(M)}</div>`}
   h=war.html(esc)+borders.html(esc,joinAsk)+h;
   const free=towns.filter(t=>!t.land);if(free.length)h+=`<h4>${S.lands.length?'On their own':'Settlements'}</h4>${by(free)}`;
-  h+=ruins.html(esc);
+  h=favsHtml()+h+ruins.html(esc);
   if(!S.lands.length)h+='<p>Villages that do well grow into towns, then cities. A city with a hall can bring the settlements around it together into a country.</p>';
   return h;
 }
 function openSheet(tab,focus){sheetTab=tab;if(M)M.reset();sheetFocus=focus??null;lastTownsHtml='';$('sheet').classList.add('open');renderSheet();if(tab==='towns')$('shBody').scrollTop=0}
-function closeSheet(){joinAsk=0;sheetTab=null;$('sheet').classList.remove('open')}
+function closeSheet(){joinAsk=0;naming=0;sheetTab=null;$('sheet').classList.remove('open')}
 const SCEN=[['wall','Mountain wall','A village with water behind a mountain ridge'],['valley','River valley','A wandering band, rivers and hills'],['islands','Islands','Land scattered across the sea'],['meadow','Dry meadow','No water anywhere. Paint some in'],['random','Surprise me','A random new world']];
 function startScenario(k){
   const seed=ri(1,1e9);sea.clear();
@@ -2275,7 +2286,8 @@ function renderSheet(){
       const mem=people.filter(p=>p.town===t),wd=WF[t.c],L=landOf(t);
       const ideas=DOMS.map(d=>nextTech(t,d)).filter((x,k,a)=>x&&a.indexOf(x)===k);
       const proj=[];if(hasPlan(t,P_DIG))proj.push(`Tunnel: ${t.pc[P_DIG]} rock tiles left`);if(hasPlan(t,P_BRIDGE))proj.push(`Bridge: ${t.pc[P_BRIDGE]} spans left`);if(hasPlan(t,P_WELL))proj.push('Digging a well');if(hasPlan(t,P_HOUSE))proj.push('Building houses');if(hasPlan(t,P_PAVE))proj.push('Paving trails');if(hasPlan(t,P_FARM))proj.push('Planting fields');if(hasPlan(t,P_GRAN))proj.push('Building a granary');if(hasPlan(t,P_DOCK))proj.push('Building a dock');if(hasPlan(t,P_WALL))proj.push(`Palisade: ${t.pc[P_WALL]} posts left`);if(hasPlan(t,P_TEMPLE))proj.push('Building a temple');if(hasPlan(t,P_MARKET))proj.push('Building a market');if(hasPlan(t,P_HALL))proj.push('Building a city hall');if(hasPlan(t,P_PALACE))proj.push('Building a palace');if(hasPlan(t,P_CWALL))proj.push(`City wall: ${t.pc[P_CWALL]} stones left`);if(hasPlan(t,P_UP))proj.push('Improving houses');
-      return `<div class="row" style="margin-top:4px"><button data-all="1">All places</button><button data-go="${t.c}">Go there</button></div>
+      return `<div class="row" style="margin-top:4px"><button data-all="1">All places</button><button data-go="${t.c}">Go there</button><button data-star="${t.id}" class="${isFav(t)?'on':''}">${isFav(t)?'★ Starred':'☆ Star'}</button><button data-name="${t.id}">Rename</button></div>
+      ${naming===t.id?nameHtml(t):''}
       <div class="town"><h5><span class="dot" style="background:${t.col}"></span>${esc(t.name)}${t.founded?'':' (on the move)'}</h5>
       ${t.founded?`<div class="stats"><span>${STAGE[t.stage]}${L?(L.cap===t.id?', capital of ':' in ')+`<b style="color:${L.col}">${esc(L.name)}</b>`:''}</span></div><div class="stats">${esc(nextStep(t))}</div>`:''}
       <div class="stats"><span>People <b>${mem.length}</b>/${t.cap}</span><span>Food <b>${Math.floor(t.food)}</b></span><span>Wood <b>${Math.floor(t.wood)}</b></span><span>Stone <b>${Math.floor(t.stone)}</b></span>${has(t,'pottery')?`<span>Water jugs <b>${Math.floor(t.water)}</b></span>`:''}</div>
@@ -2311,7 +2323,10 @@ const howTo=()=>`<h4>Watching</h4><p>Villagers get thirsty, hungry, tired and co
     <h4>Time</h4><p>Use the arrows at the top to slow down or speed up time, and the pause button to freeze it. Your world is saved ${APP?'on this phone':'in this browser'} as you play.</p>`;
 for(const b of $('tabs').querySelectorAll('[data-tab]'))b.onclick=()=>openSheet(b.dataset.tab);
 $('shBody').addEventListener('click',e=>{const h=e.target.closest&&e.target.closest('[data-hf]');if(h){histFilter=h.dataset.hf;lastTownsHtml='';renderSheet();return}
-  const w=e.target.closest&&e.target.closest('[data-town],[data-all]');if(w){sheetFocus=w.dataset.town?+w.dataset.town:null;lastTownsHtml='';sheetPress=false;renderSheet();$('shBody').scrollTop=0;return}
+  const st=e.target.closest&&e.target.closest('[data-star],[data-name],[data-nsave],[data-ncancel]');if(st){sheetPress=false;const d=st.dataset;
+    if(d.star)toggleFav(+d.star);else if(d.name)naming=+d.name;else if(d.nsave)saveName(+d.nsave);else naming=0;
+    lastTownsHtml='';renderSheet();if(d.name){$('tnName').focus();$('tnName').select()}return}
+  const w=e.target.closest&&e.target.closest('[data-town],[data-all]');if(w){naming=0;sheetFocus=w.dataset.town?+w.dataset.town:null;lastTownsHtml='';sheetPress=false;renderSheet();$('shBody').scrollTop=0;return}
   const tr=e.target.closest&&e.target.closest('[data-trader],[data-tp]');if(tr){sheetPress=false;let p=null;if(tr.dataset.tp)p=byId(+tr.dataset.tp);else{const L=S.lands.find(q=>q.id===+tr.dataset.trader),a=L?tradersOf(L):[];p=a.length?a[(followN++)%a.length]:null}
     if(p&&p.trip){closeSheet();cam.x=p.x;cam.y=p.y;cam.z=Math.max(cam.z,16);selectPerson(p)}else{lastTownsHtml='';renderSheet()}return}
   const ti=e.target.closest&&e.target.closest('[data-tie]');if(ti){sheetPress=false;const k=+ti.dataset.tie,w=ti.dataset.do;if((w==='join'||w==='war')&&joinAsk!==k){joinAsk=k;lastTownsHtml='';renderSheet();return}

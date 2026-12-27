@@ -862,6 +862,15 @@ function learn(t,x){
   t.tech.push(x.id);t.bulb=4;t.planNow=true;log(t,'Invented '+x.name);if(!(S.seen&&S.seen['idea:'+x.id]))tl(t.name+' invented '+x.name,'idea');
   news('idea:'+x.id,t.name+' invented '+x.name+'! '+x.what,'bulb',t.c);
 }
+// a village that is running out of food says so, once every few days
+const MEALS=2,FOOD_AGAIN=5;
+function foodWatch(t){
+  if(t.food>=t.pop*MEALS)return;
+  t.low=true;
+  if(!S.foodWarn||S.day-S.foodDay<FOOD_AGAIN)return;
+  S.foodDay=S.day;
+  notify(t.name+' is low on food','farm',t.id);
+}
 function townHour(t){
   const mem=townMembers(t);t.pop=mem.length;if(t.pop>(t.pk||0))t.pk=t.pop;
   if(!t.pop){killTown(t);return}
@@ -870,6 +879,7 @@ function townHour(t){
   t.wd=WF[t.c];
   if((isCold()||isNight())&&t.wood>0){t.wood=Math.max(0,t.wood-.1*(isCold()?1.6:.5))}
   t.fire=t.wood>0;
+  foodWatch(t);
   if(raining()&&has(t,'pottery'))t.water=Math.min(t.water+.6,t.pop*6);
   // research
   const pop=t.pop,wd=t.wd;
@@ -1296,7 +1306,7 @@ function step(dt){
 // ---------- world generation ----------
 function resetWorld(){
   alloc();TOUCH.clear();PM.clear();TM.clear();burning.clear();CM.fill(1);siDirty=plDirty=true;own.fill(0);ownVer++;people=[];animals=[];towns=[];particles=[];graves=[];strikes=[];bombs=[];UNDO.length=0;stroke=null;
-  Object.assign(S,{time:7,day:0,hacc:0,weather:'clear',nextId:1,nextTown:1,shake:0,flash:0,hist:null,tl:null,lastEvent:0,coldSnap:0,floods:0,lands:[],trade:[],ties:[],boons:[],ships:[],lastShip:0,ruins:[],wars:[],wlog:[],dmg:[],lastWar:0,oneDay:-99,seen:{}});war.load();ruins.index();sky.clear();WAYS.clear();histInit();clouds=[];
+  Object.assign(S,{time:7,day:0,hacc:0,weather:'clear',nextId:1,nextTown:1,shake:0,flash:0,hist:null,tl:null,lastEvent:0,coldSnap:0,floods:0,lands:[],trade:[],ties:[],boons:[],ships:[],lastShip:0,ruins:[],wars:[],wlog:[],dmg:[],lastWar:0,oneDay:-99,foodDay:-99,seen:{}});war.load();ruins.index();sky.clear();WAYS.clear();histInit();clouds=[];
   if(S.wxMode!=='auto')S.weather=S.wxMode;
   sel=null;
 }
@@ -2222,7 +2232,7 @@ function nextStep(t){
 }
 let joinAsk=0;
 function placesHtml(){
-  const row=t=>`<button class="place" data-town="${t.id}"><span class="dot" style="background:${t.col}"></span><b>${esc(t.name)}</b><span>${t.founded?(isCapital(t)?'Capital':STAGE[t.stage]):'On the move'}</span><em>${t.pop||people.filter(p=>p.town===t).length}</em></button>`;
+  const row=t=>`<button class="place" data-town="${t.id}"><span class="dot" style="background:${t.col}"></span><b>${esc(t.name)}</b><span>${t.founded?(isCapital(t)?'Capital':STAGE[t.stage])+(t.low?' · Low on food':''):'On the move'}</span><em>${t.pop||people.filter(p=>p.town===t).length}</em></button>`;
   const by=a=>a.sort((x,y)=>(isCapital(y)-isCapital(x))||y.stage-x.stage||y.pop-x.pop).map(row).join('');
   let h='';
   for(const L of S.lands){const M=members(L);if(!M.length)continue;h+=`<div class="land" style="border-color:${L.col}"><h5>${esc(L.name)}<span>${M.reduce((a,t)=>a+t.pop,0)} people, since day ${L.born+1}</span></h5>${gifts.landHtml(L,esc)}${tradeHtml(L)}${by(M)}</div>`}
@@ -2241,7 +2251,7 @@ function startScenario(k){
   const t=towns[0];if(t){cam.x=t.c%W+.5;cam.y=((t.c/W)|0)+.5}else{cam.x=W/2;cam.y=H/2}
   cam.z=Math.max(14,Math.min(CW,CH)/26);if(k==='wall'){cam.x=OX+56;cam.y=OY+40;cam.z=Math.max(7,Math.min(CW/48,CH/40))}
   if(V){turnTo=null;cam.yaw=V.DEF_YAW;cam.pitch=V.DEF_PITCH;orbitHint()}
-  selectPerson(null);S.paused=false;updTop();save();
+  S.foodWarn=true;selectPerson(null);S.paused=false;updTop();save();
 }
 const WX=[['auto','Auto'],['clear','Clear'],['rain','Rain'],['storm','Storm'],['drought','Heat wave'],['snow','Snow']];
 function renderSheet(){
@@ -2252,7 +2262,7 @@ function renderSheet(){
     <h4>Temperature</h4><div class="lbl"><span>Colder</span><span id="tLbl">${S.tempOff>0?'+':''}${S.tempOff}°</span><span>Hotter</span></div><input id="tOff" type="range" min="-15" max="15" step="1" value="${S.tempOff}">
     <h4>Wildlife</h4><div class="lbl"><span>Fewer deer</span><span>More deer</span></div><input id="deer" type="range" min="0" max="2.5" step=".1" value="${S.deerAmt}">
     <div class="seg"><button id="wolfT" class="${S.wolves?'on':''}">Wolves ${S.wolves?'on':'off'}</button></div>
-    <h4>Surprises</h4><div class="seg"><button id="evT" class="${S.events!==false?'on':''}">Surprise events ${S.events!==false?'on':'off'}</button><button id="warT" class="${S.warOn!==false?'on':''}">Wars ${S.warOn!==false?'on':'off'}</button></div>
+    <h4>Surprises</h4><div class="seg"><button id="evT" class="${S.events!==false?'on':''}">Surprise events ${S.events!==false?'on':'off'}</button><button id="warT" class="${S.warOn!==false?'on':''}">Wars ${S.warOn!==false?'on':'off'}</button><button id="foodT" class="${S.foodWarn!==false?'on':''}">Warnings ${S.foodWarn!==false?'on':'off'}</button></div>
     <h4>Show on map</h4><div class="seg"><button id="rtT" class="${S.showRoutes?'on':''}">Paths to water</button><button id="plT" class="${S.showPlans?'on':''}">Building plans</button><button id="ldT" class="${S.showLands!==false?'on':''}">Country borders</button>${V?`<button id="v3T" class="${S.flat?'':'on'}">3D view</button>`:''}</div>
     <h4>New world</h4><div class="grid">${SCEN.map(s=>`<button data-scen="${s[0]}" class="${pendingScen===s[0]?'on':''}">${s[1]}</button>`).join('')}</div>
     ${pendingScen?`<p>This replaces your current world${sea.found?', with the lands on both sides of the sea':''}.</p><div class="row"><button id="scGo" class="on">Start ${esc(SCEN.find(s=>s[0]===pendingScen)[1])}</button><button id="scNo">Keep this one</button></div>`:''}${M?M.sheet():''}`;
@@ -2262,7 +2272,7 @@ function renderSheet(){
     $('tOff').oninput=e=>{S.tempOff=+e.target.value;$('tLbl').textContent=(S.tempOff>0?'+':'')+S.tempOff+'°';updTop()};
     $('deer').oninput=e=>{S.deerAmt=+e.target.value};
     $('wolfT').onclick=()=>{S.wolves=!S.wolves;if(S.wolves&&!animals.some(a=>a.kind==='wolf'))sprinkle(2,'wolf',i=>ter[i]===FO||ter[i]===G);renderSheet()};
-    $('evT').onclick=()=>{S.events=S.events===false;renderSheet()};$('warT').onclick=()=>{S.warOn=S.warOn===false;renderSheet()};
+    $('evT').onclick=()=>{S.events=S.events===false;renderSheet()};$('warT').onclick=()=>{S.warOn=S.warOn===false;renderSheet()};$('foodT').onclick=()=>{S.foodWarn=S.foodWarn===false;renderSheet()};
     $('rtT').onclick=()=>{S.showRoutes=!S.showRoutes;renderSheet()};$('plT').onclick=()=>{S.showPlans=!S.showPlans;renderSheet()};$('ldT').onclick=()=>{S.showLands=S.showLands===false;renderSheet()};if(V)$('v3T').onclick=()=>{S.flat=!S.flat;renderSheet()};
     for(const b of B.querySelectorAll('[data-scen]'))b.onclick=()=>{pendingScen=b.dataset.scen;renderSheet()};
     if(pendingScen){$('scGo').onclick=()=>{const k=pendingScen;pendingScen=null;closeSheet();startScenario(k)};$('scNo').onclick=()=>{pendingScen=null;renderSheet()}}

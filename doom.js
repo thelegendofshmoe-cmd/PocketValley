@@ -21,7 +21,7 @@ function plague(x,y){
   G.notify(t?'Plague in '+t.name+(n?': '+many(n,'person is','people are')+' sick':'')+'. It will hang over the place for weeks':'A plague hangs over this spot. Whoever walks in will catch it','plague',((y|0)*W)+(x|0));
   G.tl('You sent a plague'+(t?' on '+t.name:''),'power')}
 // how fast a person with the plague fades, and who they pass it to. Called while they are awake or asleep, once an hour of their life
-function toll(p){return p.pl===2?rnd(3,4.4):1.3}
+function toll(p){return(p.pl===2?rnd(3,4.4):1.3)*(G.care(p.town)?.35:1)} // a hospital saves most of them
 function spread(p,near){if(!S.plg)return;const k=.3*power();if(k<=0)return;for(const q of near(p.x,p.y,1.9))if(q!==p&&!q.pl&&!(q.immune>0)&&Math.random()<k*((q.traits||[]).includes('hardy')?.6:1))infect(q)}
 function gone(p){if(S.plg)S.plg.dead++}
 function cure(x,y,r){let n=0;for(let k=zones().length-1;k>=0;k--){const z=zones()[k];if(far(z.x,z.y,x,y)<r+z.r*.5){zones().splice(k,1);n++}}return n}

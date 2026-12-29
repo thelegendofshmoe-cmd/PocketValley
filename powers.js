@@ -2,7 +2,7 @@
 // They move in real seconds, not in village hours, so they can be watched at any speed. game.js calls tick() and draw2(); view3d.js draws the same list in 3D.
 'use strict';
 globalThis.PVPowers=function(G){
-const {geo:{wx,wd,hyp,idx,we,ea,midX},W,H,S}=G,{G:GR,FO,HI,MO,WA,SA,RU,FA,TU,BR,S_HOUSE,S_CENTER,S_GRAN,S_WALL,S_TEMPLE,S_MARKET}=G.K;
+const {geo:{wx,wd,hyp,idx,we,ea,midX},W,H,S}=G,{G:GR,FO,HI,MO,WA,SA,RU,FA,TU,BR,S_HOUSE,S_CENTER,S_GRAN,S_WALL,S_TEMPLE,S_MARKET,S_MILL}=G.K;
 const rnd=(a,b)=>a+Math.random()*(b-a),ri=(a,b)=>Math.floor(rnd(a,b+1)),clamp=(v,a,b)=>v<a?a:v>b?b:v,pick=a=>a[(Math.random()*a.length)|0];
 const inb=(x,y)=>y>=0&&y<H,at=(x,y)=>idx(Math.floor(wx(x)),clamp(y|0,0,H-1));
 let list=[],shots=[],bookT=0;
@@ -23,7 +23,7 @@ function burst(x,y,n,cols,sp=5){for(let k=0;k<n;k++)bit(x,y,.3,pick(cols),{vx:rn
 const FIRE=['#ffcf4a','#ff7a2e','#ff5226','#fff2b0'],SMOKE='#5d5753';
 const flammable=i=>G.ter[i]===FO||G.ter[i]===GR||G.ter[i]===FA;
 // A building hit by a power comes down, or stays as a black shell until its people mend it weeks later. o keeps count for the report at the end
-const BUILT=k=>k===S_HOUSE||k===S_GRAN||k===S_WALL||k===S_TEMPLE||k===S_MARKET;
+const BUILT=k=>k===S_HOUSE||k===S_GRAN||k===S_WALL||k===S_TEMPLE||k===S_MARKET||k>=S_MILL;
 function smash(i,down,o){const k=G.struct[i];if(!BUILT(k))return false;const t=G.townById(G.structTown[i]);if(!t)return false;const was=G.war.broken(i);if(was&&Math.random()<.5)return false;
   if((k===S_HOUSE||k===S_GRAN||k===S_WALL)&&Math.random()<(was?.8:down))G.raze(i,'');else if(was)return false;else{G.war.hurt(i,5)}
   scar(i,300);if(o&&k!==S_WALL&&!was)o.fell=(o.fell||0)+1;t.scar=Math.max(t.scar||0,S.day+12);t.scarBy=o&&NAMES[o.k]||'the disaster';return true}

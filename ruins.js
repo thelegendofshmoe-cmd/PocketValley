@@ -3,12 +3,12 @@
 // A ruined building belongs to -1 minus the number of its ruin, so nothing treats it as part of a living village.
 'use strict';
 globalThis.PVRuins=function(G){
-const {geo:{wx,wd,hyp,idx,we,ea,midX},W,H,S,K:{G:GR,WA,FO,MO,FA,RU,SA,S_HOUSE,S_WELL,S_GRAN,S_DOCK,S_WALL,S_TEMPLE,S_MARKET,S_HALL,S_PART}}=G,N=W*H,MOST=40;
+const {geo:{wx,wd,hyp,idx,we,ea,midX},W,H,S,K:{G:GR,WA,FO,MO,FA,RU,SA,S_HOUSE,S_WELL,S_GRAN,S_DOCK,S_WALL,S_TEMPLE,S_MARKET,S_HALL,S_PART,S_MILL,big:BIGS}}=G,N=W*H,MOST=40;
 const rnd=(a,b)=>a+Math.random()*(b-a),luck=p=>Math.random()<p,cheb=(a,b)=>Math.max(Math.abs(wd(a%W-b%W)),Math.abs(((a/W)|0)-((b/W)|0)));
 const hash=n=>{const s=Math.sin(n*91.7+13.1)*43758.5453;return s-Math.floor(s)};
 const list=()=>Array.isArray(S.ruins)?S.ruins:(S.ruins=[]),by=new Map();
 const index=()=>{by.clear();for(const r of list())by.set(-1-r.id,r)};
-const solid=s=>s===S_HOUSE||s===S_GRAN||s===S_TEMPLE||s===S_MARKET||s===S_HALL,big=s=>s===S_MARKET||s===S_HALL;
+const solid=s=>s===S_HOUSE||s===S_GRAN||s===S_TEMPLE||s===S_MARKET||s===S_HALL||s>=S_MILL,big=s=>BIGS.has(s);
 const alive=r=>r.back?G.townById(r.back):null,title=r=>r.name?'Ruins of '+r.name:'Old ruins';
 function box(c,r,f){const x0=c%W,y0=(c/W)|0;for(let y=Math.max(0,y0-r);y<=Math.min(H-1,y0+r);y++)for(let x=x0-r;x<=x0+r;x++)f(idx(x,y))}
 

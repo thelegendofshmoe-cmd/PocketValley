@@ -3,14 +3,14 @@
 'use strict';
 globalThis.PVWar=function(G){
 const {geo:{wx,wd,hyp,idx,we,ea,midX},W,H,S,borders:B}=G,rnd=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>v<a?a:v>b?b:v,pick=a=>a[(Math.random()*a.length)|0],luck=p=>Math.random()<p;
-const {S_HOUSE,S_GRAN,S_WALL,S_TEMPLE,S_MARKET,WA,FA}=G.K,land=B.land,far=(i,j)=>hyp(i%W-j%W,((i/W)|0)-((j/W)|0)),tx=i=>i%W+.5,ty=i=>((i/W)|0)+.5;
+const {S_HOUSE,S_GRAN,S_WALL,S_TEMPLE,S_MARKET,S_MILL,WA,FA}=G.K,land=B.land,far=(i,j)=>hyp(i%W-j%W,((i/W)|0)-((j/W)|0)),tx=i=>i%W+.5,ty=i=>((i/W)|0)+.5;
 const list=()=>Array.isArray(S.wars)?S.wars:(S.wars=[]),names=a=>{const n=a.map(id=>land(id)).filter(Boolean).map(L=>L.name);return n.length<2?n.join(''):n.slice(0,-1).join(', ')+' and '+n[n.length-1]};
 const REST=20,ARMY=26,LAST=9,SCAR=26;
 const side=(w,id)=>w.s[0].includes(id)?0:w.s[1].includes(id)?1:-1,of=id=>list().find(w=>side(w,id)>=0)||null;
 const at=(a,b)=>list().some(w=>{const x=side(w,a),y=side(w,b);return x>=0&&y>=0&&x!==y});
 const places=id=>G.towns.filter(t=>t.land===id&&t.founded),folk=id=>G.people.filter(p=>p.town&&p.town.land===id&&p.age>=14).length;
 const brave=p=>(p.traits||[]).includes('brave');
-const might=p=>{const t=p.town;return(1+(G.has(t,'spears')?.6:0)+(G.has(t,'blasting')?.5:0)+(brave(p)?.4:0)+(p.hero?5:0))*clamp(p.health/80,.4,1.1)*(G.gifts.boon(t.land)?1.35:1)};
+const might=p=>{const t=p.town;return(1+(G.has(t,'spears')?.6:0)+(G.has(t,'blasting')?.5:0)+G.ages.arms(t)+(brave(p)?.4:0)+(p.hero?5:0))*clamp(p.health/80,.4,1.1)*(G.gifts.boon(t.land)?1.35:1)};
 const tellAll=(msg,icon,i)=>{G.notify(msg,icon,i??-1);G.tl(msg,'war')};
 const tieOf=(a,b)=>B.tie(a,b),pairs=(w,f)=>{for(const a of w.s[0])for(const b of w.s[1]){const r=tieOf(a,b);if(r)f(r)}};
 
@@ -73,7 +73,7 @@ function tick(dt){
       else if(A.c>56)off(w,'The army of '+land(A.L).name+' never found a way to '+t.name);continue}
     fight(w,A,t,a.filter(p=>p.trip.st==='stay'),d.filter(p=>p.trip.st==='stay'))}}
 function fight(w,A,t,a,d){ // half an hour of it
-  const wall=1.08+(G.count(t,S_WALL)?.2:0),pa=a.reduce((s,p)=>s+might(p),0),pd=d.reduce((s,p)=>s+might(p),0)*wall+t.stage*1.5+1;
+  const wall=1.08+(G.count(t,S_WALL)?.2:0)+G.ages.wall(t),pa=a.reduce((s,p)=>s+might(p),0),pd=d.reduce((s,p)=>s+might(p),0)*wall+t.stage*1.5+1;
   const hit=(Q,me,foe,x)=>{const k=clamp(.2*foe/Math.max(1,me),.04,.55)/(LAST*2);for(const p of Q){p.health=Math.max(Math.min(p.health,24),p.health-rnd(0,5));if(!luck(p.hero?k*.4:k))continue;
     if(p.town&&p.town.pop>5){const T=p.town;G.fall(p);A.lost[x]++;w.dead[x?1-A.e:A.e]++;T.hurt=(T.hurt||0)+1}else{p.trip.st='back';p.path=null}}};
   hit(a,pa,pd,0);hit(d,pd,pa,1);
@@ -96,7 +96,7 @@ function settle(w,A,t,win){ // who holds the place when the dust is gone
   for(const r of S.ties||[]){const o=r.a===L.id?r.b:r.b===L.id?r.a:0;if(o&&side(w,o)<0)r.mood=clamp(r.mood-5,-100,100)}
   over(w)}
 function wreck(t,s,n){ // houses broken in the fighting. A few are gone for good, the rest wait for repairs
-  const c=[];for(let y=-15;y<=15;y++)for(let x=-15;x<=15;x++){const X=t.c%W+x,Y=((t.c/W)|0)+y;if(Y<0||Y>=H)continue;const i=idx(X,Y),k=G.struct[i];if(G.structTown[i]===t.id&&(k===S_HOUSE||k===S_GRAN||k===S_WALL||k===S_TEMPLE||k===S_MARKET)&&!dm.has(i))c.push([far(i,s)*(k===S_WALL?.8:1)+rnd(0,7),i,k])}
+  const c=[];for(let y=-15;y<=15;y++)for(let x=-15;x<=15;x++){const X=t.c%W+x,Y=((t.c/W)|0)+y;if(Y<0||Y>=H)continue;const i=idx(X,Y),k=G.struct[i];if(G.structTown[i]===t.id&&(k===S_HOUSE||k===S_GRAN||k===S_WALL||k===S_TEMPLE||k===S_MARKET||k>=S_MILL)&&!dm.has(i))c.push([far(i,s)*(k===S_WALL?.8:1)+rnd(0,7),i,k])}
   c.sort((a,b)=>a[0]-b[0]);let k=0,gone=0,walls=0;for(const[,i,s2]of c){if(k>=n)break;if(s2===S_WALL){if(walls++>=n)continue}else k++;if(s2===S_HOUSE&&n>3&&gone<1+t.stage&&luck(.25)){G.raze(i,'');gone++;continue}hurt(i)}
   redo()}
 function hurt(i,more=0){const D=dmg();D.push([i,S.day+more]);if(more)dm.set(i,S.day+more);while(D.length>600){const[j]=D.shift();G.markTile(j);dm.delete(j)}G.markTile(i)}
@@ -130,7 +130,7 @@ function day(){
   if(S.warOn!==false&&!list().length&&S.day-(S.lastWar??(S.lastWar=S.day-REST+6))>=REST)for(const r of S.ties||[])if(r.st==='feud'&&S.day-r.since>=3&&r.mood<=-18&&can(r)&&luck(.2+(G.gifts.nature(land(r.a))<-4||G.gifts.nature(land(r.b))<-4?.04:0))){start(r);break}
   mend()}
 function mend(){ // every place repairs a building or two a day, once it has caught its breath and has the wood
-  const D=dmg();if(!D.length)return;const left=new Map();S.dmg=D.filter(([i,d])=>{const k=G.struct[i];if(!k||G.structTown[i]<0||!(k===S_HOUSE||k===S_GRAN||k===S_WALL||k===S_TEMPLE||k===S_MARKET))return false;const t=G.townById(G.structTown[i]);if(!t)return false;
+  const D=dmg();if(!D.length)return;const left=new Map();S.dmg=D.filter(([i,d])=>{const k=G.struct[i];if(!k||G.structTown[i]<0||!(k===S_HOUSE||k===S_GRAN||k===S_WALL||k===S_TEMPLE||k===S_MARKET||k>=S_MILL))return false;const t=G.townById(G.structTown[i]);if(!t)return false;
     if(S.day-d<5)return true;if(!left.has(t))left.set(t,1+(t.pop/45|0));const n=left.get(t);if(n<=0||t.wood<20||!luck(.7))return true;left.set(t,n-1);t.wood-=8;G.markTile(i);return false});redo()}
 const dmg=()=>Array.isArray(S.dmg)?S.dmg:(S.dmg=[]);let dm=new Map();
 function redo(){dm=new Map(dmg())}

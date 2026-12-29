@@ -112,7 +112,7 @@ function tick(dt){
       if(s.ppl.length<3){home(s,'too few people came aboard');continue}
       survey(true);s.p=wet(s.b)&&wet(s.e)?course(s.b,s.e):null;if(!s.p){home(s,'the way is shut');continue}
       s.pi=0;s.st='out';s.t=0;G.notify('The ship from '+s.town+' has set sail with '+folk(s.ppl.length),'ship',s.b);continue}
-    let go=KNOTS*Math.min(1,.35+s.t*.2)*dt;
+    let go=KNOTS*(s.tech&&s.tech.includes('steamships')?2:1)*Math.min(1,.35+s.t*.2)*dt;
     while(go>0&&s.pi<s.p.length){const q=Math.min(s.pi+1,s.p.length-1),j=s.p[q];
       // somebody put land in the way: find another way round, or go ashore right here
       if(!wet(j)){const i=s.p[s.pi],p=wet(i)&&wet(s.e)?course(i,s.e):null;if(p){s.p=p;s.pi=0;continue}s.f=near4(i).find(k=>k>=0&&k<N&&G.pass(k))??-1;s.c=-1;s.to=0;s.pi=s.p.length;break}

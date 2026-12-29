@@ -14,6 +14,7 @@ Open `index.html` in a browser. It's a few files, kept in the same folder, with 
 - `borders.js`: what neighboring countries think of each other (messengers, alliances, quarrels, joining)
 - `gifts.js`: the gifts that lift one country, and the help or raids that follow
 - `sea.js`: ships and settlers sailing to other coasts
+- `ages.js`: the iron, steam and electric ages: who gets there, castles, factories, railways, power stations, cars and planes
 - `war.js`: wars between countries: allies, armies, battles, places changing hands and the damage left behind
 - `ruins.js`: what happens to a town once everyone is gone, and the settlers who move back in
 - `move.js`: moving a world to another device by copy and paste

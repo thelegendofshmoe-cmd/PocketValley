@@ -1,0 +1,174 @@
+12-29 23:12:20.191  9301  9301 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-29 23:12:20.193  9301  9301 E libc    : Access denied finding property "persist.device_config.runtime_native_boot.profilebootclasspath"
+12-29 23:12:20.193  9301  9301 E libc    : Access denied finding property "persist.device_config.runtime_native_boot.enable_apex_image"
+12-29 23:12:20.193  9301  9301 I AndroidRuntime: Using default boot image
+12-29 23:12:20.193  9301  9301 E libc    : Access denied finding property "persist.device_config.runtime_native_boot.disable_lock_profiling"
+12-29 23:12:20.193  9301  9301 I AndroidRuntime: Leaving lock profiling enabled
+12-29 23:12:20.193  9301  9301 E libc    : Access denied finding property "persist.device_config.runtime_native_boot.enable_generational_cc"
+12-29 23:12:20.296  9301  9301 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-29 23:12:20.306  9301  9301 D AndroidRuntime: Shutting down VM
+12-29 23:12:22.012   521   566 I ActivityManager: Force stopping com.pocketvalley.app appid=10167 user=-1: deletePackageX
+12-29 23:12:22.012   521   566 I ActivityManager: Killing 9200:com.pocketvalley.app/u0a167 (adj 0): stop com.pocketvalley.app due to deletePackageX
+12-29 23:12:22.013   521   566 W ActivityTaskManager: Force removing ActivityRecord{d6f793a u0 com.pocketvalley.app/.MainActivity t26 f}}: app died, no saved state
+12-29 23:12:22.036  9233  9233 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-29 23:12:22.052   521   566 I ActivityManager: Killing 9233:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0a167i17 (adj 0): isolated not needed
+12-29 23:12:22.148   521   584 I ActivityManager: Force stopping com.pocketvalley.app appid=10167 user=0: pkg removed
+12-29 23:12:22.213  1709  1709 I MediaProvider: Invalidating LocalCallingIdentity cache for package com.pocketvalley.app. Reason: package android.intent.action.PACKAGE_REMOVED
+12-29 23:12:22.214   521   629 V StorageManagerService: Package com.pocketvalley.app does not have legacy storage
+12-29 23:12:22.216  1721  1721 I GsaVoiceInteractionSrv: O received Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:com.pocketvalley.app flg=0x4000010 (has extras) }
+12-29 23:12:22.219   521   612 I RollbackManager: broadcast=ACTION_PACKAGE_FULLY_REMOVED pkg=com.pocketvalley.app
+12-29 23:12:22.236   521   566 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:com.pocketvalley.app flg=0x4000010 (has extras) } to com.android.musicfx/.Compatibility$Receiver
+12-29 23:12:22.236   521   566 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:com.pocketvalley.app flg=0x4000010 (has extras) } to com.google.android.apps.maps/com.google.android.libraries.social.peoplekit.thirdparty.viewcontrollers.ThirdPartyReceiver
+12-29 23:12:22.236   521   566 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:com.pocketvalley.app flg=0x4000010 (has extras) } to com.google.android.apps.photos/com.google.android.libraries.social.peoplekit.thirdparty.viewcontrollers.ThirdPartyReceiver
+12-29 23:12:22.236   521   566 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:com.pocketvalley.app flg=0x4000010 (has extras) } to com.google.android.gms/.games.chimera.GamesSystemBroadcastReceiverProxy
+12-29 23:12:22.236   521   566 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:com.pocketvalley.app flg=0x4000010 (has extras) } to com.google.android.gms/.chimera.GmsIntentOperationService$PersistentTrustedReceiver
+12-29 23:12:22.236   521   566 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:com.pocketvalley.app flg=0x4000010 (has extras) } to com.google.android.googlequicksearchbox/com.google.android.apps.gsa.googlequicksearchbox.GelStubAppWatcher
+12-29 23:12:22.260  1217  1217 I GeofencerStateMachine: removeGeofences: removeRequest=RemoveGeofencingRequest[REMOVE_ALL packageName=com.pocketvalley.app]
+12-29 23:12:22.287   521  2665 I ActivityManager: Start proc 9337:com.android.chrome/u0a131 for broadcast {com.android.chrome/org.chromium.chrome.browser.browserservices.ClientAppBroadcastReceiver}
+12-29 23:12:22.297   521   521 W WifiService: Couldn't get PackageInfo for package:com.pocketvalley.app
+12-29 23:12:22.297   521   521 D WifiService: Remove settings for package:com.pocketvalley.app
+12-29 23:12:22.299   521   684 D WifiConfigManager: Remove all networks for app ApplicationInfo{c2db32e com.pocketvalley.app}
+12-29 23:12:22.367   521   684 I PasspointManager: No app ops listener found for com.pocketvalley.app
+12-29 23:12:22.370   521   521 W WifiService: Couldn't get PackageInfo for package:com.pocketvalley.app
+12-29 23:12:22.370   521   521 D WifiService: Remove settings for package:com.pocketvalley.app
+12-29 23:12:22.370   521   684 D WifiConfigManager: Remove all networks for app ApplicationInfo{6fd2cec com.pocketvalley.app}
+12-29 23:12:22.412   521   521 I ConditionProviders: Disallowing condition provider com.pocketvalley.app
+12-29 23:12:22.421   521   684 I PasspointManager: No app ops listener found for com.pocketvalley.app
+12-29 23:12:22.465   971   971 D Launcher.Model: package removed received com.pocketvalley.app
+12-29 23:12:22.465   971  1008 D PackageUpdatedTask: Removing app iconcom.pocketvalley.app
+12-29 23:12:22.472  1448  9370 W SQLiteLog: (28) double-quoted string literal: "com.pocketvalley.app"
+12-29 23:12:22.557  1448  9377 I Icing   : doRemovePackageData com.pocketvalley.app [CONTEXT service_id=21 ]
+12-29 23:12:22.563   521   584 I PackageDexOptimizer: Running dexopt (dexoptNeeded=1) on: /data/app/~~m4bFhizfdd7-Ra53l_p_Lw==/com.pocketvalley.app-Ebh_m81L919qv7otbUo8eg==/base.apk pkg=com.pocketvalley.app isa=x86_64 dexoptFlags=boot_complete,profile_guided,public,enable_hidden_api_checks targetFilter=speed-profile oatDir=/data/app/~~m4bFhizfdd7-Ra53l_p_Lw==/com.pocketvalley.app-Ebh_m81L919qv7otbUo8eg==/oat classLoaderContext=PCL[]{}
+12-29 23:12:22.564   445   445 V installd: DexInv: --- BEGIN '/data/app/~~m4bFhizfdd7-Ra53l_p_Lw==/com.pocketvalley.app-Ebh_m81L919qv7otbUo8eg==/base.apk' ---
+12-29 23:12:22.581  9383  9383 I dex2oat32: /apex/com.android.art/bin/dex2oat32 --input-vdex-fd=-1 --output-vdex-fd=9 --updatable-bcp-packages-file=/system/etc/updatable-bcp-packages.txt --resolve-startup-const-strings=true --max-image-block-size=524288 --compiler-filter=speed-profile --classpath-dir=/data/app/~~m4bFhizfdd7-Ra53l_p_Lw==/com.pocketvalley.app-Ebh_m81L919qv7otbUo8eg== --class-loader-context=PCL[]{} --generate-mini-debug-info --compact-dex-level=none --compilation-reason=install
+12-29 23:12:22.682   445   445 V installd: DexInv: --- END '/data/app/~~m4bFhizfdd7-Ra53l_p_Lw==/com.pocketvalley.app-Ebh_m81L919qv7otbUo8eg==/base.apk' (success) ---
+12-29 23:12:22.686   521   584 V BackupManagerService: [UserID:0] restoreAtInstall pkg=com.pocketvalley.app token=3 restoreSet=0
+12-29 23:12:22.711  1709  1709 I MediaProvider: Invalidating LocalCallingIdentity cache for package com.pocketvalley.app. Reason: package android.intent.action.PACKAGE_ADDED
+12-29 23:12:22.715  1721  1721 I GsaVoiceInteractionSrv: O received Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.pocketvalley.app flg=0x4000010 (has extras) }
+12-29 23:12:22.732  1217  9366 W GCM     : Unexpected forwarded intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.pocketvalley.app flg=0x4000010 cmp=com.google.android.gms/.chimera.PersistentIntentOperationService (has extras) }
+12-29 23:12:22.732  1217  9366 W GCM     : Unexpected forwarded intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.pocketvalley.app flg=0x4000010 cmp=com.google.android.gms/.chimera.PersistentIntentOperationService (has extras) }
+12-29 23:12:22.733   736   736 D AvrcpMediaPlayerList: Name of package changed: com.pocketvalley.app
+12-29 23:12:22.737  1448  9368 I ChromeSync: [Sync,SyncIntentOperation] Handling the intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.pocketvalley.app flg=0x4000010 cmp=com.google.android.gms/.chimera.GmsIntentOperationService (has extras) }.
+12-29 23:12:22.738  1448  9370 I FontsPackageChangeOp: Package com.pocketvalley.app has no metadata
+12-29 23:12:22.771   521  1811 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.pocketvalley.app/.MainActivity} from uid 2000
+12-29 23:12:22.777  1448  9368 I ChromeSync: [Persistence,AffiliationManager] One of affiliation or grouping data for android://wiiLtaszfz4kmmI_CbaDRDUfe1sJGvc4stMz9bmAAfCow858fW0Z6-lbL2kqIEYsoQQntyJezK-EpmiTeoqheg==@com.pocketvalley.app/ was not found. Marking affiliation data as stale...
+12-29 23:12:22.849   521   567 I ActivityManager: Start proc 9473:com.pocketvalley.app/u0a168 for pre-top-activity {com.pocketvalley.app/com.pocketvalley.app.MainActivity}
+12-29 23:12:23.202   521   567 I ActivityManager: Start proc 9537:com.google.android.webview:webview_service/u0a144 for service {com.google.android.webview/org.chromium.android_webview.services.VariationsSeedServer}
+12-29 23:12:23.253  9473  9473 E chromium: [ERROR:filesystem_posix.cc(62)] mkdir /data/user/0/com.pocketvalley.app/cache/WebView/Crashpad: No such file or directory (2)
+12-29 23:12:23.280   521   846 I ActivityManager: Start proc 9559:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0i18 for  {com.pocketvalley.app/org.chromium.content.app.SandboxedProcessService0:0}
+12-29 23:12:23.302  9473  9473 I TetheringManager: registerTetheringEventCallback:com.pocketvalley.app
+12-29 23:12:23.350  9473  9580 W chromium: [WARNING:dns_config_service_posix.cc(341)] Failed to read DnsConfig.
+12-29 23:12:23.538  1709  3332 I MediaProvider: Begin Intent { act=android.intent.action.PACKAGE_FULLY_REMOVED dat=package:com.pocketvalley.app flg=0x5000010 cmp=com.google.android.providers.media.module/com.android.providers.media.MediaService (has extras) }
+12-29 23:12:23.539  1709  3332 I MediaProvider: End Intent { act=android.intent.action.PACKAGE_FULLY_REMOVED dat=package:com.pocketvalley.app flg=0x5000010 cmp=com.google.android.providers.media.module/com.android.providers.media.MediaService (has extras) }
+12-29 23:12:23.619   521  1214 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.pocketvalley.app flg=0x4000010 (has extras) } to com.google.android.packageinstaller/com.android.packageinstaller.PackageInstalledReceiver
+12-29 23:12:23.619   521   566 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.pocketvalley.app flg=0x4000010 (has extras) } to com.google.android.gms/.games.chimera.GamesSystemBroadcastReceiverProxy
+12-29 23:12:23.619   521   566 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.pocketvalley.app flg=0x4000010 (has extras) } to com.google.android.gms/.gass.chimera.PackageChangeBroadcastReceiver
+12-29 23:12:23.619   521   566 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.pocketvalley.app flg=0x4000010 (has extras) } to com.google.android.gms/.chimera.GmsIntentOperationService$PersistentTrustedReceiver
+12-29 23:12:23.619   521   566 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.pocketvalley.app flg=0x4000010 (has extras) } to com.google.android.googlequicksearchbox/com.google.android.apps.gsa.googlequicksearchbox.GelStubAppWatcher
+12-29 23:12:23.620   521   566 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.pocketvalley.app flg=0x4000010 (has extras) } to com.google.android.ims/.receivers.RcsAutoStartReceiver
+12-29 23:12:23.812   521   565 D ArtManagerInternalImpl: /data/misc/iorapd/com.pocketvalley.app/1/com.pocketvalley.app.MainActivity/compiled_traces/compiled_trace.pb doesn't exist
+12-29 23:12:23.894   521   565 I ActivityTaskManager: Displayed com.pocketvalley.app/.MainActivity: +1s42ms
+12-29 23:12:27.825   438   438 E libc    : The property "ro.build.fingerprint" has a value with length 92 that is too large for __system_property_get()/__system_property_read(); use __system_property_read_callback() instead.
+12-29 23:12:27.828   447  9468 I iorapd  : Perfetto TraceBuffer saved to file: /data/misc/iorapd/com.pocketvalley.app/1/com.pocketvalley.app.MainActivity/raw_traces/1798585947827848601.perfetto_trace.pb
+12-29 23:12:35.885   521  1214 I ActivityManager: Force stopping com.pocketvalley.app appid=10168 user=0: from pid 9811
+12-29 23:12:35.886   521  1214 I ActivityManager: Killing 9473:com.pocketvalley.app/u0a168 (adj 0): stop com.pocketvalley.app due to from pid 9811
+12-29 23:12:35.888   521  1214 W ActivityTaskManager: Force removing ActivityRecord{8d35cf0 u0 com.pocketvalley.app/.MainActivity t27 f}}: app died, no saved state
+12-29 23:12:35.896   521  1214 I ActivityManager: Killing 9559:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0a168i18 (adj 0): isolated not needed
+12-29 23:12:40.471   521  2668 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.pocketvalley.app/.MainActivity} from uid 0
+12-29 23:12:40.505   521   567 I ActivityManager: Start proc 9848:com.pocketvalley.app/u0a168 for pre-top-activity {com.pocketvalley.app/com.pocketvalley.app.MainActivity}
+12-29 23:12:40.636   521   567 I ActivityManager: Start proc 9879:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0i19 for  {com.pocketvalley.app/org.chromium.content.app.SandboxedProcessService0:0}
+12-29 23:12:40.682  9848  9848 I TetheringManager: registerTetheringEventCallback:com.pocketvalley.app
+12-29 23:12:40.708  9848  9897 W chromium: [WARNING:dns_config_service_posix.cc(341)] Failed to read DnsConfig.
+12-29 23:12:41.220   521   565 D ArtManagerInternalImpl: /data/misc/iorapd/com.pocketvalley.app/1/com.pocketvalley.app.MainActivity/compiled_traces/compiled_trace.pb doesn't exist
+12-29 23:12:41.221   521   565 I ActivityTaskManager: Displayed com.pocketvalley.app/.MainActivity: +747ms
+12-29 23:12:42.465   438   438 E libc    : The property "ro.build.fingerprint" has a value with length 92 that is too large for __system_property_get()/__system_property_read(); use __system_property_read_callback() instead.
+12-29 23:12:45.496   447  9844 I iorapd  : Perfetto TraceBuffer saved to file: /data/misc/iorapd/com.pocketvalley.app/1/com.pocketvalley.app.MainActivity/raw_traces/1798585965496745200.perfetto_trace.pb
+12-29 23:12:56.889   521   554 I ActivityManager: Force stopping com.pocketvalley.app appid=10168 user=0: from pid 9942
+12-29 23:12:56.890   521   554 I ActivityManager: Killing 9848:com.pocketvalley.app/u0a168 (adj 0): stop com.pocketvalley.app due to from pid 9942
+12-29 23:12:56.892   521   554 W ActivityTaskManager: Force removing ActivityRecord{9cdbca7 u0 com.pocketvalley.app/.MainActivity t28 f}}: app died, no saved state
+12-29 23:12:56.900   521   554 I ActivityManager: Killing 9879:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0a168i19 (adj 0): isolated not needed
+12-29 23:12:57.543   521   566 I ActivityManager: Force stopping com.pocketvalley.app appid=10168 user=-1: installPackageLI
+12-29 23:12:57.544   521   584 I PackageManager: Update package com.pocketvalley.app code path from /data/app/~~m4bFhizfdd7-Ra53l_p_Lw==/com.pocketvalley.app-Ebh_m81L919qv7otbUo8eg== to /data/app/~~e_SoVkAVBhScsGcTzmOrBQ==/com.pocketvalley.app-EzSDhOuORNTKk4rWVJIVag==; Retain data and using new
+12-29 23:12:57.544   521   584 I PackageManager: Update package com.pocketvalley.app resource path from /data/app/~~m4bFhizfdd7-Ra53l_p_Lw==/com.pocketvalley.app-Ebh_m81L919qv7otbUo8eg== to /data/app/~~e_SoVkAVBhScsGcTzmOrBQ==/com.pocketvalley.app-EzSDhOuORNTKk4rWVJIVag==; Retain data and using new
+12-29 23:12:57.641   521   584 I ActivityManager: Force stopping com.pocketvalley.app appid=10168 user=0: pkg removed
+12-29 23:12:57.658  1721  1721 I GsaVoiceInteractionSrv: O received Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:com.pocketvalley.app flg=0x4000010 (has extras) }
+12-29 23:12:57.661   521   566 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:com.pocketvalley.app flg=0x4000010 (has extras) } to com.google.android.gms/.games.chimera.GamesSystemBroadcastReceiverProxy
+12-29 23:12:57.661   521   566 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:com.pocketvalley.app flg=0x4000010 (has extras) } to com.google.android.gms/.chimera.GmsIntentOperationService$PersistentTrustedReceiver
+12-29 23:12:57.661   521   566 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:com.pocketvalley.app flg=0x4000010 (has extras) } to com.google.android.googlequicksearchbox/com.google.android.apps.gsa.googlequicksearchbox.GelStubAppWatcher
+12-29 23:12:57.661   521   566 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.pocketvalley.app flg=0x4000010 (has extras) } to com.google.android.packageinstaller/com.android.packageinstaller.PackageInstalledReceiver
+12-29 23:12:57.661   521   566 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.pocketvalley.app flg=0x4000010 (has extras) } to com.google.android.gms/.games.chimera.GamesSystemBroadcastReceiverProxy
+12-29 23:12:57.661   521   566 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.pocketvalley.app flg=0x4000010 (has extras) } to com.google.android.gms/.gass.chimera.PackageChangeBroadcastReceiver
+12-29 23:12:57.661   521   566 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.pocketvalley.app flg=0x4000010 (has extras) } to com.google.android.gms/.chimera.GmsIntentOperationService$PersistentTrustedReceiver
+12-29 23:12:57.661   521   566 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.pocketvalley.app flg=0x4000010 (has extras) } to com.google.android.googlequicksearchbox/com.google.android.apps.gsa.googlequicksearchbox.GelStubAppWatcher
+12-29 23:12:57.661   521   566 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.pocketvalley.app flg=0x4000010 (has extras) } to com.google.android.ims/.receivers.RcsAutoStartReceiver
+12-29 23:12:57.670   736   736 D AvrcpMediaPlayerList: Name of package changed: com.pocketvalley.app
+12-29 23:12:57.670  1709  1709 I MediaProvider: Invalidating LocalCallingIdentity cache for package com.pocketvalley.app. Reason: package android.intent.action.PACKAGE_REMOVED
+12-29 23:12:57.675  1709  1709 I MediaProvider: Invalidating LocalCallingIdentity cache for package com.pocketvalley.app. Reason: package android.intent.action.PACKAGE_ADDED
+12-29 23:12:57.676  1721  1721 I GsaVoiceInteractionSrv: O received Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.pocketvalley.app flg=0x4000010 (has extras) }
+12-29 23:12:57.767   521   566 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REPLACED dat=package:com.pocketvalley.app flg=0x4000010 (has extras) } to com.google.android.gms/.gass.chimera.PackageChangeBroadcastReceiver
+12-29 23:12:57.767   521   566 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REPLACED dat=package:com.pocketvalley.app flg=0x4000010 (has extras) } to com.google.android.gms/.chimera.GmsIntentOperationService$PersistentTrustedReceiver
+12-29 23:12:57.767   521   566 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REPLACED dat=package:com.pocketvalley.app flg=0x4000010 (has extras) } to com.google.android.googlequicksearchbox/com.google.android.apps.gsa.googlequicksearchbox.GelStubAppWatcher
+12-29 23:12:57.767   521   566 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REPLACED dat=package:com.pocketvalley.app flg=0x4000010 (has extras) } to com.google.android.ims/.receivers.RcsAutoStartReceiver
+12-29 23:12:57.796  1721  1721 I GsaVoiceInteractionSrv: O received Intent { act=android.intent.action.PACKAGE_REPLACED dat=package:com.pocketvalley.app flg=0x4000010 (has extras) }
+12-29 23:12:57.930  1448  9993 I ChromeSync: [Sync,SyncIntentOperation] Handling the intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.pocketvalley.app flg=0x4000010 cmp=com.google.android.gms/.chimera.GmsIntentOperationService (has extras) }.
+12-29 23:12:57.946  1448  9974 W SQLiteLog: (28) double-quoted string literal: "com.pocketvalley.app"
+12-29 23:12:57.956  1448  9988 I FontsPackageChangeOp: Package com.pocketvalley.app has no metadata
+12-29 23:12:57.964  1448  9993 I ChromeSync: [Persistence,AffiliationManager] One of affiliation or grouping data for android://wiiLtaszfz4kmmI_CbaDRDUfe1sJGvc4stMz9bmAAfCow858fW0Z6-lbL2kqIEYsoQQntyJezK-EpmiTeoqheg==@com.pocketvalley.app/ was not found. Marking affiliation data as stale...
+12-29 23:12:57.980   521  2099 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.pocketvalley.app/.MainActivity} from uid 0
+12-29 23:12:58.033   521   567 I ActivityManager: Start proc 10012:com.pocketvalley.app/u0a168 for pre-top-activity {com.pocketvalley.app/com.pocketvalley.app.MainActivity}
+12-29 23:12:58.273 10012 10012 I TetheringManager: registerTetheringEventCallback:com.pocketvalley.app
+12-29 23:12:58.278   521   567 I ActivityManager: Start proc 10053:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0i20 for  {com.pocketvalley.app/org.chromium.content.app.SandboxedProcessService0:0}
+12-29 23:12:58.287 10012 10048 W chromium: [WARNING:dns_config_service_posix.cc(341)] Failed to read DnsConfig.
+12-29 23:12:58.719   521   565 D ArtManagerInternalImpl: /data/misc/iorapd/com.pocketvalley.app/2/com.pocketvalley.app.MainActivity/compiled_traces/compiled_trace.pb doesn't exist
+12-29 23:12:58.720   521   565 I ActivityTaskManager: Displayed com.pocketvalley.app/.MainActivity: +744ms
+12-29 23:13:02.979   438   438 E libc    : The property "ro.build.fingerprint" has a value with length 92 that is too large for __system_property_get()/__system_property_read(); use __system_property_read_callback() instead.
+12-29 23:13:02.984   447 10007 I iorapd  : Perfetto TraceBuffer saved to file: /data/misc/iorapd/com.pocketvalley.app/2/com.pocketvalley.app.MainActivity/raw_traces/1798585982984692654.perfetto_trace.pb
+12-29 23:13:19.851 10108 10108 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-29 23:13:19.854 10108 10108 I AndroidRuntime: Using default boot image
+12-29 23:13:19.854 10108 10108 I AndroidRuntime: Leaving lock profiling enabled
+12-29 23:13:19.935 10108 10108 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-29 23:13:20.938 10108 10108 D AndroidRuntime: Shutting down VM
+12-29 23:13:34.807 10129 10129 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-29 23:13:34.809 10129 10129 I AndroidRuntime: Using default boot image
+12-29 23:13:34.809 10129 10129 I AndroidRuntime: Leaving lock profiling enabled
+12-29 23:13:34.883 10129 10129 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-29 23:13:34.886 10129 10129 D AndroidRuntime: Shutting down VM
+12-29 23:13:39.895   438   438 E libc    : The property "ro.build.fingerprint" has a value with length 92 that is too large for __system_property_get()/__system_property_read(); use __system_property_read_callback() instead.
+12-29 23:13:41.413   521  2666 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.pocketvalley.app/.MainActivity} from uid 0
+12-29 23:13:41.561   521   565 D ArtManagerInternalImpl: /data/misc/iorapd/com.pocketvalley.app/2/com.pocketvalley.app.MainActivity/compiled_traces/compiled_trace.pb doesn't exist
+12-29 23:13:42.464   438   438 E libc    : The property "ro.build.fingerprint" has a value with length 92 that is too large for __system_property_get()/__system_property_read(); use __system_property_read_callback() instead.
+12-29 23:14:09.495 10171 10171 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-29 23:14:09.499 10171 10171 I AndroidRuntime: Using default boot image
+12-29 23:14:09.499 10171 10171 I AndroidRuntime: Leaving lock profiling enabled
+12-29 23:14:09.601 10171 10171 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-29 23:14:09.616 10171 10171 D AndroidRuntime: Shutting down VM
+12-29 23:14:14.619   438   438 E libc    : The property "ro.build.fingerprint" has a value with length 92 that is too large for __system_property_get()/__system_property_read(); use __system_property_read_callback() instead.
+12-29 23:14:16.398   521  2536 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.pocketvalley.app/.MainActivity} from uid 0
+12-29 23:14:16.585   521   565 D ArtManagerInternalImpl: /data/misc/iorapd/com.pocketvalley.app/2/com.pocketvalley.app.MainActivity/compiled_traces/compiled_trace.pb doesn't exist
+12-29 23:14:21.407   438   438 E libc    : The property "ro.build.fingerprint" has a value with length 92 that is too large for __system_property_get()/__system_property_read(); use __system_property_read_callback() instead.
+12-29 23:14:31.682 10206 10206 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-29 23:14:31.684 10206 10206 I AndroidRuntime: Using default boot image
+12-29 23:14:31.684 10206 10206 I AndroidRuntime: Leaving lock profiling enabled
+12-29 23:14:31.756 10206 10206 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-29 23:14:32.763 10206 10206 D AndroidRuntime: Shutting down VM
+12-29 23:14:46.882 10227 10227 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-29 23:14:46.884 10227 10227 I AndroidRuntime: Using default boot image
+12-29 23:14:46.884 10227 10227 I AndroidRuntime: Leaving lock profiling enabled
+12-29 23:14:46.965 10227 10227 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-29 23:14:46.979 10227 10227 D AndroidRuntime: Shutting down VM
+12-29 23:14:51.988   438   438 E libc    : The property "ro.build.fingerprint" has a value with length 92 that is too large for __system_property_get()/__system_property_read(); use __system_property_read_callback() instead.
+12-29 23:14:53.650   521  2536 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.pocketvalley.app/.MainActivity} from uid 0
+12-29 23:14:53.831   521   565 D ArtManagerInternalImpl: /data/misc/iorapd/com.pocketvalley.app/2/com.pocketvalley.app.MainActivity/compiled_traces/compiled_trace.pb doesn't exist
+12-29 23:14:58.665   438   438 E libc    : The property "ro.build.fingerprint" has a value with length 92 that is too large for __system_property_get()/__system_property_read(); use __system_property_read_callback() instead.
+12-29 23:15:08.961 10260 10260 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-29 23:15:08.964 10260 10260 I AndroidRuntime: Using default boot image
+12-29 23:15:08.964 10260 10260 I AndroidRuntime: Leaving lock profiling enabled
+12-29 23:15:09.046 10260 10260 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-29 23:15:09.885 10260 10260 D AndroidRuntime: Shutting down VM
+12-29 23:15:23.084 10281 10281 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-29 23:15:23.086 10281 10281 I AndroidRuntime: Using default boot image
+12-29 23:15:23.086 10281 10281 I AndroidRuntime: Leaving lock profiling enabled
+12-29 23:15:23.159 10281 10281 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-29 23:15:23.164 10281 10281 D AndroidRuntime: Shutting down VM
+12-29 23:15:23.667   521   560 W ActivityTaskManager: Activity top resumed state loss timeout for ActivityRecord{d95080f u0 com.pocketvalley.app/.MainActivity t29}
+12-29 23:15:28.173   438   438 E libc    : The property "ro.build.fingerprint" has a value with length 92 that is too large for __system_property_get()/__system_property_read(); use __system_property_read_callback() instead.

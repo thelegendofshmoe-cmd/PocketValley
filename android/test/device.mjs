@@ -59,6 +59,7 @@ ok('offers to bring a world',await js('!!document.querySelector("#mvS [data-mv=b
 await listen();await draw(true);console.log('info: one frame on the start screen takes',await frameMs(),'ms');await draw(false);await wait(1500);console.log('info: and without drawing',await frameMs(),'ms');
 await tap('#ttNew');await soon('!document.getElementById("newW").hidden');await tap('#scen [data-s=valley]');await wait(3000);console.log('info: the page saw',await js('seen.join(", ")')||'nothing');ok('a world starts',await soon('__pv.people.length>0&&document.getElementById("start").style.display==="none"'));
 const t0=await day();ok('time moves',await until(async()=>await day()>t0));await pic('2-valley',8000);
+await tap('#bGlobe');ok('the globe button shows the whole world',await soon('__pv.cam.z<__pv.V.whole()*1.1'),await js('__pv.cam.z'));await pic('2b-globe',8000);await tap('#bGlobe');ok('and comes back down',await soon('__pv.cam.z>__pv.V.whole()*1.5'));
 await js('window.samepage=1');
 
 await tap('#bMenu');ok('World sheet opens',await soon('document.getElementById("sheet").classList.contains("open")'));await pic('3-world-sheet');

@@ -8,7 +8,7 @@ const W=640,H=256,N=W*H,TS=16;
 const LW=320,LH=224,LY=16; // a whole flat world from before the globe: it became the land on one side of it
 const OW=112,OH=76,OX=104,OY=74; // the first maps were 112 by 76: their land sits here inside the bigger map
 const PW=224,PH=160,PX=48,PY=32; // the maps after those were 224 by 160, and theirs sits here
-const MAXP=1000,MAXT=42; // most people and most settlements in one world
+const MAXP=1200,MAXT=54; // most people and most settlements in one world
 const G=0,FO=1,HI=2,MO=3,WA=4,SA=5,TU=6,BR=7,RU=8,FA=9;
 const BASE=[1,1.7,2.6,Infinity,Infinity,1.3,1.1,1,1.4,1.25];
 const P_DIG=1,P_BRIDGE=2,P_PAVE=3,P_HOUSE=4,P_WELL=5,P_FARM=6,P_GRAN=7,P_DOCK=8,P_WALL=9,P_TEMPLE=10,P_MARKET=11,P_HALL=12,P_UP=13,P_CWALL=14,P_PALACE=15;
@@ -121,6 +121,22 @@ function route(from,to,maxN=2500){
       const j=y*W+x,c=CM[j];if(c===Infinity)continue;
       if(d>=4&&(CM[uy*W+x]===Infinity||CM[y*W+ux]===Infinity))continue;
       const nd=du+c*DD[d];if(nd<RD[j]-1e-5){if(RD[j]===Infinity)RL[rn++]=j;RD[j]=nd;RP[j]=u;hpush(nd+h(x,y),j)}
+    }
+  }
+  return null;
+}
+// the same for a long journey, over water too when they have boats
+function journey(from,to,wa){
+  for(let k=0;k<rn;k++)RD[RL[k]]=Infinity;rn=0;hn=0;if(from===to)return [];
+  const tx=to%W,ty=(to/W)|0,h=(x,y)=>{const a=Math.abs(wd(x-tx)),b=Math.abs(y-ty);return (a>b?a+b*.4142:b+a*.4142)*.7},cc=j=>{const c=CM[j];return c!==Infinity?c:ter[j]===WA?wa:Infinity};
+  RD[from]=0;RL[rn++]=from;hpush(h(from%W,(from/W)|0),from);
+  while(hn){
+    const u=hpop();if(u===to)return pathTo(RP,to,from);
+    const ux=u%W,uy=(u/W)|0,du=RD[u];if(hTop>du+h(ux,uy)+1e-3)continue;
+    for(let d=0;d<8;d++){
+      const y=uy+DY[d];if(y<0||y>=H)continue;const x=wx(ux+DX[d]),j=y*W+x,c=cc(j);if(c===Infinity)continue;
+      if(d>=4&&(cc(uy*W+x)===Infinity||cc(y*W+ux)===Infinity))continue;
+      const nd=du+c*DD[d];if(nd<RD[j]-1e-4){if(RD[j]===Infinity)RL[rn++]=j;RD[j]=nd;RP[j]=u;hpush(nd+h(x,y),j)}
     }
   }
   return null;
@@ -398,7 +414,7 @@ function load(t,g){const n=Math.floor(Math.min(LOADS[g],spare(t,g)));if(g!=='wat
 const TD=new Float32Array(N),TP=new Int32Array(N),WAYS=new Map();
 function way(a,b,boat){
   const k=a*N+b;let w=WAYS.get(k);if(w&&S.day-w.d<(w.p?5:1)&&w.d<=S.day&&w.b===boat)return w.p;
-  const r=dijkstra([a],TD,TP,{stop:u=>u===b,wa:boat?.75:Infinity});w={p:r<0?null:pathTo(TP,b,a),d:S.day,b:boat};if(WAYS.size>200)WAYS.clear();WAYS.set(k,w);return w.p;
+  w={p:journey(a,b,boat?.75:Infinity),d:S.day,b:boat};if(WAYS.size>200)WAYS.clear();WAYS.set(k,w);return w.p;
 }
 const wayTo=(a,b,boat)=>{const w=WAYS.get(b*N+a);if(w&&w.p&&w.b===boat&&S.day-w.d<5&&w.d<=S.day&&TM.size)return w.p.slice(0,-1).reverse().concat(b);const p=way(a,b,boat);return p&&p.slice()};
 function tradeLink(x,y){
@@ -1070,7 +1086,7 @@ function townDay(t,mem){
   const couples=coupleList(adults);
   // as the world fills up the big cities slow down first, so there are still children in the small villages
   const full=clamp((people.length/MAXP-.8)/.15,0,1),fair=Math.max(45,MAXP*1.1/Math.max(1,towns.length))*(t.stage===2?1.25:t.stage?1:.8),room=ROOM[t.stage]+(Math.min(ROOM[t.stage],fair)-ROOM[t.stage])*full;
-  if(couples.length&&pop<t.cap&&people.length<MAXP+(pop<20?40:0)&&pop<room&&t.food>pop*3&&(t.wd<60||t.water>pop)&&!(war.scarred(t)&&Math.random()<.55)){
+  if(couples.length&&pop<t.cap&&people.length<MAXP+(pop<30?90:0)&&pop<room&&t.food>pop*3&&(t.wd<60||t.water>pop)&&!(war.scarred(t)&&Math.random()<.55)){
     const n=1+(pop>8&&Math.random()<.4?1:0)+(Math.random()<pop/90?1:0);for(let k=0;k<n&&pop+k<t.cap;k++){const c=pickCouple(couples);if(c)bornTo(t,c)}
   }
   // crisis: no water at all
@@ -2365,14 +2381,14 @@ const howTo=()=>`<h4>Watching</h4><p>Villagers get thirsty, hungry, tired and co
     <h4>Ending a world</h4><p>Nuke is the last of the powers. Tap where it should fall, then press Launch the nuke. Nothing is left, and you can pick the next world right away, look around, or undo it. When you start a new world from the World menu you can also nuke the old one first.</p>
     <h4>Gifts</h4><p>Pick a gift and tap a village. Rain and blessings work at once, and Spring regrows the land and heals people. Gold, Sage and Hero lift a whole country for about 12 days. A country that likes its neighbors sends people over with carts, ideas or healing, and that neighbor may pass it on. A country that has fallen out with a neighbor, or is simply bold, sends raiders instead, and a won battle can take a village. The list of places says who would help and who would invade, so you can bring two countries closer or stir up trouble first. A festival cools old quarrels.</p>
     <h4>Ruins</h4><p>When a place empties, its buildings stay behind. They fall apart over the seasons, the fields turn to grass and young trees grow in the streets. Living villages nearby come for the stones. Now and then settlers move into old ruins that still have water, mend a few houses and use the old name again. Zoom in and tap a ruin to see whose it was.</p>
-    <h4>Across the sea</h4><p>A place that knows boats and has at least 16 people can send a ship. Tap Send a ship in World, or wait: a busy land sends one by itself in time. Up to 10 settlers go aboard with food and wood and sail off the map. When they find land, a ship button shows up above the map button. Tap it to sail over and back. Only the land you are looking at moves on, and the other one rests until you return. Later ships bring more people and ideas both ways.</p>
-    ${V?`<h4>Looking around in 3D</h4><p>Tap the round compass button to turn the view a quarter, so four taps go all the way round. Hold it for a moment to straighten the view. You can also drag it: sideways spins, up and down tilts. With two fingers you can move, pinch to zoom and twist to spin, whichever tool is picked. Tap Look to move with one finger. To go back to the flat map, or save battery, turn off 3D view in World.</p>`:'<h4>Looking around</h4><p>Drag with two fingers to move and pinch to zoom, or tap Look to move with one finger.</p>'}
-    <h4>How they solve problems</h4><p>Busy routes wear into trails, and trails are faster. Struggles give them ideas: long walks for water lead to clay jugs, then picks for tunnels, wells and blasting powder. Hunger leads to spears, fishing and farming. Crowding sends settlers off to found new villages, and the land has room for about 1,000 people. If water is cut off completely, they drink rain, dig through, or leave to find water. Spoiling food leads to granaries, wolf attacks to palisades, fishing to boats, and big villages build temples.</p>
+    <h4>Across the sea</h4><p>A place that knows boats and has at least 16 people can send a ship. Tap Send a ship in World, or wait: a busy land sends one by itself in time. Up to 10 settlers go aboard with food and wood and sail to a far coast, where they found a new place. You can watch the whole trip: tap Follow a ship in World. All of the globe moves on together, so the new land grows while you look elsewhere. Later ships bring more people and ideas.</p>
+    ${V?`<h4>Looking around in 3D</h4><p>Tap the round compass button to turn the view a quarter, so four taps go all the way round. Hold it for a moment to straighten the view. You can also drag it: sideways spins, up and down tilts. With two fingers you can move, pinch to zoom and twist to spin, whichever tool is picked. Tap Look to move with one finger, and give the map a flick to keep it turning. To go back to the flat map, or save battery, turn off 3D view in World.</p>`:'<h4>Looking around</h4><p>Drag with two fingers to move and pinch to zoom, or tap Look to move with one finger.</p>'}
+    <h4>How they solve problems</h4><p>Busy routes wear into trails, and trails are faster. Struggles give them ideas: long walks for water lead to clay jugs, then picks for tunnels, wells and blasting powder. Hunger leads to spears, fishing and farming. Crowding sends settlers off to found new villages, and the world has room for about 1,200 people. If water is cut off completely, they drink rain, dig through, or leave to find water. Spoiling food leads to granaries, wolf attacks to palisades, fishing to boats, and big villages build temples.</p>
     <h4>Towns, cities and countries</h4><p>A village that reaches 20 people and knows 5 inventions becomes a town, with paved streets, a market and bigger houses. At 45 people it becomes a city, with tall houses, a city hall and in time a stone wall. A city can then join the settlements around it into a country with its own name, color and border, and its capital builds a palace. More villages join as the years go by. Settlers who end up far from their capital are on their own, and can found a new country when they have grown. Tap the house button at the top for a list of every place and what each one needs to grow.</p>
     <h4>Trade</h4><p>Once there are two countries, their towns and cities send traders with a cart, or a boat where there is no way over land, to places in the other country. They take what the other place is short of and bring something back, so a city cut off from food, wood or water can be kept going by its neighbors. Towns near mountains cut stone, and stone makes walls, halls and tall houses go up faster. A place with steady trade also builds and learns faster. In the list of places, tap Follow a trader to go along.</p>
     <h4>Neighbors</h4><p>When two countries grow until they touch, both send messengers to the border. After that they get closer or colder: trade, weddings and facing aliens or a dragon together help, while crowding and hunger hurt. Good friends become allies, hold a feast with fireworks and trade more. In time allies can join into one country. If they fall out over land, trade stops and people march to the border to shout and shove. Nobody dies in these quarrels unless they turn into a war, but the winner pushes the border back, and a small village can change sides. They make peace after a while. The list of places shows how each pair is getting on, and you can bring them closer, stir up trouble or join allies yourself. A mark on the map shows where it is happening: gold rings for allies, red spears for a quarrel.</p>
     <h4>Wars</h4><p>A quarrel that goes on for too long can turn into a war. Allies may join in on either side. An army gathers at one place, marches across the land under its flags and fights for the next one, while its people run out to defend it. People die in wars. A side that wins a battle can take the place, even a city or a capital. Houses and walls are left broken until they are repaired, fields are trampled, and for some weeks there are fewer births, less food and fewer traders. A war ends when one side has lost its will to go on, and you can make peace yourself in the list of places. You can also start a war there between two countries that have fallen out. History keeps a list of every war. To live without them, turn wars off in World.</p>
-    <h4>Getting around the map</h4><p>Tap the map button above the compass for a small map of the whole world, then tap anywhere on it to go there.</p>
+    <h4>The globe</h4><p>The world is round. Keep going east or west and you come back to where you started, and there is ice at the top and the bottom. Tap the globe button to see the whole world from space, drag or flick it to spin it, and pinch in on any spot to come down to its streets. Tap the globe button again to go back to where you were. The map button opens a small map of the world. Tap anywhere on it to go there.</p>
     <h4>Families</h4><p>Villagers pair up and have children, who play near their parents and take after them. Each person has one or two traits, like Brave or Lazy, that change how they live. Tap a name on a person's card to jump to their family.</p>
     <h4>History</h4><p>The History tab charts how many people there are and keeps a timeline of births, deaths, inventions and surprises. Turn surprise events off in World.</p>
     <h4>Try this</h4><p>In Mountain wall, close the gap at the bottom of the ridge with the Mountain tool and watch what they do. Or paint a river through the middle of a village.</p>
@@ -2481,9 +2497,9 @@ function readWorld(d,half){
   if(first){for(const[k,T]of OLD){const v=unb64(d.arr[k],T);if(v.length!==n)return null;got[k]=v}
     if(d.arr2)try{const a=unb64(d.arr2.floodT,Float32Array),b=unb64(d.arr2.floodOrig,Uint8Array);if(a.length===n&&b.length===n){got.floodT=a;got.floodOrig=b}}catch(_){}else st.floods=0}
   else{const ids=[...d.towns.map(t=>t.id),...(Array.isArray(st.ruins)?st.ruins:[]).map(r=>r&&r.id>0?-1-r.id:-1)],A=(bk=d.bk||4,ARR());bk=.2;for(const k in A){got[k]=new A[k][0].constructor(n);unpack(d.arr[k],got[k],A[k][1],ids,n)}}
-  const mx=F?F.x+(half?LW:0):0,my=F?F.y:0,mt=i=>!F||!(i>=0)?i:idx(i%F.w+mx,((i/F.w)|0)+my),mv=q=>({...q,x:q.x+mx,y:q.y+my}),list=a=>Array.isArray(a)?a:[];
+  const mx=F?F.x+(half?LW:0):0,my=F?F.y:0,mt=i=>!F||!(i>=0)?i:idx(i%F.w+mx,((i/F.w)|0)+my),mv=q=>({...q,x:wx(q.x+mx),y:q.y+my}),list=a=>Array.isArray(a)?a:[];
   const o={F,first,half,mx,my,got,st,towns:d.towns.map(t=>({stage:0,land:0,...t,c:mt(t.c)})),people:d.people.map(p=>({...mv(p),ti:mt(p.ti),home:mt(p.home),trip:p.trip?{...p.trip,x:mt(p.trip.x)}:null,farT:0})),
-    animals:d.animals.map(a=>({...mv(a),ti:mt(a.ti),tx:first?-1:a.tx>=0?a.tx+mx:-1,ty:first?-1:a.ty>=0?a.ty+my:-1})),
+    animals:d.animals.map(a=>({...mv(a),ti:mt(a.ti),tx:first?-1:a.tx>=0?wx(a.tx+mx):-1,ty:first?-1:a.ty>=0?a.ty+my:-1})),
     graves:list(d.graves).filter(g=>g&&g.t>0).map(mv),clouds:list(d.clouds).map(mv),cam:{...d.cam},sky:F?[]:d.sky,sea:d.sea,come:[]};
   if(F){o.cam.x=(o.cam.x||0)+mx;o.cam.y=(o.cam.y||0)+my;
     st.ties=list(st.ties).filter(r=>r).map(r=>({...r,spot:mt(r.spot),g:r.g?{...r.g,s:mt(r.g.s)}:null}));st.ruins=list(st.ruins).filter(r=>r).map(r=>({...r,c:mt(r.c)}));

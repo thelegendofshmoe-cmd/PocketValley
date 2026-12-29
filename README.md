@@ -13,7 +13,7 @@ Open `index.html` in a browser. It's a few files, kept in the same folder, with 
 - `doom.js`: the plague that spreads from place to place, and the nuke that ends a world
 - `borders.js`: what neighboring countries think of each other (messengers, alliances, quarrels, joining)
 - `gifts.js`: the gifts that lift one country, and the help or raids that follow
-- `sea.js`: ships, settlers and the second land across the sea
+- `sea.js`: ships and settlers sailing to other coasts
 - `war.js`: wars between countries: allies, armies, battles, places changing hands and the damage left behind
 - `ruins.js`: what happens to a town once everyone is gone, and the settlers who move back in
 - `move.js`: moving a world to another device by copy and paste
@@ -31,19 +31,20 @@ Your world is saved in the browser as you play. Worlds saved by older versions s
 - **Spin and tilt:** tap the round compass button to turn a quarter, or drag it sideways to spin and up or down to tilt. Hold it to straighten the view. Twisting two fingers spins too.
 - **Mouse and keyboard:** right-drag to spin and tilt, scroll to zoom, WASD or the arrow keys to move, Q and E to spin, R and F to tilt.
 - **Flat map:** turn off **3D view** on the World sheet. The game also uses the flat map by itself where 3D isn't available.
-- **Overview map:** the map button above the compass shows the whole land. Tap a spot on it to go there.
-- **Across the sea:** once a ship has found land, the ship button above the map button sails between the two lands. **Send a ship** is on the World sheet.
+- **Globe:** the globe button shows the whole world from space, and a second tap goes back down. Drag or flick to spin it, and pinch in on a spot to come down there.
+- **Overview map:** the map button above the compass shows the whole world. Tap a spot on it to go there.
+- **Across the sea:** **Send a ship** and **Follow a ship** are on the World sheet.
 - Tap a villager or trader to follow them and see their family and traits, or tap a village to see how it's doing.
 
 ## What happens in the valley
 
 - Villagers invent ideas when they struggle: wells, bridges, roads, farming, warm clothes, granaries, fishing boats, palisades against wolves, temples and more.
 - Villages grow into towns and then cities, with markets, halls and stone walls. Strong cities found countries with a capital, borders and a flag. Settlers who go far from their capital are free to found a country of their own.
-- The map is 320 by 224 steps and holds about 1,000 people.
+- The world is a globe, 640 steps around and 256 from ice to ice, and holds about 1,200 people. A world saved before the globe keeps all its land and people on one side, and its second land across the sea, if it had one, becomes a continent on the other.
 - Once there are two countries, their towns send traders with a mule and cart, or a boat, to swap food, wood, stone and jugs of water. Places running short get help, and steady trade speeds up building and new ideas.
 - Countries that touch send people to meet at the border. They may become allies and trade more, or fall out over a piece of land and face each other across it, which can shift the border. Nobody dies in these quarrels, and they make peace in the end. Close allies can join into one country. The Places list shows how neighbors get along and lets you bring them closer, stir up trouble or join them.
 - A gift lifts one country for a while, and what it does with that depends on how it feels about its neighbors. Friends get carts, ideas and healers, and may pass the luck on. Rivals get raiders, who can carry off stores or take a village, and a few people may fall. The Places list shows which way each country leans.
-- A place that knows boats can send a ship with up to 10 settlers to a second land across the sea, and later ships carry people and ideas both ways. Only the land you are looking at moves on; the other rests inside the same save until you sail back.
+- A place that knows boats can send a ship with up to 10 settlers to a far coast, where they found a new place, and later ships carry more people and ideas.
 - A long quarrel can turn into a war. Allies join in, armies gather, march across the land and fight for the next place, and a side that wins can take it, even a city. People die, houses and walls stay broken until they are repaired, fields are trampled, and for some weeks there are fewer births, less food and less trade. You can start a war or make peace under Places, read about every war in History, or turn wars off in World.
 - A town that empties stays behind as ruins. Its houses go gray, fall in and become low mossy walls while the forest grows over them. Neighbors carry off some of the stone. Now and then new settlers move in and take up the old name. Ruins are listed under Places, and a tap on one tells you its story.
 - People pair up, have children who take after them, and carry family names. Each person has a trait or two, like brave, lazy or quick.

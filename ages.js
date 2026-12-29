@@ -2,7 +2,7 @@
 // castles and windmills, factories and railways, cars and planes. Each country gets there in its own time, so one can run trains while its neighbor still carries spears.
 'use strict';
 globalThis.PVAges=function(G){
-const {geo:{wx,wd,hyp,idx},W,H,S,RAIL,K:{WA,MO,FO,HI,FA,RU,BR,S_DOCK,S_TEMPLE,S_CENTER,S_MILL,S_KEEP,S_FACT,S_STATION,S_POWER,S_HOSP,S_AIR,P_MILL,P_KEEP,P_FACT,P_STATION,P_POWER,P_HOSP,P_AIR}}=G,N=W*H;
+const {geo:{wx,wd,hyp,idx},W,H,S,RAIL,K:{WA,MO,FO,HI,FA,RU,BR,S_DOCK,S_TEMPLE,S_CENTER,S_MILL,S_KEEP,S_FACT,S_STATION,S_POWER,S_HOSP,S_AIR,S_PAD,P_MILL,P_KEEP,P_FACT,P_STATION,P_POWER,P_HOSP,P_AIR,P_PAD}}=G,N=W*H;
 const rnd=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>v<a?a:v>b?b:v,luck=p=>Math.random()<p,X=i=>i%W+.5,Y=i=>((i/W)|0)+.5,far=(i,j)=>hyp(i%W-j%W,((i/W)|0)-((j/W)|0));
 const NAMES=['Simple tools','Iron age','Steam age','Electric age'],has=G.has;
 const TRAIN=24,FLY=40,REACH=95,CAR=2.1; // tiles an hour, tiles an hour, the longest railway line, how much faster a car is than a walk
@@ -39,7 +39,7 @@ function lot(t,r0,r1,n,want){
     if(ok&&v<bv){bv=v;best=q}}
   return best}
 function build(t,type,q,wood,msg){if(!q)return false;if(q.length>1)G.block(t,type,wood,q);else{G.plan1(t,type,q[0],wood)}if(msg)G.news('plan'+type,msg,'town',q[0]);return true}
-const LIST=[[P_MILL,'mill'],[P_KEEP,'keep'],[P_FACT,'fact'],[P_STATION,'station'],[P_POWER,'power'],[P_HOSP,'hosp'],[P_AIR,'air']],BY=Object.fromEntries(LIST.map(q=>[q[1],q[0]]));
+const LIST=[[P_MILL,'mill'],[P_KEEP,'keep'],[P_FACT,'fact'],[P_STATION,'station'],[P_POWER,'power'],[P_HOSP,'hosp'],[P_AIR,'air'],[P_PAD,'pad']],BY=Object.fromEntries(LIST.map(q=>[q[1],q[0]]));
 function plans(t){
   if(!era(t)||t.stage<1&&t.pop<14)return;for(const[p]of LIST)if(G.pending(t,p))return;const w=t.wood,n=s=>G.count(t,s),st=t.stage;
   if(has(t,'electricity')&&st===2&&w>=50&&!n(S_POWER)&&build(t,P_POWER,lot(t,7,17,4),45,t.name+' is building a power station'))return;
@@ -47,9 +47,10 @@ function plans(t){
   if(has(t,'railways')&&st>=1&&w>=30&&!n(S_STATION)&&partner(t)&&build(t,P_STATION,lot(t,4,14,1,j=>G.ter[j]===HI?3:0),25,t.name+' is building a railway station'))return;
   if(has(t,'medicine')&&st>=1&&w>=40&&!n(S_HOSP)&&build(t,P_HOSP,lot(t,2,13,1),35,t.name+' is building a hospital'))return;
   if(has(t,'mills')&&w>=25&&n(S_MILL)<Math.min(3,Math.ceil(t.pop/30))&&G.fields(t)>2&&build(t,P_MILL,lot(t,4,15,1,j=>G.ter[j]===HI?-1:0),20,t.name+' is building a windmill'))return;
+  if(G.moonshot(t)&&build(t,P_PAD,lot(t,8,20,4,j=>G.ter[j]===HI?3:0),55,t.name+' is building a launch pad'))return;
   if(has(t,'planes')&&st===2&&lit(t)&&w>=50&&!n(S_AIR)&&build(t,P_AIR,lot(t,8,18,4,j=>G.ter[j]===HI?3:0),40,t.name+' is laying out an airfield'))return;
   if(has(t,'castles')&&st>=1&&w>=50&&!n(S_KEEP)&&build(t,P_KEEP,lot(t,5,14,4,j=>G.ter[j]===HI?-.6:0),45,t.name+' is raising a castle'))return}
-const DONE={[P_MILL]:[S_MILL,'a windmill'],[P_KEEP]:[S_KEEP,'a castle'],[P_FACT]:[S_FACT,'a factory'],[P_STATION]:[S_STATION,'a railway station'],[P_POWER]:[S_POWER,'a power station'],[P_HOSP]:[S_HOSP,'a hospital'],[P_AIR]:[S_AIR,'an airfield']};
+const DONE={[P_MILL]:[S_MILL,'a windmill'],[P_KEEP]:[S_KEEP,'a castle'],[P_FACT]:[S_FACT,'a factory'],[P_STATION]:[S_STATION,'a railway station'],[P_POWER]:[S_POWER,'a power station'],[P_HOSP]:[S_HOSP,'a hospital'],[P_AIR]:[S_AIR,'an airfield'],[P_PAD]:[S_PAD,'a launch pad']};
 function built(t,type,i){const d=DONE[type];if(!d)return 0;G.log(t,'Built '+d[1]);if(type!==P_MILL&&type!==P_STATION)G.tl(t.name+' built '+d[1],'build');
   if(type===P_POWER)G.news('built'+type,'The lights came on in '+t.name,'age3',i);else G.news('built'+type,t.name+' finished '+d[1],'town',i);return d[0]}
 

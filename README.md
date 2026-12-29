@@ -15,6 +15,7 @@ Open `index.html` in a browser. It's a few files, kept in the same folder, with 
 - `gifts.js`: the gifts that lift one country, and the help or raids that follow
 - `sea.js`: ships and settlers sailing to other coasts
 - `ages.js`: the iron, steam and electric ages: who gets there, castles, factories, railways, power stations, cars and planes
+- `moon.js`: the Moon: rockets, who flies there, the bases and the life in them
 - `war.js`: wars between countries: allies, armies, battles, places changing hands and the damage left behind
 - `ruins.js`: what happens to a town once everyone is gone, and the settlers who move back in
 - `move.js`: moving a world to another device by copy and paste
@@ -33,6 +34,7 @@ Your world is saved in the browser as you play. Worlds saved by older versions s
 - **Mouse and keyboard:** right-drag to spin and tilt, scroll to zoom, WASD or the arrow keys to move, Q and E to spin, R and F to tilt.
 - **Flat map:** turn off **3D view** on the World sheet. The game also uses the flat map by itself where 3D isn't available.
 - **Globe:** the globe button shows the whole world from space, and a second tap goes back down. Drag or flick to spin it, and pinch in on a spot to come down there.
+- **The Moon:** tap it beside the globe, or tap **Go to the Moon** on the World sheet. Tap the Earth or **Back to Earth** to come home, and a base to see who lives there.
 - **Overview map:** the map button above the compass shows the whole world. Tap a spot on it to go there.
 - **Across the sea:** **Send a ship** and **Follow a ship** are on the World sheet.
 - Tap a villager or trader to follow them and see their family and traits, or tap a village to see how it's doing.
@@ -42,6 +44,8 @@ Your world is saved in the browser as you play. Worlds saved by older versions s
 - Villagers invent ideas when they struggle: wells, bridges, roads, farming, warm clothes, granaries, fishing boats, palisades against wolves, temples and more.
 - Villages grow into towns and then cities, with markets, halls and stone walls. Strong cities found countries with a capital, borders and a flag. Settlers who go far from their capital are free to found a country of their own.
 - The world is a globe, 640 steps around and 256 from ice to ice, and holds about 1,200 people. A world saved before the globe keeps all its land and people on one side, and its second land across the sea, if it had one, becomes a continent on the other.
+- Towns that build in stone go on through an iron, a steam and an electric age, each country at its own speed, with castles, windmills, factories, railways, steamships, street lights, tower blocks, hospitals, cars and planes.
+- A country with planes can work out rockets and fly to the Moon. Two people go with each rocket and stay, their base grows with every flight, and children are born there.
 - Once there are two countries, their towns send traders with a mule and cart, or a boat, to swap food, wood, stone and jugs of water. Places running short get help, and steady trade speeds up building and new ideas.
 - Countries that touch send people to meet at the border. They may become allies and trade more, or fall out over a piece of land and face each other across it, which can shift the border. Nobody dies in these quarrels, and they make peace in the end. Close allies can join into one country. The Places list shows how neighbors get along and lets you bring them closer, stir up trouble or join them.
 - A gift lifts one country for a while, and what it does with that depends on how it feels about its neighbors. Friends get carts, ideas and healers, and may pass the luck on. Rivals get raiders, who can carry off stores or take a village, and a few people may fall. The Places list shows which way each country leans.

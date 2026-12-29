@@ -165,7 +165,13 @@ uniform mat4 uVP;uniform mat4 uSM;uniform vec3 uSun,uSunC,uSky,uGnd,uCam,uHaze;u
 const VLIGHT=`
 vec3 plights(vec3 p,vec3 n){vec3 s=vec3(0.);for(int k=0;k<${LIGHTS};k++){vec4 q=uPL[k];if(q.w<=0.)continue;vec3 d=q.xyz-p;float l=length(d);float f=max(0.,1.-l/3.4);s+=vec3(1.,.58,.24)*f*f*q.w*(.45+.55*max(0.,dot(n,d/max(l,.01))));}return s;}
 `;
-const FLIGHT=`
+// how much of the ice at the poles a nuke has melted: uMelt is where it fell, how far its wave has come, and how much was gone already
+const MELT=`
+uniform vec4 uMelt;
+float far(vec2 p){float x=p.x-uMelt.x;x-=${fx(W,1)}*floor(x/${fx(W,1)}+.5);return length(vec2(x,p.y-uMelt.y));}
+float melt(float d){return max(uMelt.w,smoothstep(0.,45.,uMelt.z-d));}
+`;
+const FLIGHT=MELT+`
 uniform sampler2D uSh;uniform float uShPx,uShK;
 float unpk(vec4 c){return dot(c,vec4(1.,1./255.,1./65025.,1./16581375.));}
 float shade(vec3 s,float nl){
@@ -178,7 +184,7 @@ float shade(vec3 s,float nl){
 vec3 light(vec3 c,vec3 n,vec3 sm,vec3 pl){float nl=max(0.,dot(n,uSun));return c*(mix(uGnd,uSky,n.y*.5+.5)+uSunC*nl*shade(sm,nl)+pl);}
 vec3 haze(vec3 c,vec3 w){float d=length(w-uCam);c=mix(c,uHaze,clamp((d*uHazeK-.75)*.55,0.,.4)*(1.-uSp));
   if(uSp>0.){float f=1.-max(0.,dot(normalize(w+vec3(0.,uRl,0.)),(uCam-w)/d));c=mix(c,uHaze*vec3(.85,1.,1.2),uSp*(.08+.8*f*f*f));}return c;}
-float ice(vec2 p){float e=min(p.y,${fx(H,1)}-p.y);return 1.-smoothstep(4.5,8.,e+2.6*sin(p.x*${wv(.09)}+1.)+1.8*sin(p.x*${wv(.23)}+p.y*.2)+1.2*sin(p.x*${wv(.61)}+p.y*.7)+.6*sin(p.x*${wv(1.9)}-p.y*1.3));}
+float ice(vec2 p){float e=min(p.y,${fx(H,1)}-p.y)+14.5*melt(far(p));return 1.-smoothstep(4.5,8.,e+2.6*sin(p.x*${wv(.09)}+1.)+1.8*sin(p.x*${wv(.23)}+p.y*.2)+1.2*sin(p.x*${wv(.61)}+p.y*.7)+.6*sin(p.x*${wv(1.9)}-p.y*1.3));}
 `;
 const HEAD='precision highp float;\n';
 const PACK=`vec4 pk(float d){vec4 e=fract(d*vec4(1.,255.,65025.,16581375.));e-=e.yzww*vec4(1./255.,1./255.,1./255.,0.);return e;}`;
@@ -265,6 +271,25 @@ const SRC={
      vP=uM*(vU*(${fx(RAD)}+aP.y))/uF.z-vec3(0.,${fx(RAD)}/uF.z,0.);vec3 n=uM*rot(aN.xyz,vU);vS=(uSM*vec4(vP+n*.03,1.)).xyz;vL=plights(vP,n);gl_Position=uVP*vec4(vP,1.);}`,
   MOONFS.replace('HEADER','uniform mat3 uM;varying vec3 vW,vP,vN,vS,vL,vU,vC;').replace('GROUND','vec3 c=vC').replace('TURN','uM*rot(n,normalize(vU))').replace(/uWr/g,'4096.')],
  capD:[`uniform mat4 uSM;uniform mat3 uM;uniform vec4 uF;attribute vec3 aP;varying float vD;void main(){float d=length(aP.xz),a=d/${fx(RAD)};vec3 p=uM*(vec3(aP.xz*(sin(a)/max(d,.0001)),cos(a)).xzy*(${fx(RAD)}+aP.y))/uF.z;p.y-=${fx(RAD)}/uF.z;gl_Position=uSM*vec4(p,1.);vD=gl_Position.z*.5+.5;}`,null],
+ // the ice past the edge of the map once a nuke has reached it: it glows, breaks up into floes, and leaves dark sea with a small dirty cap in the middle
+ pole:[COMMON+BEND+VLIGHT+MELT+`attribute vec3 aP,aN;attribute vec4 aC;varying vec3 vP,vN,vS,vL,vU,vC;varying vec2 vO,vF;varying float vK;
+  void main(){float u=(aP.z-${fx(HH)})/${fx(RAD)},s=2./(exp(u)+exp(-u)),l=aP.x/${fx(RAD)},g=u<0.?0.:${fx(H,1)},w=clamp(1.-s/${fx(SEDGE)},0.,1.);vO=vec2(cos(l),sin(l))*s;
+    float d=mix(far(vec2(aP.x,g)),abs(g-uMelt.y)+${fx(Math.acos(Math.tanh(HH/RAD))*RAD/SEDGE)},w),m=melt(d);vF=vec2(uMelt.z-d,m);vK=smoothstep(-.03,.05,mix(.66,.24,m)-s);
+    vec3 p=aP;p.y=min(aP.y,mix(${fx(WL*SEDGE)}/s,aP.y,vK));if(w<.001){p.z+=(g>1.?-1.:1.)*(1.-vK);p.y-=.04*(1.-vK);}vP=bend(p);vU=bU;vC=aC.rgb;vN=mix(vec3(0.,1.,0.),aN,vK);vec3 n=rot(normalize(vN),bU);vS=(uSM*vec4(vP+n*.03,1.)).xyz;vL=plights(vP,n);gl_Position=uVP*vec4(vP,1.);}`,
+  COMMON+FLIGHT+ROT+`uniform vec3 uSea0,uSea1;varying vec3 vP,vN,vS,vL,vU,vC;varying vec2 vO,vF;varying float vK;
+  vec2 h2(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.xx+q.yz)*q.zy);}
+  float vn(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);return mix(mix(h2(i).x,h2(i+vec2(1.,0.)).x,f.x),mix(h2(i+vec2(0.,1.)).x,h2(i+vec2(1.,1.)).x,f.x),f.y);}
+  void main(){float m=vF.y,r=length(vO);vec2 p=vO*46.+vec2(80.,60.)+1.1*vec2(vn(vO*60.+9.),vn(vO*60.+70.)),c=floor(p);float a=9.,b=9.,id=0.;
+    for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=c+vec2(float(x),float(y)),h=h2(g),q=g+.15+.7*h-p;float d=dot(q,q);if(d<a){b=a;a=d;id=fract(h.x*7.3+h.y*3.1);}else if(d<b)b=d;}
+    float e=sqrt(b)-sqrt(a),q=mix(.66,.27,m)-r+(id-.5)*.30*m+(vn(vO*14.+30.)-.5)*.14*m,w=smoothstep(.03,.25,m)*(.03+.34*exp(-max(q,0.)*13.)),k=step(0.,q)*(m>.02?smoothstep(w,w+.07,e):1.);
+    vec3 up=normalize(vU),n=rot(normalize(vN),up),v=normalize(uCam-vP);float sh=shade(vS,1.),fr;
+    vec2 t=vO*${fx(RAD/SEDGE)};float A=cos(t.x*2.3+uT*1.1+sin(t.y*1.7+uT*.6))*uFine,B=cos(t.y*2.9-uT*.9+sin(t.x*1.3-uT*.4)*1.4)*uFine,D=cos(t.x*4.7+t.y*4.7+uT*1.9)*uFine;
+    vec3 wn=rot(normalize(vec3(A*.07+D*.035,1.,B*.07+D*.035)),up);fr=pow(1.-max(0.,dot(wn,v)),3.);
+    vec3 sea=(uSea1+.05*A*B)*(uSky*1.05+uSunC*.55*sh+vL);sea=mix(sea,uHaze*1.02,fr*.55);sea+=uSunC*pow(max(0.,dot(wn,normalize(v+uSun))),260.)*.8*sh;sea=mix(sea,vec3(.62,.54,.40)*(uSky+uSunC*.55*sh),.065); // the bottom shows through a little, as it does on the map
+    float dirt=m*(.30+.55*vn(vO*30.)*vn(vO*9.+5.)*1.6);vec3 ic=mix(vC,vec3(.36,.345,.335),clamp(dirt,0.,.8));ic=mix(ic,vec3(.50,.70,.78),m*.5*(1.-smoothstep(w+.05,w+.22,e)));
+    float hot=vF.x>0.?exp(-vF.x/22.):0.,front=vF.x>0.?exp(-vF.x/7.):0.;
+    vec3 o=mix(sea+vec3(1.,.36,.08)*hot*1.2,light(ic,n,vS,vL)*(1.-.35*hot)+vec3(.9,.34,.08)*hot*.55,k);o+=vec3(1.,.62,.25)*front;
+    gl_FragColor=vec4(haze(o,vP),1.);}`],
  // a ball hanging in the sky: the Moon seen from here, or the Earth seen from there
  orb:[`uniform vec4 uO;attribute vec2 aQ;varying vec2 vQ;void main(){vQ=aQ*1.5;gl_Position=vec4(uO.xy+aQ*uO.zw*1.5,0.,1.);}`,`uniform sampler2D uMap;uniform vec4 uTurn;uniform vec3 uL;uniform float uPx,uA,uAir;varying vec2 vQ;
    vec4 at(vec3 n){vec3 m=vec3(n.x,n.y*uTurn.y-n.z*uTurn.z,n.z*uTurn.y+n.y*uTurn.z);float s=clamp(m.y,-.9995,.9995);return texture2D(uMap,vec2(uTurn.x+atan(m.x,m.z)/6.2831853,uAir<.5?.5-asin(s)/3.14159265:.5-.5*log((1.+s)/(1.-s))*${fx(1/(2*Math.PI)*W/H)}));}
@@ -629,7 +654,7 @@ function syncLands(){
   gl.bindTexture(gl.TEXTURE_2D,ownTex);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,W,H,0,gl.RGBA,gl.UNSIGNED_BYTE,u);
 }
 function syncWorld(rdt){
-  const bo=A.doom.boom;if(bo&&bo.r>0){black.x=bo.x;black.y=bo.y;black.r=bo.r;black.s=1}else if(topoAll)black.s=0;else if(black.s>0&&!texQ.size)black.s=Math.max(0,black.s-rdt*.6);
+  const bo=A.doom.boom;melted.m=A.doom.melt;melted.r=-1e4;if(bo&&bo.r>0){melted.x=bo.x;melted.y=bo.y;melted.r=bo.w}if(bo&&bo.r>0){black.x=bo.x;black.y=bo.y;black.r=bo.r;black.s=1}else if(topoAll)black.s=0;else if(black.s>0&&!texQ.size)black.s=Math.max(0,black.s-rdt*.6);
   const d=A.dirtyTiles;if(topoAll){d.clear();rebuildAll()}
   if(d.size){const ter=A.ter;let x0=1e9,y0=1e9,x1=-1e9,y1=-1,xr=-1;
     for(const i of d){texQ.add(i);const x=i%W,y=(i/W)|0,c=chunkAt(x,y);c.props=true;if(c.sea&&ter[i]!==WA)c.sea=false;const q=way(i);if(lt[i]!==ter[i]||lr[i]!==q){lr[i]=q;for(let e=0;e<8;e++){const X=x+DX[e],Y=y+DY[e];if(inb(X,Y))texQ.add(idx(X,Y))}}
@@ -969,6 +994,8 @@ function mushroom(b,T){ // falling, then the flash, the ring that runs over the 
   const w=Math.min(13,3+b.r*.4);for(let k=0;k<18;k++){const a=k/18*6.283+T*.05,x=b.x+Math.cos(a)*w,y=b.y+Math.sin(a)*w;put(ghosts,'puff',x,LEV(x,y)+.8,y,k,2.8,1.4+.5*hash(k),2.8,0,C(k+60),.7*end*clamp(1.4-e/9,0,1))}
   if(b.r<b.most){const n=96;for(let k=0;k<n;k++){const a=k/n*6.2832,c=(k+1)/n*6.2832,X=b.x+Math.cos(a)*b.r,Y=b.y+Math.sin(a)*b.r;if(Y<-30||Y>H+30||!nearBy(X,Y,20))continue;const P=(t,r,h)=>{const x=b.x+Math.cos(t)*r,y=b.y+Math.sin(t)*r;return[x,LEV(x,y)+h,y]},i=Math.max(0,b.r-5);
       strip(P(a,b.r,2.6),P(c,b.r,2.6),P(a,b.r,.1),P(c,b.r,.1),[1,.82,.5],.85);strip(P(a,b.r,2.4),P(c,b.r,2.4),P(a,i,.3),P(c,i,.3),[1,.42,.12],.5);if(k%2)sprite(X,LEV(X,Y)+1,Y,5,[1,.55,.2],.5,0,1);if(k%3===0)put(ghosts,'puff',P(a,i,1)[0],LEV(X,Y)+1.2,P(a,i,1)[2],k,2.6,1.6,2.6,0,[.42,.36,.32],.6)}}
+  for(let k=0;k<150;k++){const top=k&1,l=hash(k*7)*W,q=hash(k*11+3),D=Math.acos(Math.tanh(HH/RAD))*(1-q*q*.8),u=Math.atanh(Math.cos(D)),y=HH+(top?1:-1)*u*RAD,sc=Math.cosh(u)*SEDGE,near=Math.abs((top?H:0)-b.y),d=mix(Math.hypot(wd(l-b.x),near),near+107,1-1/sc),a=(b.w-d-4)/(150+90*hash(k+5)); // steam off the ice at the poles
+    if(a<=0||a>=1||!nearBy(l,y,24))continue;const s=(3.5+13*Math.sqrt(a))*sc,v=.80+.16*hash(k+9);sprite(l,(1+13*a)*sc,y,s*1.5,[v,v*(.95+.05*a),v*(.90+.10*a)],.7*(1-a)*Math.min(1,a*9),0,0)}
   glows.push([b.x,g+4,b.y,8*hot]);}
 function skyThings(rdt,T,night,lod){
   glows.length=0;for(const g of burns)glows.push(g);const dk=1-night*.68;plagueMist(rdt,T,dk);if(A.doom.boom)mushroom(A.doom.boom,T);if(!A.sky.length&&!A.shots.length){if(eyes.size)eyes.clear();return}
@@ -1075,9 +1102,10 @@ function attrs(p,set){ // set: name -> [buffer,size,type,norm,stride,offset,divi
 const mset=(b)=>({aP:[b,3,5126,false,20,0,0],aN:[b,3,5120,true,20,12,0],aC:[b,4,5121,true,20,16,0]});
 function iset(o,b,off,n=3){const s=n===3?48:80;['iA','iB','iC','iD','iE'].slice(0,n).forEach((k,i)=>o[k]=[b,4,5126,false,s,off+i*16,1]);return o}
 const black={x:0,y:0,r:0,s:0}; // ground a nuke has just burnt, shown at once while its picture is still being painted
+const melted={x:0,y:0,r:-1e4,m:0}; // the ice at the poles: where the wave of a nuke is now, and how much ice was gone already
 let E={};// this frame's light and air
 function common(p){const u=p.u;if(u.uVP)gl.uniformMatrix4fv(u.uVP,false,VP);if(u.uSM)gl.uniformMatrix4fv(u.uSM,false,SM);const v=(n,q)=>{if(u[n])gl.uniform3f(u[n],q[0],q[1],q[2])},f=(n,q)=>{if(u[n])gl.uniform1f(u[n],q)};if(u.uMap)gl.uniform1i(u.uMap,0);
-  v('uSun',E.sun);v('uSunC',E.sunC);v('uSky',E.sky);v('uGnd',E.gnd);v('uCam',[C.px,C.py,C.pz]);v('uHaze',E.haze);if(u.uPL)gl.uniform4fv(u.uPL,E.pl);f('uT',E.T);f('uSnow',E.snow);f('uShOn',Q.shadow&&cam.z>3?1:0);f('uShK',E.shK*sstep(3,4.5,cam.z));f('uHazeK',moonOn?0:1/Math.max(60,C.dist*1.5));
+  v('uSun',E.sun);v('uSunC',E.sunC);v('uSky',E.sky);v('uGnd',E.gnd);v('uCam',[C.px,C.py,C.pz]);v('uHaze',E.haze);if(u.uPL)gl.uniform4fv(u.uPL,E.pl);if(u.uMelt)gl.uniform4f(u.uMelt,melted.x,melted.y,melted.r,melted.m);f('uT',E.T);f('uSnow',E.snow);f('uShOn',Q.shadow&&cam.z>3?1:0);f('uShK',E.shK*sstep(3,4.5,cam.z));f('uHazeK',moonOn?0:1/Math.max(60,C.dist*1.5));
   f('uShPx',shSize?1/shSize:0);f('uNight',E.night);f('uWind',E.wind);v('uLeaf',E.leaf);v('uGrass',moonOn?ONE:SKIN.grass);v('uSea0',SKIN.sea[0]);v('uSea1',SKIN.sea[1]);f('uCap',E.cap);f('uWave',E.wind);f('uSnowP',.85);v('uR',C.r);v('uU',C.u);if(u.uF)gl.uniform4f(u.uF,B.x,B.y,B.s,B.t);f('uSp',moonOn?0:C.sp);f('uRl',B.r);f('uFine',sstep(1.8,5,cam.z));
   if(u.uTex){gl.uniform1i(u.uTex,0);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,ownTex);gl.uniform1i(u.uOwn,2);gl.activeTexture(gl.TEXTURE0);const on=S.showLands!==false&&S.lands&&S.lands.length&&!A.doom.boom;gl.uniform4f(u.uBoom,black.x,black.y,black.r,black.s);f('uTint',on?mix(.34,.1,sstep(4,16,cam.z)):0);f('uBw',Math.max(.1,1.5/cam.z))}if(u.uSh){gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,shTex);gl.uniform1i(u.uSh,1);gl.activeTexture(gl.TEXTURE0)}
 }
@@ -1183,7 +1211,7 @@ function* makeMoon(){
 const deepOf=L=>L===LOOKS[0]?[26,78,132]:L.sea[1].map((v,q)=>255*(v*.75+L.sea[0][q]*.12));
 function* makeEarth(){const DEEP=deepOf(SKIN);  // how the Earth looks from out there: today's land and sea, clouds, and the lights of its cities
   const px=new Uint8Array(OW*OH*4);if(!cloudy){const c=new Uint8Array(OW*OH);for(let y=0;y<OH;y++){const[q,Z]=row(y,OH);for(let x=0;x<OW;x++){const l=(x+.5)/OW*6.2831853,X=Math.cos(l)*q,Y=Math.sin(l)*q;c[y*OW+x]=sstep(.51,.60,ballN(X,Y,Z*1.7,30)*.75+ballN(X,Y,Z,90)*.25)*210}if(!(y&3))yield}cloudy=c}
-  for(let y=0;y<OH;y++){const Y=Math.min(H-1,((y+.5)/OH*H)|0),pole=sstep(16,5,Math.min(Y,H-Y)+4*Math.sin(y*3));for(let x=0;x<OW;x++){const i=Y*W+(((x+.5)/OW*W)|0),q=isW(A.ter[i])?DEEP:A.burn[i]>0?[44,36,30]:PAL[A.ter[i]],o=(y*OW+x)*4,c=cloudy[y*OW+x]/255,k=isW(A.ter[i])?1:.92;for(let e=0;e<3;e++)px[o+e]=mix(mix(q[e]*k,238,pole),250,c);px[o+3]=255}if(!(y&15))yield}
+  for(let y=0;y<OH;y++){const Y=Math.min(H-1,((y+.5)/OH*H)|0),pole=sstep(16,5,Math.min(Y,H-Y)+4*Math.sin(y*3))*(1-.85*A.doom.melt);for(let x=0;x<OW;x++){const i=Y*W+(((x+.5)/OW*W)|0),q=isW(A.ter[i])?DEEP:A.burn[i]>0?[44,36,30]:PAL[A.ter[i]],o=(y*OW+x)*4,c=cloudy[y*OW+x]/255,k=isW(A.ter[i])?1:.92;for(let e=0;e<3;e++)px[o+e]=mix(mix(q[e]*k,238,pole),250,c);px[o+3]=255}if(!(y&15))yield}
   for(const t of A.towns){if(!t.founded||!A.ages.lit(t))continue;const X=(t.c%W+.5)/W*OW,Y=((t.c/W|0)+.5)/H*OH,r=t.stage===2?3:2;for(let b=-r;b<=r;b++)for(let a=-r;a<=r;a++){const y=(Y|0)+b,o=(y*OW+(((X|0)+a)%OW+OW)%OW)*4+3;if(y<0||y>=OH)continue;px[o]=Math.min(px[o],255-230*clamp(1.2-Math.hypot(a,b)/r,0,1))}}
   ePx=px;eFresh=true}
 function afar(rdt){ // keeps both pictures ready, and moves a trip along
@@ -1223,8 +1251,8 @@ function orb(){
 let fTex=null,fKey='',hopping=false,hop=0,farAt=null;
 const farSpot=()=>{const[x,y,r,a]=orbSpot();return[-x*.98,y+r*.35,r*.62,a]};
 function farPic(){ // its land as it was when they left, or a guess at one that nobody has been to
-  const q=A.planet.other;if(!q)return false;const k=q.name+q.look+(q.map?q.map.length+q.info.day:'?');if(k===fKey)return true;fKey=k;const w=A.planet.MW,h=A.planet.MH,L=LOOKS[q.look]||LOOKS[0],D=deepOf(L),px=new Uint8Array(w*h*4);
-  for(let y=0;y<h;y++){const[c,Z]=row(y,h),pole=sstep(5,1,Math.min(y,h-1-y));for(let x=0;x<w;x++){const l=(x+.5)/w*6.2831853,X=Math.cos(l)*c,Y=Math.sin(l)*c,o=(y*w+x)*4,t=q.map?q.map[y*w+x]:ballN(X,Y,Z,14)>.52?ballN(X,Y,Z,33)>.52?'1':'0':'4',C=t==='x'?[44,36,30]:+t===4||+t===7?D:L.pal[+t]||L.pal[0],m=sstep(.52,.62,ballN(X,Y,Z*1.7,26))*.75;for(let e=0;e<3;e++)px[o+e]=mix(mix(C[e],238,pole),250,m);px[o+3]=255}}
+  const q=A.planet.other;if(!q)return false;const k=q.name+q.look+(q.map?q.map.length+q.info.day:'?');if(k===fKey)return true;fKey=k;const w=A.planet.MW,h=A.planet.MH,L=LOOKS[q.look]||LOOKS[0],D=deepOf(L),px=new Uint8Array(w*h*4);let land=1,burnt=0;for(const t of q.map||'')if(t==='x'){land++;burnt++}else if(+t!==4)land++;const left=1-.85*sstep(.3,.8,burnt/land); // a burnt planet has little ice left
+  for(let y=0;y<h;y++){const[c,Z]=row(y,h),pole=sstep(5,1,Math.min(y,h-1-y))*left;for(let x=0;x<w;x++){const l=(x+.5)/w*6.2831853,X=Math.cos(l)*c,Y=Math.sin(l)*c,o=(y*w+x)*4,t=q.map?q.map[y*w+x]:ballN(X,Y,Z,14)>.52?ballN(X,Y,Z,33)>.52?'1':'0':'4',C=t==='x'?[44,36,30]:+t===4||+t===7?D:L.pal[+t]||L.pal[0],m=sstep(.52,.62,ballN(X,Y,Z*1.7,26))*.75;for(let e=0;e<3;e++)px[o+e]=mix(mix(C[e],238,pole),250,m);px[o+3]=255}}
   if(!fTex){fTex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,fTex);groundPar();gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT)}picture(fTex,w,h,px);return true}
 function farOrb(rdt){
   hop=hopping?Math.min(1,hop+rdt/.95):0;if(trip||C.sp<=.01&&!hop||!farPic())return;let[x,y,r,a]=farSpot(),al=C.sp;if(hop){const e=hop*hop*(3-2*hop);x*=1-e;y*=1-e;r=mix(r,a,e*e*.6+e*.4);al=1}
@@ -1322,7 +1350,8 @@ function frame(rdt,na){
   gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);
   p=use(P.land);common(p);drawLand(p,seenC);
   p=use(P.prop);common(p);
-  if(skirt.n){attrs(p,iset(mset(skirt.b),oneInst,0));if(p.u.uSnowP)gl.uniform1f(p.u.uSnowP,0);inst(skirt.n,1);if(p.u.uSnowP)gl.uniform1f(p.u.uSnowP,.85)}
+  const ruined=melted.r>0||melted.m>0;if(skirt.n&&ruined){p=use(P.pole);common(p);attrs(p,mset(skirt.b));gl.drawArrays(gl.TRIANGLES,0,skirt.n);calls++;tris+=skirt.n/3;p=use(P.prop);common(p)}
+  else if(skirt.n){attrs(p,iset(mset(skirt.b),oneInst,0));if(p.u.uSnowP)gl.uniform1f(p.u.uSnowP,0);inst(skirt.n,1);if(p.u.uSnowP)gl.uniform1f(p.u.uSnowP,.85)}
   drawStatic(p,seenC,cam.z>=12?STATIC:STATIC.filter(n=>n!=='tuft'&&n!=='flower'&&(cam.z>=6||n!=='berry')&&(cam.z>=4||n!=='bush'&&n!=='rock')&&(cam.z>=1.9||n!=='pine'&&n!=='leaf')),far);drawLists(p,lists,null,cam.z<7);
   p=use(P.body);common(p);drawBodies(p,cam.z<16);
   gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE);

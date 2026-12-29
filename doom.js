@@ -45,18 +45,19 @@ let b=null,rings=null;const FALL=2.6,LAST=17;
 function launch(x,y,then){
   if(b)return false;x=wx(x);y=clamp(y,1,H-1);rings=[];let most=0;
   for(let i=0;i<N;i++){const d=hyp(i%W+.5-x,((i/W)|0)+.5-y)|0;(rings[d]||(rings[d]=[])).push(i);if(d>most)most=d}
-  b={k:'nuke',id:1,x,y,h:30,t:0,r:0,T:LAST,most,done:-1,then:then||'',people:G.people.length,places:G.towns.filter(t=>t.founded).length,day:S.day+1,before:G.keep()};
+  b={k:'nuke',id:1,x,y,h:30,t:0,r:0,w:0,T:LAST,most,done:-1,then:then||'',people:G.people.length,places:G.towns.filter(t=>t.founded).length,day:S.day+1,before:G.keep()};
   G.quiet(true);G.start(b);return true}
 const speed=e=>e<.5?14:14+Math.min(46,(e-.5)*26);
 function tick(ds){
   if(!b)return;b.t+=ds;if(b.t<FALL){const q=b.t/FALL;b.h=30*(1-q*q);return}
   if(b.r===0){S.shake=2.6;S.flash=2.2;b.h=0}const e=b.t-FALL;if(e<6)S.shake=Math.max(S.shake,.5*(1-e/6));
-  b.r=Math.min(b.most+2,b.r+speed(e)*ds+.01);
+  b.w+=speed(e)*ds+.01;b.r=Math.min(b.most+2,b.w); // w goes on past the edge of the map, over the ice at the poles
   const to=Math.min(b.most,b.r|0);if(to>b.done){for(let d=b.done+1;d<=to;d++)for(const i of rings[d]||[])burnt(i,d);b.done=to}
   for(let k=G.people.length-1;k>=0;k--){const p=G.people[k];if(far(p.x,p.y,b.x,b.y)<b.r)G.vanish(p)}
   for(const a of G.animals.slice())if(far(a.x,a.y,b.x,b.y)<b.r)G.killAnimal(a);
   for(const t of G.towns.slice())if(far(cx(t),cy(t),b.x,b.y)<b.r)G.killTown(t);
-  if(b.t>=LAST&&b.done>=b.most){const o=b;b=null;rings=null;G.quiet(false);G.over(o)}}
+  if(b.t>=LAST&&b.done>=b.most){const o=b;b=null;rings=null;S.melt=now();G.quiet(false);G.over(o)}}
+const melt=()=>S.melt>=0?clamp(1.2-(now()-S.melt)/(38*24),0,1):0; // how much of the ice at the poles is gone: nearly all for a week, then it freezes over again as the land turns green
 function burnt(i,d){ // one tile after the wave has gone over it. Far from the middle a few black walls stay up
   const h=G.hash(i+7);if(G.struct[i]&&(G.struct[i]===S_CENTER||d<30||h>.3))G.struct[i]=0;
   G.wipe(i);const t=G.ter[i];if(t===WA||t===MO||t===TU)return;
@@ -69,7 +70,8 @@ function draw2(c,T){const E=(x,y,a,b2,f)=>{c.fillStyle=f;c.beginPath();c.ellipse
   if(b.r<b.most){c.strokeStyle='rgba(255,150,60,.85)';c.lineWidth=3;c.beginPath();c.arc(b.x,b.y,Math.max(.1,b.r-1.5),0,7);c.stroke();c.strokeStyle='rgba(255,240,200,.95)';c.lineWidth=1;c.beginPath();c.arc(b.x,b.y,b.r,0,7);c.stroke()}
   const up=1-Math.exp(-e*.42),end=clamp((b.T-b.t)/3.5,0,1),hot=clamp(1-e/7,0,1),col=k=>`rgba(${90+155*hot+k|0},${80+70*hot+k|0},${74+k|0},${.92*end})`,top=b.y-3-up*13,cap=2.5+up*7;
   for(let k=0;k<9;k++){const q=k/8;E(b.x,b.y+(top-b.y)*q,1.3+(1-q)*(1-q)*2,1.2,col(k*3))}for(let k=0;k<12;k++){const a=k/12*6.283+T*.1;E(b.x+Math.cos(a)*cap*.65,top+Math.sin(a)*cap*.25,cap*.42,cap*.34,col(k*2))}E(b.x,top-cap*.25,cap*.6,cap*.4,col(26))}
-return{draw2,plague,toll,spread,gone,cure,heal,hour,zoneAt,fade,townHtml,launch,tick,get zones(){return zones()},get boom(){return b},power,
+return{draw2,plague,toll,spread,gone,cure,heal,hour,zoneAt,fade,townHtml,launch,tick,get zones(){return zones()},get boom(){return b},get melt(){return melt()},power,
   stop(){b=null;rings=null;G.quiet(false)},
-  load(){S.pl=zones().filter(z=>z&&isFinite(z.x)&&isFinite(z.y)&&isFinite(z.t0)&&z.r>0&&z.T>0);if(S.plg&&!(isFinite(S.plg.t0)&&Array.isArray(S.plg.seen)))S.plg=null;if(!S.plg&&S.pl.length)S.pl=[];if(!S.plg)for(const p of G.people)p.pl=0}};
+  load(){if(!(S.melt>=0)){const e=(S.tl||[]).filter(e=>e&&/^A nuke ended this world/.test(e.txt)).pop();if(e)S.melt=(e.d-1)*24+(e.h||0)} // worlds burnt before the ice could melt
+    S.pl=zones().filter(z=>z&&isFinite(z.x)&&isFinite(z.y)&&isFinite(z.t0)&&z.r>0&&z.T>0);if(S.plg&&!(isFinite(S.plg.t0)&&Array.isArray(S.plg.seen)))S.plg=null;if(!S.plg&&S.pl.length)S.pl=[];if(!S.plg)for(const p of G.people)p.pl=0}};
 };

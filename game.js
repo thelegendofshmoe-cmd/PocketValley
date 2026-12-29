@@ -265,7 +265,7 @@ function rollWeather(){
 // ---------- entities ----------
 const TM=new Map();const townById=id=>TM.get(id)||null;
 // every villager, animal, task and settlement keeps the same set of fields from the start, which browsers run much faster
-const asPerson=o=>({id:o.id??0,name:o.name??'',x:o.x??0,y:o.y??0,ti:o.ti??0,town:o.town??null,age:o.age??0,life:o.life??70,thirst:o.thirst??80,hunger:o.hunger??80,energy:o.energy??80,warmth:o.warmth??100,health:o.health??100,task:o.task??null,think:o.think??0,carry:o.carry??null,shirt:o.shirt??'#4a7fb0',skin:o.skin??'#e0ac7e',hair:o.hair??'#4a3020',ox:o.ox??0,oy:o.oy??0,walk:o.walk??0,act:o.act??'',home:o.home??-1,face:o.face??1,path:o.path??null,pi:o.pi??0,nx:o.nx??-1,fam:o.fam??'',traits:o.traits??null,partner:o.partner??null,parents:o.parents??null,kids:o.kids??null,sick:o.sick??0,immune:o.immune??0,inHouse:o.inHouse??false,scared:o.scared??0,sp:o.sp??0,far:o.far??0,farT:o.farT??0,trip:o.trip?asTrip(o.trip):null,dead:o.dead??false,held:o.held??0,up:o.up??0,bl:o.bl??0,hero:o.hero??0});
+const asPerson=o=>({id:o.id??0,name:o.name??'',x:o.x??0,y:o.y??0,ti:o.ti??0,town:o.town??null,age:o.age??0,life:o.life??70,thirst:o.thirst??80,hunger:o.hunger??80,energy:o.energy??80,warmth:o.warmth??100,health:o.health??100,task:o.task??null,think:o.think??0,carry:o.carry??null,shirt:o.shirt??'#4a7fb0',skin:o.skin??'#e0ac7e',hair:o.hair??'#4a3020',ox:o.ox??0,oy:o.oy??0,walk:o.walk??0,act:o.act??'',home:o.home??-1,face:o.face??1,path:o.path??null,pi:o.pi??0,nx:o.nx??-1,fam:o.fam??'',traits:o.traits??null,partner:o.partner??null,parents:o.parents??null,kids:o.kids??null,sick:o.sick??0,pl:o.pl??0,immune:o.immune??0,inHouse:o.inHouse??false,scared:o.scared??0,sp:o.sp??0,far:o.far??0,farT:o.farT??0,trip:o.trip?asTrip(o.trip):null,dead:o.dead??false,held:o.held??0,up:o.up??0,bl:o.bl??0,hero:o.hero??0});
 const asAnimal=o=>({id:o.id??0,kind:o.kind??'deer',x:o.x??0,y:o.y??0,ti:o.ti??0,tx:o.tx??-1,ty:o.ty??-1,t:o.t??0,fed:o.fed??0,flee:o.flee??0,fx:o.fx??0,fy:o.fy??0,al:o.al??0,face:o.face??1,walk:o.walk??0,target:o.target??null,dead:o.dead??false,held:o.held??0,up:o.up??0});
 const newTask=k=>({k,st:0,t:0,e:0,job:null}),newJob=type=>({type,st:0,t:0,tile:-1,k:0,n:0,re:0,left:0,more:0,deer:null});
 function makeTown(c,founded,inherit){
@@ -289,7 +289,7 @@ function makeAnimal(kind,ti){
   animals.push(a);return a;
 }
 function histInit(){if(!S.hist||!Array.isArray(S.hist.pop))S.hist={pop:[],vil:[],born:0,died:0,every:1};if(!Array.isArray(S.tl))S.tl=[]}
-function tl(txt,k){histInit();S.tl.push({d:S.day+1,h:Math.floor(S.time),txt,k:k||'event'});if(S.tl.length>400){
+function tl(txt,k){if(hush)return;histInit();S.tl.push({d:S.day+1,h:Math.floor(S.time),txt,k:k||'event'});if(S.tl.length>400){
     // births and deaths make room first, so the big moments stay
     const small=S.tl.findIndex(e=>e.k==='birth'||e.k==='death'||e.k==='family');S.tl.splice(small>=0&&small<330?small:0,1)}}
 function histDay(){histInit();const H=S.hist;if(S.day%H.every!==0)return;H.pop.push(people.length);H.vil.push(towns.filter(t=>t.founded).length);
@@ -559,26 +559,27 @@ function updPerson(a,dt){
   if(nearFire)a.warmth+=18*dt;
   let hd=0;if(a.thirst<=0)hd+=2.5;if(a.hunger<=0)hd+=2;if(a.warmth<=0)hd+=3;
   if(a.immune>0)a.immune-=dt;
-  if(a.sick>0){const hosp=t&&countStruct2(t,S_TEMPLE);a.sick-=dt*(hosp?1.6:1)*(t&&t.blessed>0?3:1);hd+=1.25*(hasTrait(a,'hardy')?.6:1)*(a.age<5||a.age>a.life*.85?1.5:1);a.energy-=1.5*dt;
-    a.sp=(a.sp||0)+dt;if(a.sp>1){a.sp=0;for(const q of nearPeople(a.x,a.y,1.6))if(q!==a&&!(q.sick>0)&&!(q.immune>0)&&Math.random()<(hasTrait(q,'hardy')?.06:.13))q.sick=rnd(18,34)}
-    if(a.sick<=0){a.sick=0;a.immune=150}}
+  if(a.sick>0){const hosp=t&&countStruct2(t,S_TEMPLE);if(a.pl&&t&&t.blessed>0)a.pl=1;if(a.pl!==2)a.sick-=dt*(hosp?1.6:1)*(t&&t.blessed>0?3:1);hd+=a.pl?doom.toll(a):1.25*(hasTrait(a,'hardy')?.6:1)*(a.age<5||a.age>a.life*.85?1.5:1);a.energy-=1.5*dt;
+    a.sp=(a.sp||0)+dt;if(a.sp>1){a.sp=0;if(a.pl)doom.spread(a,nearPeople);else for(const q of nearPeople(a.x,a.y,1.6))if(q!==a&&!(q.sick>0)&&!(q.immune>0)&&Math.random()<(hasTrait(q,'hardy')?.06:.13))q.sick=rnd(18,34)}
+    if(a.sick<=0){a.sick=0;a.immune=a.pl?960:150;a.pl=0}}
   if(t&&t.blessed>0)a.health=Math.min(100,a.health+3*dt);
   a.health+=hd?-hd*dt:1.5*dt;
   a.thirst=clamp(a.thirst,0,100);a.hunger=clamp(a.hunger,0,100);a.energy=clamp(a.energy,0,100);a.warmth=clamp(a.warmth,0,100);a.health=Math.min(100,a.health);
   a.age+=dt/24;if(a.scared>0)a.scared-=dt;
-  if(a.health<=0||a.age>a.life){die(a,a.health<=0?(a.thirst<=0?'thirst':a.hunger<=0?'hunger':a.warmth<=0?'cold':a.sick>0?'sickness':'injuries'):'age');return}
+  if(a.health<=0||a.age>a.life){die(a,a.health<=0?(a.thirst<=0?'thirst':a.hunger<=0?'hunger':a.warmth<=0?'cold':a.pl?'the plague':a.sick>0?'sickness':'injuries'):'age');return}
   if(a.trip){runTrip(a,dt);return}
   if(t&&a.carry&&atCenter(a,t))deposit(a);
   a.think-=dt;if(a.think<=0||!a.task){a.think=.4+Math.random()*.5;decide(a)}
   if(a.task)runTask(a,dt);
 }
 function die(a,why){
-  a.dead=true;graves.push({x:a.x,y:a.y,t:30});
+  a.dead=true;graves.push({x:a.x,y:a.y,t:why==='age'?30:240});if(graves.length>420)graves.shift();
+  const pl=why==='the plague';if(pl)doom.gone(a);
   people.splice(people.indexOf(a),1);PM.delete(a.id);
   if(sel===a)selectPerson(null);
   const t=a.town;if(t&&a.trip)log(t,(a.trip.k?'':'The trader ')+a.name+' never came home');if(t&&why!=='age')log(t,a.name+(why==='battle'?' fell in battle':' died of '+why));
   if(t)t.grief=(t.grief||0)+1;histInit();S.hist.died++;
-  tl(fullName(a)+(why==='age'?' died of old age at '+Math.floor(a.age):why==='battle'?' fell in battle':' died of '+why)+(t&&t.founded?' in '+t.name:''),'death');
+  if(!pl)tl(fullName(a)+(why==='age'?' died of old age at '+Math.floor(a.age):why==='battle'?' fell in battle':' died of '+why)+(t&&t.founded?' in '+t.name:''),'death');
 }
 
 function runTask(a,dt){
@@ -856,7 +857,7 @@ function planTiles(t){
   if(plDirty){plDirty=false;for(const q of towns)q.pl=[];for(let i=0;i<N;i++)if(plan[i]){const q=TM.get(planTown[i]);if(q)q.pl.push(i)}}
   return t.pl||[];
 }
-function townCap(t){let c=0;for(const i of townIdx(t).h)c+=HCAP[houseLvl[i]];return c}
+function townCap(t){let c=0;for(const i of townIdx(t).h)if(!war.broken(i))c+=HCAP[houseLvl[i]];return c}
 function nextTech(t,dom){return TECH.find(x=>x.dom.includes(dom)&&!has(t,x.id)&&x.req.every(r=>has(t,r))&&(!x.dug||t.dug>=x.dug))}
 function learn(t,x){
   t.tech.push(x.id);t.bulb=4;t.planNow=true;log(t,'Invented '+x.name);if(!(S.seen&&S.seen['idea:'+x.id]))tl(t.name+' invented '+x.name,'idea');
@@ -1067,7 +1068,7 @@ function townDay(t,mem){
     const site=chooseSite(t.c,10,true);if(site>=0)migrate(t,withFamilies(t,adults.slice(0,Math.ceil(adults.length/3)),Math.ceil(pop*.6)),site,'Thirsty families left '+t.name+' to find water');
   }
   // split when crowded
-  else if(pop>=16&&adults.length>=10&&towns.length<MAXT&&people.length<MAXP*.86&&S.day-(t.lastSplit??t.born??0)>=5+towns.length*.3&&(pop-t.cap>=2||pop>=22)&&Math.random()<(t.stage?.22:.45)){
+  else if(pop>=16&&adults.length>=10&&towns.length<MAXT&&!S.plg&&!(t.scar>S.day)&&people.length<MAXP*.86&&S.day-(t.lastSplit??t.born??0)>=5+towns.length*.3&&(pop-t.cap>=2||pop>=22)&&Math.random()<(t.stage?.22:.45)){
     const site=oldOrNew(t.c,20,95);
     if(site>=0){t.lastSplit=S.day;const grp=withFamilies(t,adults.slice().sort(()=>Math.random()-.5).slice(0,Math.min(4,Math.floor(adults.length/4))),Math.floor(pop/2));migrate(t,grp,site,'Settlers left '+t.name+' to start a new village')}
   }
@@ -1265,7 +1266,7 @@ function hourly(){
   if(landDirty)claimLands();
 }
 function strike(i,natural){
-  strikes.push({x:i%W+.5,y:((i/W)|0)+.5,t:.35});S.flash=Math.max(S.flash,natural?.35:.5);
+  strikes.push({x:i%W+.5,y:((i/W)|0)+.5,t:.35});if(!natural)sky.zap(i);S.flash=Math.max(S.flash,natural?.35:.5);
   if((ter[i]===FO||ter[i]===G)&&(!natural||Math.random()<(raining()?.35:.8)))setFire(i,rnd(3,7));
   for(const a of animals.slice())if(Math.hypot(a.x-(i%W+.5),a.y-(((i/W)|0)+.5))<1.2)killAnimal(a);
   for(const p of people)if(Math.hypot(p.x-(i%W+.5),p.y-(((i/W)|0)+.5))<2)p.scared=1;
@@ -1276,13 +1277,13 @@ function fireTick(dt){
     if(fire[i]<=0){burning.delete(i);CM[i]=cost(i);continue}
     fire[i]-=dt*rainK;
     if(Math.random()<dt*.35*dry/rainK){const x=i%W,y=(i/W)|0,d=ri(0,7),X=x+DX[d],Y=y+DY[d];if(inb(X,Y)){const j=idx(X,Y);if(fire[j]<=0&&burn[j]<=0&&(ter[j]===FO||(ter[j]===G&&Math.random()<.25)||(ter[j]===FA)))setFire(j,rnd(2,5))}}
-    if(fire[i]<=0){setFire(i,0);if(ter[i]===FO||ter[i]===FA){ter[i]=G;woodA[i]=0;siDirty=true}bush[i]=0;burn[i]=48;markTile(i);terrainChanged(i,true)}
+    if(fire[i]<=0){setFire(i,0);if(ter[i]===FO||ter[i]===FA){ter[i]=G;woodA[i]=0;siDirty=true}bush[i]=0;burn[i]=Math.max(burn[i],120);markTile(i);terrainChanged(i,true)}
   }
 }
 function step(dt){
   S.time+=dt;S.hacc=(S.hacc||0)+dt;NT=temp();
   if(S.time>=24){S.time-=24;S.day++;animalsDay();histDay();eventsDay();landsDay();if(landDirty)claimLands();borders.day();war.day();sea.day();ruins.day()}
-  while(S.hacc>=1){S.hacc-=1;hourly()}
+  while(S.hacc>=1){S.hacc-=1;hourly();doom.hour()}
   if(--gridT<0||gridN!==people.length||gridA!==animals.length){buildGrid();gridT=2;gridN=people.length;gridA=animals.length}
   for(const p of people.slice())if(!p.dead)updPerson(p,dt);
   for(const a of animals.slice())if(!a.dead)updAnimal(a,dt);
@@ -1295,7 +1296,7 @@ function step(dt){
 
 // ---------- world generation ----------
 function resetWorld(){
-  alloc();TOUCH.clear();PM.clear();TM.clear();burning.clear();CM.fill(1);siDirty=plDirty=true;own.fill(0);ownVer++;people=[];animals=[];towns=[];particles=[];graves=[];strikes=[];bombs=[];UNDO.length=0;stroke=null;
+  alloc();TOUCH.clear();PM.clear();TM.clear();burning.clear();CM.fill(1);siDirty=plDirty=true;own.fill(0);ownVer++;people=[];animals=[];towns=[];particles=[];graves=[];strikes=[];bombs=[];S.dmg=[];S.pl=[];S.plg=null;UNDO.length=0;stroke=null;
   Object.assign(S,{time:7,day:0,hacc:0,weather:'clear',nextId:1,nextTown:1,shake:0,flash:0,hist:null,tl:null,lastEvent:0,coldSnap:0,floods:0,lands:[],trade:[],ties:[],boons:[],ships:[],lastShip:0,ruins:[],wars:[],wlog:[],dmg:[],lastWar:0,oneDay:-99,seen:{}});war.load();ruins.index();sky.clear();WAYS.clear();histInit();clouds=[];
   if(S.wxMode!=='auto')S.weather=S.wxMode;
   sel=null;
@@ -1565,7 +1566,7 @@ function render(rdt){
   ents.sort((a,b)=>a.y-b.y);
   for(const e of ents){if(e.kind)drawAnimal(e,z);else{if(e.trip&&!e.held)e.trip.k&&!e.trip.amt?drawMarcher(e,z):drawCart(e,z);drawPerson(e,z)}}
   for(const s of S.ships||[])if(!s.land&&s.x>x0-3&&s.x<x1+3&&s.y>y0-3&&s.y<y1+3)drawShip(s);
-  sky.draw2(ctx,RT);
+  sky.draw2(ctx,RT);doom.draw2(ctx,RT);
   for(const b of bombs){const x=b.i%W+.5,y=((b.i/W)|0)+.6;ctx.fillStyle='#c0392b';ctx.fillRect(x-.12,y-.15,.24,.22);ctx.fillStyle=Math.sin(RT*30)>0?'#ffe16a':'#ff8a2e';ctx.beginPath();ctx.arc(x+.12,y-.22,.07,0,7);ctx.fill()}
   // particles
   for(let k=particles.length-1;k>=0;k--){const p=particles[k];p.life-=rdt;if(p.life<=0){particles.splice(k,1);continue}
@@ -1601,7 +1602,7 @@ function render(rdt){
     ctx.fillStyle='rgba(22,48,43,.8)';rr(ctx,px-w/2,py-z*1.1-22,w,20,8);ctx.fill();ctx.fillStyle='#fff';ctx.fillText(t.name,px,py-z*1.1-7);
     if(WF[t.c]===Infinity){const s=Math.max(14,z*.7);drawDropScreen(px+w/2+10,py-z*1.1-12,s/2,'#ff6b5b',true)}
     if(t.bulb>0)drawBulb(px-w/2-12,py-z*1.1-12,9)}
-  if(z>=11)for(const r of ruins.shown()){const[px,py]=toScreen(r.c%W+.5,((r.c/W)|0));ctx.font='500 13px Fredoka, system-ui, sans-serif';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='rgba(20,32,26,.6)';ctx.strokeText(ruins.title(r),px,py-z*.9);ctx.fillStyle='rgba(226,230,212,.85)';ctx.fillText(ruins.title(r),px,py-z*.9)}
+  if(z>=11&&!doom.boom)for(const r of ruins.shown()){const[px,py]=toScreen(r.c%W+.5,((r.c/W)|0));ctx.font='500 13px Fredoka, system-ui, sans-serif';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='rgba(20,32,26,.6)';ctx.strokeText(ruins.title(r),px,py-z*.9);ctx.fillStyle='rgba(226,230,212,.85)';ctx.fillText(ruins.title(r),px,py-z*.9)}
   if(z<11)for(const L of S.lands||[]){const M=members(L);if(!M.length)continue;const[px,py]=toScreen(M.reduce((a,t)=>a+t.c%W,0)/M.length+.5,M.reduce((a,t)=>a+((t.c/W)|0),0)/M.length+.5);
     ctx.font='600 20px Fredoka, system-ui, sans-serif';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='rgba(10,24,21,.75)';ctx.strokeText(L.name,px,py+22);ctx.fillStyle=L.col;ctx.fillText(L.name,px,py+22)}
   if(S.showLands!==false)for(const r of borders.spots()){const[px,py]=toScreen(r.spot%W+.5,((r.spot/W)|0)+.5);drawTieMark(px,py-z*1.4-14,r.g&&r.g.k==='meet'?'':r.st,z<7?.85:1)}
@@ -1812,6 +1813,7 @@ const ICONS={
   undo:'<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>',
   rain:'<path d="M7 15a4 4 0 010-8 5 5 0 019.6-1A4 4 0 0117 15z"/><path d="M8 18l-1 3M12 18l-1 3M16 18l-1 3"/>',
   bless:'<path d="M12 3l1.8 5.4L19 10l-5.2 1.6L12 17l-1.8-5.4L5 10l5.2-1.6z"/><path d="M19 17l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/>',
+  nuke:'<circle cx="12" cy="12" r="1.8" fill="currentColor"/><path d="M10.2 8.9L7.3 3.8a9.4 9.4 0 0 1 9.4 0l-2.9 5.1a3.6 3.6 0 0 0-3.6 0zM8.4 12H2.6a9.4 9.4 0 0 0 4.7 8.2l2.9-5.1A3.6 3.6 0 0 1 8.4 12zM15.6 12h5.8a9.4 9.4 0 0 1-4.7 8.2l-2.9-5.1a3.6 3.6 0 0 0 1.8-3.1z" fill="currentColor" stroke="none"/>',
   plague:'<circle cx="12" cy="12" r="5"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.9 2.9M15.5 15.5l2.9 2.9M5.6 18.4l2.9-2.9M15.5 8.5l2.9-2.9"/>',
   flood:'<path d="M2 9c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2M2 14c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2M2 19c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/>',
   meteor:'<circle cx="8" cy="16" r="5"/><path d="M12 12l9-9M8 9l6-6M15 16l6-6"/>',
@@ -1835,8 +1837,9 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 
 // ---------- toasts ----------
 const recent=new Map();
+let hush=false;
 function notify(msg,icon,tile){
-  const now=performance.now();if(recent.get(msg)>now-8000)return;recent.set(msg,now);
+  if(hush)return;  const now=performance.now();if(recent.get(msg)>now-8000)return;recent.set(msg,now);
   const box=$('toasts');if(!box)return;
   const el=document.createElement('div');el.className='toast';el.innerHTML=ic(icon||'bulb')+'<span></span>';el.querySelector('span').textContent=msg;
   if(typeof tile==='function')el.onclick=()=>{el.remove();tile()};else if(tile>=0)el.onclick=()=>{cam.x=tile%W+.5;cam.y=((tile/W)|0)+.5;cam.z=Math.max(cam.z,16);follow=false};
@@ -1850,7 +1853,7 @@ const CATS={
   land:{name:'Land',icon:'mountain',tools:[['mountain','Mountain'],['hill','Hills'],['water','Water'],['forest','Forest'],['grass','Plains'],['sand','Sand'],['berry','Berries']]},
   life:{name:'Life',icon:'people',tools:[['people','People'],['deer','Deer'],['wolf','Wolves']]},
   gifts:{name:'Gifts',icon:'gift',tools:[['rain','Rain'],['bless','Bless'],['bloom','Spring'],['gold','Gold'],['sage','Sage'],['fete','Festival'],['hero','Hero']]},
-  powers:{name:'Powers',icon:'bolt',tools:[['bolt','Lightning'],['plague','Plague'],['flood','Flood'],['quake','Quake'],['meteor','Meteor'],['twister','Twister'],['volcano','Volcano'],['dragon','Dragon'],['ufo','Aliens']]},
+  powers:{name:'Powers',icon:'bolt',tools:[['bolt','Lightning'],['plague','Plague'],['flood','Flood'],['quake','Quake'],['meteor','Meteor'],['twister','Twister'],['volcano','Volcano'],['dragon','Dragon'],['ufo','Aliens'],['nuke','Nuke']]},
 };
 let tool='look',openCat=null;S.brush=2;
 const catOf=t=>{for(const k in CATS)if(CATS[k].tools.some(x=>x[0]===t))return k;return null};
@@ -1946,7 +1949,7 @@ function afterPaint(){
   for(const a of animals.slice())if(!pass(a.ti)){const j=nearestPassable(a.ti);if(j>=0){a.ti=j;a.x=j%W+.5;a.y=((j/W)|0)+.5;a.tx=-1}else killAnimal(a)}
   for(const p of people)if(p.task&&p.path)p.path=null;
 }
-const POWERS=['bolt','rain','bless','bloom','gold','sage','fete','hero','plague','flood','quake','meteor','twister','volcano','dragon','ufo'];
+const POWERS=['bolt','rain','bless','bloom','gold','sage','fete','hero','plague','flood','quake','meteor','twister','volcano','dragon','ufo','nuke'];
 function nearestTown(x,y,r){let best=null,bd=r;for(const t of towns){if(!t.founded)continue;const d=Math.hypot(t.c%W+.5-x,((t.c/W)|0)+.5-y);if(d<bd){bd=d;best=t}}return best}
 function sparkle(x,y,col,n){for(let k=0;k<n;k++)particles.push({x:x+rnd(-1.5,1.5),y:y+rnd(-1,1),vx:rnd(-.3,.3),vy:rnd(-1.2,-.4),life:rnd(.8,1.6),max:1.6,col,r:rnd(.06,.12),g:0})}
 function godPower(k,wx,wy){
@@ -1957,27 +1960,27 @@ function godPower(k,wx,wy){
   if(k==='rain'){clouds.push({x,y,t:10,vx:rnd(-.25,.25),vy:rnd(-.12,.12),r:5});notify('A rain cloud gathers','rain',i);tl('You sent a rain cloud','power');return}
   if(k==='bless'){
     const t=nearestTown(x,y,9);
-    if(t){const hasT=countStruct(t,S_TEMPLE);t.blessed=(hasT?108:72);t.food+=Math.max(20,t.pop*3);for(const p of people)if(p.town===t){p.health=100;if(p.sick>0){p.sick=0;p.immune=150}}
+    if(t){const hasT=countStruct(t,S_TEMPLE);t.blessed=(hasT?108:72);t.food+=Math.max(20,t.pop*3);for(const p of people)if(p.town===t){p.health=100;if(p.sick>0)doom.heal(p)}doom.cure(t.c%W+.5,((t.c/W)|0)+.5,6);
       sparkle(t.c%W+.5,((t.c/W)|0)+.5,'#ffe27a',40);notify(t.name+' is blessed: health, food and bright ideas for a few days','bless',t.c);log(t,'Was blessed');tl('You blessed '+t.name,'power')}
     else{const x0=x|0,y0=y|0;for(let dy=-5;dy<=5;dy++)for(let dx=-5;dx<=5;dx++){const X=x0+dx,Y=y0+dy;if(!inb(X,Y)||dx*dx+dy*dy>25)continue;const j=idx(X,Y);
         if(bush[j]){berry[j]=4;berrySt[j]=2;markTile(j)}if(ter[j]===FA){crop[j]=1.05;cropSt[j]=3;markTile(j)}if(ter[j]===FO)woodA[j]=1}
       sparkle(x,y,'#ffe27a',30);notify('The land here is blessed: bushes and fields are full','bless',i);tl('You blessed the land','power')}
     return}
-  if(k==='plague'){let n=0;for(const p of people)if(Math.hypot(p.x-x,p.y-y)<5&&!(p.immune>0)){p.sick=rnd(24,44);n++}
-    sparkle(x,y,'#8fd14f',24);const t=nearestTown(x,y,10);notify(n?(t?'Sickness strikes '+t.name:'Sickness strikes'):'The sickness found no one to strike','plague',i);if(n)tl('You sent a plague'+(t?' on '+t.name:''),'power');return}
+  if(k==='plague'){doom.plague(x,y);sparkle(x,y,'#8fd14f',40);return}
+  if(k==='nuke'){askNuke(x,y);return}
   if(k==='flood'){floodAt(i,S.brush*2+3);return}
-  if(k==='quake'){quakeAt(i,6);return}
+  if(k==='quake'){quakeAt(i,8);return}
 }
 function floodAt(c,r){
-  const x0=c%W,y0=(c/W)|0;let n=0;
+  const x0=c%W,y0=(c/W)|0,fo={k:'flood'};let n=0;for(const p of sky.near(x0+.5,y0+.5,r))if(ter[p.ti]!==MO)sky.harm(p,rnd(18,112),fo);
   for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const X=x0+dx,Y=y0+dy;if(!inb(X,Y))continue;const d=Math.hypot(dx,dy);if(d>r+hash(idx(X,Y))*1.2-.6)continue;const j=idx(X,Y),b=ter[j];
-    if(b===MO||b===WA||b===TU||b===BR||struct[j])continue;
-    floodOrig[j]=b+1;floodT[j]=rnd(40,60);ter[j]=WA;fish[j]=Math.max(fish[j],1);setFire(j,0);siDirty=true;berry[j]=0;road[j]=road[j];
+    if(b!==MO&&struct[j]&&Math.random()<.5)sky.smash(j,.45,fo);if(b===MO||b===WA||b===TU||b===BR||struct[j])continue;
+    floodOrig[j]=b+1;floodT[j]=rnd(60,90);ter[j]=WA;fish[j]=Math.max(fish[j],1);setFire(j,0);siDirty=true;berry[j]=0;road[j]=road[j];
     if(plan[j]){const t=townById(planTown[j]);if(t)t.pc[plan[j]]=Math.max(0,(t.pc[plan[j]]||1)-1);plan[j]=0;planTown[j]=-1;prog[j]=0}
     markTile(j);redrawAround(j);n++}
-  if(!n){notify('The flood found nowhere to go here','drop',c);return}
+  if(!n&&!fo.fell){notify('The flood found nowhere to go here','drop',c);return}
   S.floods=(S.floods||0)+n;painted=true;afterPaint();terrainChanged(c);
-  const t=nearestTown(x0+.5,y0+.5,r+8);notify(t?'A flood swept toward '+t.name+'. It goes down in two days':'A flood covered the land. It goes down in two days','drop',c);tl('You sent a flood'+(t?' near '+t.name:''),'power');
+  const t=nearestTown(x0+.5,y0+.5,r+8);notify(t?'A flood swept into '+t.name+(sky.toll(fo)?': '+sky.toll(fo):'')+'. It goes down in three days':'A flood covered the land. It goes down in three days','drop',c);tl('You sent a flood'+(t?' near '+t.name:''),'power');
 }
 // a building comes down and leaves rubble. Village centres always stand.
 function raze(j,why){
@@ -1992,7 +1995,7 @@ function reshape(i,to){
   if(plan[i]){const t=townById(planTown[i]);if(t)t.pc[plan[i]]=Math.max(0,(t.pc[plan[i]]||1)-1);plan[i]=0;planTown[i]=-1;prog[i]=0}
   ter[i]=to;bush[i]=0;road[i]=0;trailSt[i]=0;wear[i]=0;crop[i]=0;cropSt[i]=0;woodA[i]=to===FO?1:0;setFire(i,0);siDirty=true;markTile(i);redrawAround(i);terrainChanged(i,true);return true;
 }
-const sky=globalThis.PVPowers({W,H,S,K:{G,FO,HI,MO,WA,SA,RU,FA,TU,BR,S_HOUSE,S_CENTER,S_GRAN,S_WALL},notify,tl,log,has,hash,nearestTown,nearestPassable,townById,endTask,setFire,markTile,killAnimal,makeAnimal,raze,reshape,in3:()=>in3(),
+const sky=globalThis.PVPowers({W,H,S,K:{G,FO,HI,MO,WA,SA,RU,FA,TU,BR,S_HOUSE,S_CENTER,S_GRAN,S_WALL,S_TEMPLE,S_MARKET},get war(){return war},get doom(){return doom},get structTown(){return structTown},notify,tl,log,has,hash,nearestTown,nearestPassable,townById,endTask,setFire,markTile,killAnimal,makeAnimal,raze,reshape,in3:()=>in3(),
   ground:(x,y)=>in3()?V.floor(x,y):0,settle(){painted=true;afterPaint();terrainChanged()},
   // the wreck of a saucer, or star iron: a village works out something it didn't know
   teach(t){const x=pick(TECH.filter(x=>!has(t,x.id)&&x.req.every(r=>has(t,r)))||[]);if(!x)return'';learn(t,x);return x.name},
@@ -2003,6 +2006,29 @@ const sky=globalThis.PVPowers({W,H,S,K:{G,FO,HI,MO,WA,SA,RU,FA,TU,BR,S_HOUSE,S_C
   get people(){return people},get animals(){return animals},get particles(){return particles}});
 function shareIdea(from,to){const x=TECH.filter(x=>has(from,x.id)&&!has(to,x.id)&&x.req.every(r=>has(to,r))).sort((a,b)=>b.cost-a.cost)[0];if(!x)return'';learn(to,x);return x.name}
 function stepOn(a,j,dt,boat){const w=ter[j]===WA||ter[a.ti]===WA;if(ter[j]===WA&&!boat)return 'blocked';return w&&ter[j]!==MO?sail(a,j,dt):moveTo(a,j,dt,1.1)}
+// ---------- plague and nuke ----------
+let afterNuke=null;
+const doom=globalThis.PVDoom({W,H,S,K:{G,FO,HI,MO,WA,SA,RU,FA,TU,BR,S_CENTER},notify,tl,log,hash,nearestTown,setFire,killAnimal,killTown,temple:t=>countStruct2(t,S_TEMPLE)>0,quiet(v){hush=v},keep:()=>JSON.stringify(serialize(),tidy),
+  start(b){selectPerson(null);closeSheet();sky.clear();clouds=[];strikes=[];bombs=[];S.paused=false;follow=false;const t=$('toasts');if(t)t.textContent='';afterNuke=null;nukeView=null;updTop()},
+  wipe(i){if(!struct[i])structTown[i]=-1;plan[i]=0;planTown[i]=-1;prog[i]=0;bush[i]=0;berry[i]=0;berrySt[i]=0;road[i]=0;trailSt[i]=0;wear[i]=0;crop[i]=0;cropSt[i]=0;woodA[i]=0;fire[i]=0;burning.delete(i);if(floodT[i]>0){floodT[i]=0;floodOrig[i]=0;if(ter[i]===WA)ter[i]=G}CM[i]=1;markTile(i)},
+  vanish(p){p.dead=true;p.held=0;people.splice(people.indexOf(p),1);PM.delete(p.id);histInit();S.hist.died++},
+  over(o){S.lands=[];S.trade=[];S.ties=[];S.boons=[];S.ships=[];S.wars=[];S.dmg=[];S.pl=[];S.plg=null;graves=[];sky.clear();war.load();siDirty=plDirty=true;landDirty=true;painted=true;afterPaint();terrainChanged();allFields();claimLands();
+    tl('A nuke ended this world'+(o.people?': '+o.people+(o.people===1?' person':' people')+' gone':''),'power');save();if(o.then){const k=o.then;leaveBy(()=>startScenario(k))}else{afterNuke=o;nukeOver(o)}},
+  get ter(){return ter},get struct(){return struct},get burn(){return burn},get people(){return people},get animals(){return animals},get towns(){return towns}});
+const ask=(h)=>{const a=$('ask');a.innerHTML=h;a.classList.toggle('on',!!h)};
+const leaveBy=f=>{const off=veil('On to the next world');setTimeout(()=>{f();setTimeout(off,250)},500)};
+function askNuke(x,y,then){ // two presses on purpose, so nobody ends a world by accident
+  const n=people.length,m=towns.filter(t=>t.founded).length;ask(`<h3>${ic('nuke')} End this world?</h3><p>${n?n+(n===1?' person':' people'):'Nobody'}${m?' in '+m+(m===1?' place':' places'):''} will be gone, and everything they built.${then?' Then '+esc(SCEN.find(s=>s[0]===then)[1])+' starts.':''}</p><div class="row"><button id="nkGo" class="danger">Launch the nuke</button><button id="nkNo">Keep this world</button></div>`);
+  $('nkNo').onclick=()=>ask('');$('nkGo').onclick=()=>{ask('');tool='look';openCat=null;buildTools();doom.launch(x,y,then)}}
+function nukeOver(o){const d=S.day+1;ask(`<h3>${ic('nuke')} This world is over</h3><p>It lasted ${d} ${d===1?'day':'days'}${o.people?' and had '+o.people+(o.people===1?' person':' people')+(o.places>1?' in '+o.places+' places':'')+' at the end':''}.</p><h4>Next world</h4><div class="grid">${SCEN.map(s=>`<button data-next="${s[0]}">${s[1]}</button>`).join('')}</div><div class="row">${sea.found?'<button id="nkSea">Sail to the other land</button>':''}<button id="nkStay">Look around</button><button id="nkBack">Undo the nuke</button></div>`);
+  for(const b of $('ask').querySelectorAll('[data-next]'))b.onclick=()=>{ask('');afterNuke=null;leaveBy(()=>startScenario(b.dataset.next))};
+  if($('nkSea'))$('nkSea').onclick=()=>{ask('');afterNuke=null;sea.act('go')};
+  $('nkStay').onclick=()=>{ask('');notify('Pick New world in the World menu when you are ready to move on','world',()=>openSheet('world'))};
+  $('nkBack').onclick=()=>{ask('');afterNuke=null;UNDO.length=0;if(deserialize(JSON.parse(o.before))){updTop();save()}}}
+// the camera goes to where it falls, then draws back as the wave runs over the land
+let nukeView=null;
+function boomCam(ds){const b=doom.boom;if(!b)return;if(!nukeView)nukeView={z:cam.z,p:cam.pitch};const q=1-Math.exp(-ds*(b.t<2.6?2.6:.9)),far=b.t>4.4?Math.max(5.2,Math.min(CW,CH)/82):b.t>2.6?Math.min(CW,CH)/46:Math.max(9,Math.min(CW,CH)/34);
+  if(b.t<3){cam.x+=(b.x-cam.x)*q;cam.y+=(b.y-cam.y)*q}cam.z+=(far-cam.z)*q;clampCam()}
 const borders=globalThis.PVBorders({W,H,S,K:{WA,FO,HI,MO,FA,RU},own,notify,tl,log,has,members,townById,way,wayTo,route,pass,lack,asTrip,endTask,endTrip,in3:()=>in3(),ground:(x,y)=>in3()?V.floor(x,y):0,dirty(){landDirty=true},get gifts(){return gifts},get war(){return war},
   // one step along a path, on foot or by boat
   walk:stepOn,
@@ -2025,18 +2051,19 @@ const sea=globalThis.PVSea({W,H,S,K:{WA,BR,S_DOCK},notify,tl,log,has,pass,route,
   opened(at,id){UNDO.length=0;stroke=null;selectPerson(null);closeSheet();buildTools();updTop();drawMini();if(at){cam.x=at[0];cam.y=at[1];cam.z=Math.max(14,Math.min(CW,CH)/26);clampCam();chase=id;follow='ship'}},
   get sel(){return sel},get ter(){return ter},get struct(){return struct},get people(){return people},get towns(){return towns}});
 function quakeAt(c,r){
-  const x0=c%W,y0=(c/W)|0;let rock=0,fell=0,spring=false;S.shake=1.6;S.flash=Math.max(S.flash,.15);
+  const x0=c%W,y0=(c/W)|0;let rock=0,spring=false;const qo={k:'quake'},crack=Math.random()*3.14;S.shake=2.2;S.flash=Math.max(S.flash,.15);
   for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const X=x0+dx,Y=y0+dy;if(!inb(X,Y)||dx*dx+dy*dy>r*r)continue;const j=idx(X,Y);
     if(ter[j]===MO&&Math.random()<.5){ter[j]=RU;rock++;markTile(j);redrawAround(j)}
     else if(ter[j]===FO&&Math.random()<.3){woodA[j]=Math.max(.1,woodA[j]-.5);markTile(j)}
-    if(struct[j]===S_HOUSE&&Math.random()<.3){raze(j,'A house fell in an earthquake');fell++}
+    if(Math.random()<.62)sky.smash(j,.45,qo);
+    if(!struct[j]&&(ter[j]===G||ter[j]===FA||ter[j]===SA)&&Math.abs(-Math.sin(crack)*dx+Math.cos(crack)*dy+Math.sin(dx*.9)*.8)<.62){reshape(j,RU);sky.scar(j,600)} // the ground splits open
     else if(struct[j]===S_DRY&&Math.random()<.5){struct[j]=S_WELL;siDirty=true;spring=true;markTile(j)}
     puff(X+.5,Y+.5,'#b9a88a',1)}
   if(!spring&&WF[c]>14&&ter[c]!==MO&&Math.random()<.5){for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const X=x0+dx,Y=y0+dy;if(!inb(X,Y))continue;const j=idx(X,Y);if(!struct[j]&&ter[j]!==MO&&Math.abs(dx)+Math.abs(dy)<2){ter[j]=WA;fish[j]=1;bush[j]=0;road[j]=0;markTile(j);redrawAround(j)}}spring=true}
-  for(const p of people)if(Math.hypot(p.x-x0,p.y-y0)<r+1){p.scared=1.5;p.health-=rnd(0,12)}
+  for(const p of people)if(Math.hypot(p.x-x0,p.y-y0)<r+1){p.scared=1.5;sky.harm(p,rnd(10,rnd(20,115)),qo)}
   for(const t of towns)t.cap=townCap(t);
   siDirty=true;painted=true;afterPaint();terrainChanged(c);
-  const t=nearestTown(x0+.5,y0+.5,r+6),bits=[];if(rock)bits.push('rock crumbled');if(fell)bits.push(fell+(fell>1?' houses':' house')+' fell');if(spring)bits.push('a spring opened');
+  const t=nearestTown(x0+.5,y0+.5,r+6),bits=[];if(rock)bits.push('rock crumbled');if(sky.toll(qo))bits.push(sky.toll(qo));if(spring)bits.push('a spring opened');
   notify('Earthquake'+(t?' near '+t.name:'')+(bits.length?': '+bits.join(', '):''),'quake',c);tl('You sent an earthquake'+(t?' near '+t.name:'')+(bits.length?': '+bits.join(', '):''),'power');
 }
 function cloudsTick(dt){
@@ -2064,8 +2091,8 @@ const pt=e=>{const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.cl
 const groundAt=(sx,sy)=>in3()?V.pick(sx,sy):toWorld(sx,sy);
 const onMap=w=>!in3()||w[3]!==false;
 const SPIN_SLACK=.14; // two fingers must twist about 8 degrees before the view spins, so a pinch stays a pinch
-const AIM={quake:6,bloom:9.5,meteor:4,twister:2.4,volcano:4,dragon:8,ufo:8};
-function ring(w){if(!w||!onMap(w)){brushAt=null;return}brushAt=[w[0],w[1],paints(tool)||tool==='flood'?reach():AIM[tool]?AIM[tool]:tool==='rain'||tool==='plague'?5:tool==='bless'?5:.7]}
+const AIM={quake:8,bloom:9.5,meteor:7,twister:3,volcano:6,dragon:10,ufo:10,nuke:9};
+function ring(w){if(!w||!onMap(w)){brushAt=null;return}brushAt=[w[0],w[1],paints(tool)||tool==='flood'?reach():AIM[tool]?AIM[tool]:tool==='plague'?7:tool==='rain'?5:tool==='bless'?5:.7]}
 function pinchStart(){
   const[a,b]=[...ptrs.values()],mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
   gest={mode:'pinch',d0:Math.hypot(a.x-b.x,a.y-b.y)||1,z0:cam.z,w:groundAt(mx,my),an:Math.atan2(b.y-a.y,b.x-a.x),turn:0,spun:0,yaw0:cam.yaw};
@@ -2255,7 +2282,7 @@ function renderSheet(){
     <h4>Surprises</h4><div class="seg"><button id="evT" class="${S.events!==false?'on':''}">Surprise events ${S.events!==false?'on':'off'}</button><button id="warT" class="${S.warOn!==false?'on':''}">Wars ${S.warOn!==false?'on':'off'}</button></div>
     <h4>Show on map</h4><div class="seg"><button id="rtT" class="${S.showRoutes?'on':''}">Paths to water</button><button id="plT" class="${S.showPlans?'on':''}">Building plans</button><button id="ldT" class="${S.showLands!==false?'on':''}">Country borders</button>${V?`<button id="v3T" class="${S.flat?'':'on'}">3D view</button>`:''}</div>
     <h4>New world</h4><div class="grid">${SCEN.map(s=>`<button data-scen="${s[0]}" class="${pendingScen===s[0]?'on':''}">${s[1]}</button>`).join('')}</div>
-    ${pendingScen?`<p>This replaces your current world${sea.found?', with the lands on both sides of the sea':''}.</p><div class="row"><button id="scGo" class="on">Start ${esc(SCEN.find(s=>s[0]===pendingScen)[1])}</button><button id="scNo">Keep this one</button></div>`:''}${M?M.sheet():''}`;
+    ${pendingScen?`<p>This replaces your current world${sea.found?', with the lands on both sides of the sea':''}.</p><div class="row"><button id="scGo" class="on">Start ${esc(SCEN.find(s=>s[0]===pendingScen)[1])}</button><button id="scNo">Keep this one</button></div>${people.length?`<div class="row"><button id="scNuke" class="danger">${ic('nuke')} Nuke this one first</button></div>`:''}`:''}${M?M.sheet():''}`;
     if(M)M.draw($('mvW'));
     for(const b of B.querySelectorAll('[data-sea]'))b.onclick=()=>{const c=sea.act(b.dataset.sea);if(b.dataset.sea==='send'&&c!==true){closeSheet();cam.x=c%W+.5;cam.y=((c/W)|0)+.5;cam.z=Math.max(cam.z,16);chase=S.ships.length?S.ships[S.ships.length-1].id:0;follow='ship'}else if(b.dataset.sea==='go')closeSheet();else renderSheet()};
     for(const b of B.querySelectorAll('[data-wx]'))b.onclick=()=>{S.wxMode=b.dataset.wx;if(S.wxMode!=='auto')S.weather=S.wxMode;else rollWeather();renderSheet();updTop()};
@@ -2265,7 +2292,7 @@ function renderSheet(){
     $('evT').onclick=()=>{S.events=S.events===false;renderSheet()};$('warT').onclick=()=>{S.warOn=S.warOn===false;renderSheet()};
     $('rtT').onclick=()=>{S.showRoutes=!S.showRoutes;renderSheet()};$('plT').onclick=()=>{S.showPlans=!S.showPlans;renderSheet()};$('ldT').onclick=()=>{S.showLands=S.showLands===false;renderSheet()};if(V)$('v3T').onclick=()=>{S.flat=!S.flat;renderSheet()};
     for(const b of B.querySelectorAll('[data-scen]'))b.onclick=()=>{pendingScen=b.dataset.scen;renderSheet()};
-    if(pendingScen){$('scGo').onclick=()=>{const k=pendingScen;pendingScen=null;closeSheet();startScenario(k)};$('scNo').onclick=()=>{pendingScen=null;renderSheet()}}
+    if(pendingScen){$('scGo').onclick=()=>{const k=pendingScen;pendingScen=null;closeSheet();startScenario(k)};$('scNo').onclick=()=>{pendingScen=null;renderSheet()};if($('scNuke'))$('scNuke').onclick=()=>{const k=pendingScen;pendingScen=null;closeSheet();const t=towns.filter(t=>t.founded).sort((a,b)=>b.pop-a.pop)[0];askNuke(t?t.c%W+.5:cam.x,t?((t.c/W)|0)+.5:cam.y,k)}}
   }else if(sheetTab==='towns'){
     if(!towns.length){lastTownsHtml='';B.innerHTML='<p>No villages yet. Open Life, pick People and tap the map to drop a band of villagers.</p>';return}
     if(sheetFocus!=null&&!townById(sheetFocus))sheetFocus=null;
@@ -2280,7 +2307,7 @@ function renderSheet(){
       ${t.founded?`<div class="stats"><span>${STAGE[t.stage]}${L?(L.cap===t.id?', capital of ':' in ')+`<b style="color:${L.col}">${esc(L.name)}</b>`:''}</span></div><div class="stats">${esc(nextStep(t))}</div>`:''}
       <div class="stats"><span>People <b>${mem.length}</b>/${t.cap}</span><span>Food <b>${Math.floor(t.food)}</b></span><span>Wood <b>${Math.floor(t.wood)}</b></span><span>Stone <b>${Math.floor(t.stone)}</b></span>${has(t,'pottery')?`<span>Water jugs <b>${Math.floor(t.water)}</b></span>`:''}</div>
       <div class="stats">${!t.founded?'':wd===Infinity?'<span class="warn">No way to reach water</span>':`<span>Walk to water <b>${Math.round(wd)}</b> steps</span>`}</div>
-      ${war.townHtml(t)}${townTrade(t)}
+      ${doom.townHtml(t)}${war.townHtml(t)}${townTrade(t)}
       ${t.tech.length?`<div class="chips">${t.tech.map(id=>`<span class="chip">${esc(TECHBY[id].name)}</span>`).join('')}</div>`:''}
       ${ideas.length?'<div style="font-size:14px;color:var(--dim);margin-top:6px">Working out</div>'+ideas.map(x=>`<div class="idea">${esc(x.name)} <span style="color:var(--dim)">· ${esc(x.what)}</span><i><b style="width:${Math.min(100,Math.round((t.prog[x.id]||0)/x.cost*100))}%"></b></i></div>`).join(''):''}
       ${proj.length?`<div class="stats" style="margin-top:6px">${proj.map(esc).join(' · ')}</div>`:''}
@@ -2294,7 +2321,9 @@ function renderSheet(){
 }
 const howTo=()=>`<h4>Watching</h4><p>Villagers get thirsty, hungry, tired and cold, and decide for themselves what to do about it. Tap a villager to see what they are thinking and follow them. The dashed line from each village shows the way its people walk to water.</p>
     <h4>Shaping the world</h4><p>Tap Land at the bottom, pick mountains, water, forests, hills, plains, sand or berries, and drag on the map to paint. Tap Size to change how much you paint at once: a circle on the map shows how big it is. It works for land, berries and floods. Undo takes back your last strokes. Life drops in people, deer and wolves. Tap a village to see how it is doing.</p>
-    <h4>Powers</h4><p>Pick a power and tap the map. Lightning, plague, floods and earthquakes work at once. Meteor drops a falling star that leaves star iron behind. Twister wanders and throws things about. Volcano raises a mountain that pours lava, and the ash makes berries grow. Dragon circles a village and breathes fire. Aliens bring a mother ship and saucers that beam people up. Most of them come home later with new ideas. People with spears or blasting powder fight back, and a saucer they bring down teaches them something. Play has to be running to watch.</p>
+    <h4>Powers</h4><p>Pick a power and tap the map. Lightning, floods and earthquakes strike at once. What a power breaks stays broken for a while: burnt houses stand as black shells until people mend them, the ground stays scorched for weeks and the place has fewer births and less food. Meteor leaves a crater and star iron. Twister wanders and tears down what it meets. Volcano raises a mountain that pours lava, and in time its ash makes berries grow. Dragon burns a village street by street. Aliens bring a mother ship with a great ray, and saucers that beam people up. About half of them come home. People with spears or blasting powder fight back and can bring them down, but not quickly. Time slows down while any of these is happening. Play has to be running to watch.</p>
+    <h4>Plague</h4><p>A plague hangs over the spot you tap for about 20 days as a green mist. Whoever walks in can catch it, many of them die, and travelers carry it home to other places. Those who live through it are safe from it for a long time. Bless a village or send Spring to clear the air and heal the sick.</p>
+    <h4>Ending a world</h4><p>Nuke is the last of the powers. Tap where it should fall, then press Launch the nuke. Nothing is left, and you can pick the next world right away, look around, or undo it. When you start a new world from the World menu you can also nuke the old one first.</p>
     <h4>Gifts</h4><p>Pick a gift and tap a village. Rain and blessings work at once, and Spring regrows the land and heals people. Gold, Sage and Hero lift a whole country for about 12 days. A country that likes its neighbors sends people over with carts, ideas or healing, and that neighbor may pass it on. A country that has fallen out with a neighbor, or is simply bold, sends raiders instead, and a won battle can take a village. The list of places says who would help and who would invade, so you can bring two countries closer or stir up trouble first. A festival cools old quarrels.</p>
     <h4>Ruins</h4><p>When a place empties, its buildings stay behind. They fall apart over the seasons, the fields turn to grass and young trees grow in the streets. Living villages nearby come for the stones. Now and then settlers move into old ruins that still have water, mend a few houses and use the old name again. Zoom in and tap a ruin to see whose it was.</p>
     <h4>Across the sea</h4><p>A place that knows boats and has at least 16 people can send a ship. Tap Send a ship in World, or wait: a busy land sends one by itself in time. Up to 10 settlers go aboard with food and wood and sail off the map. When they find land, a ship button shows up above the map button. Tap it to sail over and back. Only the land you are looking at moves on, and the other one rests until you return. Later ships bring more people and ideas both ways.</p>
@@ -2372,7 +2401,7 @@ $('bTowns').innerHTML=ic('town');$('bTowns').onclick=()=>sheetTab==='towns'?clos
 
 // ---------- save / load ----------
 // Each array is squeezed to one byte a tile, and runs of the same value are counted instead of repeated
-const ARR=()=>({ter:[ter,1],wear:[wear,1],road:[road,1],trailSt:[trailSt,1],bush:[bush,1],berry:[berry,60],woodA:[woodA,200],fish:[fish,80],fire:[fire,30],burn:[burn,4],plan:[plan,1],planTown:[planTown,0],
+let bk=.2;const ARR=()=>({ter:[ter,1],wear:[wear,1],road:[road,1],trailSt:[trailSt,1],bush:[bush,1],berry:[berry,60],woodA:[woodA,200],fish:[fish,80],fire:[fire,30],burn:[burn,bk],plan:[plan,1],planTown:[planTown,0],
   struct:[struct,1],structTown:[structTown,0],crop:[crop,200],cropSt:[cropSt,1],prog:[prog,9],houseLvl:[houseLvl,1],berrySt:[berrySt,1],floodT:[floodT,4],floodOrig:[floodOrig,1]});
 function u8to64(u){let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)}
 function from64(s){const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
@@ -2394,7 +2423,7 @@ function lean(o,base){for(const k in o)if(!ALWAYS[k]&&o[k]===base[k])delete o[k]
 const tidy=(k,v)=>typeof v==='number'&&!Number.isInteger(v)?Math.round(v*1000)/1000:v;
 function serialize(){
   const A=ARR(),arr={},slot=new Map([...towns.map(t=>t.id),...ruins.list.map(r=>-1-r.id)].map((o,k)=>[o,k+1]));for(const k in A)arr[k]=pack(A[k][0],A[k][1],slot);
-  return {v:2,w:W,h:H,S:{...S},arr,towns:towns.map(t=>({...t,hf:null,route:null,si:null,pl:null,mem:null,fd:0,ft:0})),
+  return {v:2,bk,w:W,h:H,S:{...S},arr,towns:towns.map(t=>({...t,hf:null,route:null,si:null,pl:null,mem:null,fd:0,ft:0})),
     people:people.map(p=>lean({...p,town:towns.indexOf(p.town),task:null,path:null,nx:-1,far:0,act:p.act==='sleep'?'':p.act,trip:p.trip},NOBODY)),
     animals:animals.map(a=>lean({...a,target:null},NOTHING)),graves,cam:{...cam},clouds,sky:sky.save(),sea:sea.save()};
 }
@@ -2407,9 +2436,9 @@ function deserialize(d){
     const first=d.v===1,old=first||d.w===PW&&d.h===PH,ow=first?OW:PW,oh=first?OH:PH,ox=first?OX:PX,oy=first?OY:PY,ON=ow*oh,got={};
     if(first){for(const[k,T]of OLD){const v=unb64(d.arr[k],T);if(v.length!==ON)return false;got[k]=v}
       if(d.arr2)try{const a=unb64(d.arr2.floodT,Float32Array),b=unb64(d.arr2.floodOrig,Uint8Array);if(a.length===ON&&b.length===ON){got.floodT=a;got.floodOrig=b}}catch(_){}}
-    else{if(d.v!==2||!old&&(d.w!==W||d.h!==H))return false;const n=old?ON:N,ids=[...d.towns.map(t=>t.id),...(d.S&&Array.isArray(d.S.ruins)?d.S.ruins:[]).map(r=>r&&r.id>0?-1-r.id:-1)],A=ARR();for(const k in A){got[k]=new A[k][0].constructor(n);unpack(d.arr[k],got[k],A[k][1],ids,n)}}
+    else{if(d.v!==2||!old&&(d.w!==W||d.h!==H))return false;const n=old?ON:N,ids=[...d.towns.map(t=>t.id),...(d.S&&Array.isArray(d.S.ruins)?d.S.ruins:[]).map(r=>r&&r.id>0?-1-r.id:-1)],A=(bk=d.bk||4,ARR());bk=.2;for(const k in A){got[k]=new A[k][0].constructor(n);unpack(d.arr[k],got[k],A[k][1],ids,n)}}
     resetWorld();const keep=S.brush;
-    const st=d.S||{};S.hist=null;S.tl=null;S.lastEvent=0;S.coldSnap=0;S.lands=[];S.trade=[];S.ties=[];S.boons=[];S.ships=[];S.lastShip=0;S.ruins=[];S.wars=[];S.wlog=[];S.dmg=[];S.lastWar=undefined;S.warOn=true;S.oneDay=-99;S.seen=null;Object.assign(S,st);S.shake=0;S.flash=0;S.brush=st.brush||keep;histInit();if(S.events===undefined)S.events=true;
+    const st=d.S||{};S.hist=null;S.tl=null;S.lastEvent=0;S.coldSnap=0;S.lands=[];S.trade=[];S.ties=[];S.boons=[];S.ships=[];S.lastShip=0;S.ruins=[];S.wars=[];S.wlog=[];S.dmg=[];S.pl=[];S.plg=null;S.lastWar=undefined;S.warOn=true;S.oneDay=-99;S.seen=null;Object.assign(S,st);S.shake=0;S.flash=0;S.brush=st.brush||keep;histInit();if(S.events===undefined)S.events=true;
     const A=ARR();
     if(old){for(const k in A)if(got[k]){const a=A[k][0],b=got[k];for(let y=0;y<oh;y++)for(let x=0;x<ow;x++)a[idx(x+ox,y+oy)]=b[y*ow+x]}}
     else for(const k in A)A[k][0].set(got[k]);
@@ -2421,7 +2450,7 @@ function deserialize(d){
     for(const p of people)PM.set(p.id,p);
     animals=d.animals.map(a=>asAnimal({...a,x:a.x+mx,y:a.y+my,ti:mt(a.ti),tx:first?-1:a.tx>=0?a.tx+mx:-1,ty:first?-1:a.ty>=0?a.ty+my:-1,target:null}));
     const mv=q=>({...q,x:q.x+mx,y:q.y+my});
-    graves=(d.graves||[]).filter(g=>g&&g.t>0).slice(-80).map(mv);clouds=Array.isArray(d.clouds)?d.clouds.map(mv):[];sky.load(old?[]:d.sky);
+    graves=(d.graves||[]).filter(g=>g&&g.t>0).slice(-240).map(mv);clouds=Array.isArray(d.clouds)?d.clouds.map(mv):[];sky.load(old?[]:d.sky);
     Object.assign(cam,d.cam||{});if(old){cam.x=(cam.x||0)+ox;cam.y=(cam.y||0)+oy;for(const r of S.ties||[]){r.spot=mt(r.spot);if(r.g)r.g.s=mt(r.g.s)}}
     if(first){
       S.nextTown=1+Math.max(0,...towns.map(t=>t.id));
@@ -2429,7 +2458,7 @@ function deserialize(d){
       S.seen={};for(const t of towns)for(const id of t.tech||[])S.seen['idea:'+id]=1;for(const k of ['roads','farms','bridge','gran','dock','wall','wallUp'])if(towns.length>2)S.seen[k]=1;
     }
     if(old){growLand(ow,oh,ox,oy,ri(1,1e9));tl('New land was found on every side of the valley','event')}
-    S.seen=S.seen||{};S.lands=S.lands||[];if(!Array.isArray(S.trade))S.trade=[];for(const L of S.lands)if(!L.name){const t=towns.find(q=>q.id===L.cap);L.name=t?landName(t):'New land'}landDirty=true;borders.load();gifts.load();sea.load(d.sea);ruins.load();war.load();
+    S.seen=S.seen||{};S.lands=S.lands||[];if(!Array.isArray(S.trade))S.trade=[];for(const L of S.lands)if(!L.name){const t=towns.find(q=>q.id===L.cap);L.name=t?landName(t):'New land'}landDirty=true;borders.load();gifts.load();sea.load(d.sea);ruins.load();war.load();doom.stop();doom.load();
     allFields();claimLands();redrawAll();
     if(old)setTimeout(()=>notify('The valley has grown: there is new land on every side now','world',-1),900);
     return true;
@@ -2438,7 +2467,7 @@ function deserialize(d){
 const KEY='pocket-valley-v1',APP=globalThis.PVApp||null; // PVApp is there only inside the Android app, which keeps the world in its own file
 function save(){try{const s=JSON.stringify(serialize(),tidy);if(APP)APP.save(s);else localStorage.setItem(KEY,s)}catch(_){}}
 function loadSaved(){try{const s=APP?APP.load():localStorage.getItem(KEY);return s?JSON.parse(s):null}catch(_){return null}}
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&started)save()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&started&&!doom.boom)save()});
 
 // text squeezed for keeping: a resting land is about a quarter of its size
 const through=async(u,t)=>new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(t)).arrayBuffer());
@@ -2458,7 +2487,7 @@ const PICS={
   islands:SKY('#bfe8f2')+'<path d="M0 40h160v44H0z" fill="#3b95cf"/><path d="M14 56q24-14 50 0-26 8-50 0zM92 50q20-11 44 0-22 7-44 0zM66 76q30-14 62 0-30 8-62 0z" fill="#f0d79a"/><path d="M20 54q18-13 38 0zM98 48q15-10 32 0zM74 73q22-13 46 0z" fill="#6fae58"/>'+TREE(38,51)+TREE(114,46,.8)+TREE(90,69,1.1)+HUT(106,70),
   meadow:SKY('#f6dfa6')+'<circle cx="126" cy="20" r="11" fill="#ffb547"/><path d="M0 56q44-12 88-2t72-4v34H0z" fill="#cdb765"/><path d="M0 70q50-9 160 0v14H0z" fill="#b89d50"/>'+HUT(60,68)+'<path d="M22 72l3-8 3 8M100 76l3-8 3 8M138 68l3-8 3 8" fill="none" stroke="#8a7437" stroke-width="2"/>',
   random:SKY('#7a6cc0')+'<path d="M0 58q40-18 84-4t76-6v36H0z" fill="#4f8f7a"/><path d="M30 14l2 5 5 2-5 2-2 5-2-5-5-2 5-2zM126 12l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#ffe08a"/><g fill="none" stroke="#fff6dc" stroke-width="7" stroke-linecap="round"><path d="M66 32q0-14 15-14t15 13q0 9-10 13-5 2-5 9"/><path d="M81 66v.1"/></g>'};
-function leaveStart(){$('start').style.display='none';$('app').classList.remove('title');resize();clampCam()}
+function leaveStart(){ask('');$('start').style.display='none';$('app').classList.remove('title');resize();clampCam()}
 let titleView='home';
 function titleShow(v){titleView=v;$('start').classList.toggle('sub',v!=='home');$('logo').hidden=$('home').hidden=v!=='home';$('newW').hidden=v!=='new';$('how').hidden=v!=='how';$('start').scrollTop=0;
   if(v==='how')$('howBody').innerHTML=howTo();
@@ -2484,25 +2513,26 @@ const SEC_PER_HOUR=3,STEP=.02;let last=0,acc=0,uiT=0,saveT=0,drawT=0;
 let rest=0;
 function frame(now){
   const rdt=Math.min(.1,Math.max(0,(now-(last||now))/1000));last=now;let simMs=0;
-  if(started&&!S.paused){acc+=rdt*S.speed/SEC_PER_HOUR;let n=0;const t0=performance.now();while(acc>=STEP&&n<80&&(n<4||performance.now()-t0<14)){step(STEP);acc-=STEP;n++}if(acc>STEP*8)acc=STEP*8;simMs=performance.now()-t0}
-  if(started&&!S.paused)sky.tick(rdt*Math.min(S.speed,1.6)); // the big powers keep a pace the eye can follow
+  if(doom.boom){doom.tick(rdt);boomCam(rdt)}else if(started&&!S.paused){acc+=rdt*sky.pace(S.speed)/SEC_PER_HOUR;let n=0;const t0=performance.now();while(acc>=STEP&&n<80&&(n<4||performance.now()-t0<14)){step(STEP);acc-=STEP;n++}if(acc>STEP*8)acc=STEP*8;simMs=performance.now()-t0}
+  if(started&&!S.paused&&!doom.boom)sky.tick(rdt*Math.min(S.speed,1.6)); // the big powers keep a pace the eye can follow
   fieldsTick(rdt);
   // 3D draws at most 60 to 90 times a second, so fast screens don't drain the battery
   drawT+=rdt;if(!started&&rdt>=.1)rest=.25;if(rest>0&&!started)rest-=rdt;else if(!in3()||drawT>.0105||!rdt){if(in3()){viewKeys(drawT);if(!started&&!calm)cam.yaw+=drawT*.05;V.pace(drawT,simMs)}render(drawT);drawT=0}
   uiT-=rdt;if(uiT<=0){uiT=.3;updTop();drawMini();if(sel)renderInfo();if((sheetTab==='towns'||sheetTab==='hist')&&!sheetPress&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#sheet')))renderSheet()}
-  saveT+=rdt;if(started&&saveT>20){saveT=0;save()}
+  saveT+=rdt;if(started&&saveT>20&&!doom.boom){saveT=0;save()}
   requestAnimationFrame(frame);
 }
 // the phone's back button closes whatever is open and returns true, or false when there is nothing left to close
 globalThis.__pvBack=()=>{if(!started){if(titleView==='home')return false;titleShow('home');return true}
+  if(doom.boom)return true;if($('ask').classList.contains('on')){ask('');return true}
   if(sheetTab){if(pendingScen||(M&&M.busy)){pendingScen=null;M&&M.reset();renderSheet()}else closeSheet();return true}
   if(sel){selectPerson(null);return true}if(miniOn){showMini(false);return true}if(openCat){openCat=null;buildTools();return true}return false};
-globalThis.__pvSave=()=>{if(started)save()};
-globalThis.__pv={M,S,sky,borders,gifts,war,sea,ruins,killTown,newBand,structTown:()=>structTown,genFar,step,tradeOut,stock,spare,tripText,way,WAYS,get people2(){return people.filter(p=>p.trip)},get people(){return people},get towns(){return towns},get animals(){return animals},genWall,genValley,genIslands,genMeadow,computeFields,render,showMini,get miniOn(){return miniOn},tick:fieldsTick,landsDay,claimLands,own:()=>own,allFields,openTown:id=>openSheet('towns',id),houseLvl:()=>houseLvl,get lands(){return S.lands},byId,tidy,townPlan,WF:()=>WF,ter:()=>ter,plan:()=>plan,applyPaint:(x,y,t)=>{const o=tool;tool=t;paintAt(x,y);afterPaint();tool=o},cam,startScenario,serialize,deserialize,idx,MO,WA,TU,RU,setStarted:v=>{started=v},undo,strokeStart,strokeEnd,tapAt,get graves(){return graves},get sheetFocus(){return sheetFocus},get undoCount(){return UNDO.length},die,godPower,eventsDay,historyHtml,renderInfo,renderSheet,openSheet,buildTools,get clouds(){return clouds},floodT:()=>floodT,struct:()=>struct,select:p=>{sel=p},hourly,get V(){return V},in3,get sel(){return sel},set tool(v){tool=v},get tool(){return tool},frame};
+globalThis.__pvSave=()=>{if(started&&!doom.boom)save()};
+globalThis.__pv={M,S,sky,doom,ask,askNuke,borders,gifts,war,sea,ruins,killTown,newBand,structTown:()=>structTown,genFar,step,tradeOut,stock,spare,tripText,way,WAYS,get people2(){return people.filter(p=>p.trip)},get people(){return people},get towns(){return towns},get animals(){return animals},genWall,genValley,genIslands,genMeadow,computeFields,render,showMini,get miniOn(){return miniOn},tick:fieldsTick,landsDay,claimLands,own:()=>own,allFields,openTown:id=>openSheet('towns',id),houseLvl:()=>houseLvl,get lands(){return S.lands},byId,tidy,townPlan,WF:()=>WF,ter:()=>ter,plan:()=>plan,applyPaint:(x,y,t)=>{const o=tool;tool=t;paintAt(x,y);afterPaint();tool=o},cam,startScenario,serialize,deserialize,idx,MO,WA,TU,RU,setStarted:v=>{started=v},undo,strokeStart,strokeEnd,tapAt,get graves(){return graves},get sheetFocus(){return sheetFocus},get undoCount(){return UNDO.length},die,godPower,eventsDay,historyHtml,renderInfo,renderSheet,openSheet,buildTools,get clouds(){return clouds},floodT:()=>floodT,struct:()=>struct,select:p=>{sel=p},hourly,get V(){return V},in3,get sel(){return sel},set tool(v){tool=v},get tool(){return tool},frame};
 addEventListener("resize",()=>{resize();clampCam()});
 // boot
 resize();
-if(globalThis.PV3D)V=PV3D({borders,ruins,war,get ships(){return S.ships||[]},drawTieMark,W,H,N,cv,ctx,cam,S,canvas:$('g'),dirtyTiles,NEED,season,downhill,waterAdj4,rr,drawDrop,drawDropScreen,drawBulb,time:()=>RT,
+if(globalThis.PV3D)V=PV3D({doom,borders,ruins,war,get ships(){return S.ships||[]},drawTieMark,W,H,N,cv,ctx,cam,S,canvas:$('g'),dirtyTiles,NEED,season,downhill,waterAdj4,rr,drawDrop,drawDropScreen,drawBulb,time:()=>RT,
   own,get ownVer(){return ownVer},townById,flagCol,members,isCapital,get ter(){return ter},get road(){return road},get trailSt(){return trailSt},get bush(){return bush},get berrySt(){return berrySt},get woodA(){return woodA},get fish(){return fish},get fire(){return fire},get burn(){return burn},
   get plan(){return plan},get struct(){return struct},get structTown(){return structTown},get crop(){return crop},get cropSt(){return cropSt},get prog(){return prog},get houseLvl(){return houseLvl},get WF(){return WF},
   get people(){return people},get animals(){return animals},get towns(){return towns},get particles(){return particles},get graves(){return graves},get strikes(){return strikes},get clouds(){return clouds},get bombs(){return bombs},sky,get sky(){return sky.list},get shots(){return sky.shots},

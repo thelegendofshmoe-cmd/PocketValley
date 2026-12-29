@@ -10,6 +10,7 @@ Open `index.html` in a browser. It's a few files, kept in the same folder, with 
 - `game.js`: the simulation, controls and saving
 - `view3d.js`: the 3D view
 - `powers.js`: the big powers (aliens, dragon, twister, volcano, falling star, spring)
+- `doom.js`: the plague that spreads from place to place, and the nuke that ends a world
 - `borders.js`: what neighboring countries think of each other (messengers, alliances, quarrels, joining)
 - `gifts.js`: the gifts that lift one country, and the help or raids that follow
 - `sea.js`: ships, settlers and the second land across the sea
@@ -24,7 +25,7 @@ Your world is saved in the browser as you play. Worlds saved by older versions s
 - **Land:** paint mountains, hills, water, forest, plains, sand or berry bushes. **Size** changes the brush for land, berries and floods, and shows it on the map for a moment. **Undo** takes back your last strokes.
 - **Life:** drop in a band of people, deer or wolves.
 - **Gifts:** rain, blessings, a wave of spring, a gold rush, a wise traveler, a festival and a hero. Pick one and tap a village.
-- **Powers:** lightning, plague, floods, earthquakes, a falling star, a twister, a volcano, a dragon and an alien invasion. Pick one and tap the map.
+- **Powers:** lightning, plague, floods, earthquakes, a falling star, a twister, a volcano, a dragon, an alien invasion and a nuke. Pick one and tap the map. The plague hangs over a place for weeks and travels with the people who carry it; a blessing or a wave of spring cures it. Black ground, broken houses and empty homes stay for days or weeks after the others. The nuke ends the whole world, after asking first, and then lets you pick the next one or undo it.
 - **Look:** move around with one finger.
 - **Move and zoom:** drag with two fingers to move and pinch to zoom, whichever tool is picked.
 - **Spin and tilt:** tap the round compass button to turn a quarter, or drag it sideways to spin and up or down to tilt. Hold it to straighten the view. Twisting two fingers spins too.

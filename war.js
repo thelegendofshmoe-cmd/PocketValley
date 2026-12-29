@@ -83,14 +83,14 @@ function fight(w,A,t,a,d){ // half an hour of it
 function settle(w,A,t,win){ // who holds the place when the dust is gone
   const L=land(A.L),O=land(t.land),e=A.e,x=win?1-e:e,T=places(O.id),last=T.length<2,cap=O.cap===t.id;w.n++;w.last=e;w.A=null;home(A);w.next=rnd(18,40);
   w.will[e]-=A.lost[0]/Math.max(12,w.s[e].reduce((s,id)=>s+folk(id),0))*170;w.will[1-e]-=A.lost[1]/Math.max(12,w.s[1-e].reduce((s,id)=>s+folk(id),0))*170;
-  const fell=A.lost[0]+A.lost[1],tail=fell?'. '+fell+(fell===1?' person':' people')+' fell':'';let msg;t.scar=S.day+(win?SCAR:12);
+  const fell=A.lost[0]+A.lost[1],tail=fell?'. '+fell+(fell===1?' person':' people')+' fell':'';let msg;t.scar=S.day+(win?SCAR:12);t.scarBy='the war';
   if(!win){w.will[e]-=13;wreck(t,A.s,2);trample(t,A.s,.35);t.tb=Math.max(t.tb||0,24);msg=t.name+' held out against the army of '+L.name;G.log(t,'Held out against '+L.name)}
   else{wreck(t,A.s,4+t.stage*4);trample(t,A.s,.7);w.will[1-e]-=16+t.stage*7+(cap?14:0);
     const keep=last&&(S.lands||[]).length<3||places(L.id).length>=14;
     if(keep){const h=G.townById(A.h)||places(L.id)[0];for(const k of['food','wood','stone']){const v=Math.floor(t[k]*.45);t[k]-=v;if(h)h[k]+=v}w.will[1-e]=last?0:w.will[1-e];msg='The army of '+L.name+' beat '+t.name+' and emptied its stores'}
     else{const to=T.filter(q=>q!==t).sort((p,q)=>far(p.c,t.c)-far(q.c,t.c))[0];let ran=0;if(to&&t.pop>10){for(const p of G.people)if(p.town===t&&!p.trip&&luck(.22)){p.town=to;p.home=-1;G.endTask(p);ran++}}
       t.food*=.6;t.land=L.id;w.took.push([t.id,t.name,L.id]);G.dirty();t.planNow=true;msg=L.name+' took '+(t.stage===2?'the city of ':'')+t.name+' from '+O.name;G.log(t,'Taken by '+L.name+' in the war');if(ran>2)G.log(to,ran+' people fled here from '+t.name);if(last){msg+='. '+O.name+' is no more';w.s[1-e]=w.s[1-e].filter(id=>id!==O.id)}else if(cap)msg+=', its capital'}}
-  for(const q of G.towns)if(q.hurt){if(q.hurt>1)q.scar=Math.max(q.scar||0,S.day+10+Math.min(14,q.hurt*2));q.grief=(q.grief||0)+q.hurt*.3;q.hurt=0}
+  for(const q of G.towns)if(q.hurt){if(q.hurt>1){q.scar=Math.max(q.scar||0,S.day+10+Math.min(14,q.hurt*2));q.scarBy='the war'}q.grief=(q.grief||0)+q.hurt*.3;q.hurt=0}
   tellAll(msg+tail,win?'spear':'flag',t.c);
   // everyone else thinks less of the ones who marched in
   for(const r of S.ties||[]){const o=r.a===L.id?r.b:r.b===L.id?r.a:0;if(o&&side(w,o)<0)r.mood=clamp(r.mood-5,-100,100)}
@@ -99,7 +99,7 @@ function wreck(t,s,n){ // houses broken in the fighting. A few are gone for good
   const c=[];for(let y=-15;y<=15;y++)for(let x=-15;x<=15;x++){const X=t.c%W+x,Y=((t.c/W)|0)+y;if(X<0||Y<0||X>=W||Y>=H)continue;const i=Y*W+X,k=G.struct[i];if(G.structTown[i]===t.id&&(k===S_HOUSE||k===S_GRAN||k===S_WALL||k===S_TEMPLE||k===S_MARKET)&&!dm.has(i))c.push([far(i,s)*(k===S_WALL?.8:1)+rnd(0,7),i,k])}
   c.sort((a,b)=>a[0]-b[0]);let k=0,gone=0,walls=0;for(const[,i,s2]of c){if(k>=n)break;if(s2===S_WALL){if(walls++>=n)continue}else k++;if(s2===S_HOUSE&&n>3&&gone<1+t.stage&&luck(.25)){G.raze(i,'');gone++;continue}hurt(i)}
   redo()}
-function hurt(i){const D=dmg();D.push([i,S.day]);while(D.length>140){const[j]=D.shift();G.markTile(j)}G.markTile(i)}
+function hurt(i,more=0){const D=dmg();D.push([i,S.day+more]);if(more)dm.set(i,S.day+more);while(D.length>600){const[j]=D.shift();G.markTile(j);dm.delete(j)}G.markTile(i)}
 function trample(t,s,k){for(let y=-9;y<=9;y++)for(let x=-9;x<=9;x++){const X=s%W+x,Y=((s/W)|0)+y;if(X<0||Y<0||X>=W||Y>=H)continue;const i=Y*W+X;if(G.ter[i]===FA&&G.structTown[i]===t.id&&luck(k)){G.crop[i]=0;G.cropSt[i]=0;G.markTile(i)}}}
 const bit=(...a)=>B.bit(...a);
 function sparks(A){const now=performance.now();if(now-spark<85)return;spark=now;const s=A.s,w=()=>rnd(-4,4),j=rnd(-.8,.8),k=w(),x=tx(s)+A.dx*j-A.dy*k,y=ty(s)+A.dy*j+A.dx*k;
@@ -118,7 +118,7 @@ function peace(w,won,why){
   // what each side still holds of what it took
   const got=won>=0?w.took.filter(([id,,L])=>{const t=G.townById(id);return t&&t.land===L&&w.s[won].includes(L)}).map(q=>q[1]):[];
   pairs(w,r=>{r.st='calm';r.since=S.day;r.last=S.day;r.mood=rnd(-24,-14);r.over='';r.shift=0;r.g=null});for(const ids of w.s)for(const p of ids)for(const q of ids){const r=p<q&&tieOf(p,q);if(r)r.mood=clamp(r.mood+15,-100,100)}
-  for(const id of[...w.s[0],...w.s[1]])for(const t of places(id)){t.scar=Math.max(t.scar||0,S.day+Math.min(SCAR,8+w.n*2));t.grief=(t.grief||0)+.5}
+  for(const id of[...w.s[0],...w.s[1]])for(const t of places(id)){t.scar=Math.max(t.scar||0,S.day+Math.min(SCAR,8+w.n*2));t.scarBy='the war';t.grief=(t.grief||0)+.5}
   const N=named(w),end=why==='you'?'You asked for peace, and '+N[0]+' and '+N[1]+' laid down their spears':won<0?N[0]+' and '+N[1]+' made peace. Neither side won':N[won]+' won '+w.name;
   tellAll(end+(got.length?' and keeps '+list2(got):'')+'. The war lasted '+days+(days===1?' day':' days')+(D?', and '+D+(D===1?' person':' people')+' fell':''),'flag',-1);
   if(!Array.isArray(S.wlog))S.wlog=[];S.wlog.push({n:w.name,a:N[0],b:N[1],from:w.day,to:S.day,dead:w.dead.slice(),won,got:got.slice(0,6),m:w.s.map(a=>Math.max(0,a.length-1))});S.wlog=S.wlog.slice(-12)}
@@ -169,11 +169,11 @@ function html(esc){const N=(ids)=>ids.map(land).filter(Boolean).map(L=>`<b style
     <div class="seg wrap">${s?`<button data-go="${s.spot}">See the ${A.st==='fight'?'battle':'army'}</button>`:''}<button data-peace="${w.id}">Make peace</button></div></div>`}).join('')}
 function history(esc){const L=Array.isArray(S.wlog)?S.wlog:[],run=list();if(!L.length&&!run.length)return '';
   return '<h4>Wars</h4><ul class="tl">'+run.map(w=>`<li class="k-war"><span>Day ${w.day+1} to now</span>${esc(names(w.s[0])+' against '+names(w.s[1])+', '+w.name+'. '+(w.dead[0]+w.dead[1])+' fallen so far')}</li>`).join('')+L.slice().reverse().map(w=>`<li class="k-war"><span>Day ${w.from+1}${w.to>w.from?' to '+(w.to+1):''}</span>${esc(w.a+(w.m&&w.m[0]>0?' and friends':'')+' against '+w.b+(w.m&&w.m[1]>0?' and friends':'')+', '+w.n+'. '+(w.won<0?'Nobody won':[w.a,w.b][w.won]+' won'+(w.got&&w.got.length?' and kept '+list2(w.got):''))+'. Fallen: '+w.dead[0]+' and '+w.dead[1])}</li>`).join('')+'</ul>'}
-function townHtml(t){return (busy(t)?'<div class="stats"><span style="color:#ff6b5b">The country is at war</span></div>':'')+(scarred(t)?`<div class="stats"><span>Getting over the war until day ${t.scar+1}: fewer births, less food and less trade</span></div>`:'')}
+function townHtml(t){return (busy(t)?'<div class="stats"><span style="color:#ff6b5b">The country is at war</span></div>':'')+(scarred(t)?`<div class="stats"><span>Getting over ${t.scarBy||'the war'} until day ${t.scar+1}: fewer births, less food and less trade</span></div>`:'')}
 function load(){ // a saved world can come from anywhere
   const num=(v,d)=>isFinite(v)&&v!==null?+v:d,two=(a,d)=>[0,1].map(k=>num(Array.isArray(a)?a[k]:d,d));
   S.wars=list().filter(w=>w&&Array.isArray(w.s)&&w.s.length===2&&w.s.every(a=>Array.isArray(a)&&a.some(land))&&Array.isArray(w.who)&&w.who.length===2).slice(0,1);
   for(const w of S.wars){w.s=w.s.map(a=>a.filter(land));w.will=two(w.will,60);w.dead=two(w.dead,0);w.took=(Array.isArray(w.took)?w.took:[]).filter(Array.isArray);w.name=String(w.name||'the war');w.day=num(w.day,S.day);w.next=num(w.next,12);w.n=num(w.n,0);w.idle=num(w.idle,0);
     const A=w.A;if(A&&!(A.s>=0&&A.s<W*H&&G.townById(A.t)&&G.townById(A.h)&&land(A.L)&&['muster','march','fight'].includes(A.st)&&isFinite(A.dx)&&isFinite(A.dy)))w.A=null;else if(A){A.n=two(A.n,1);A.lost=two(A.lost,0);A.c=num(A.c,0);A.q=0;A.e=A.e?1:0}else w.A=null}
   S.dmg=dmg().filter(q=>Array.isArray(q)&&q[0]>=0&&q[0]<W*H&&isFinite(q[1]));if(S.wlog!==undefined&&!Array.isArray(S.wlog))S.wlog=[];S.wlog=(S.wlog||[]).filter(w=>w&&Array.isArray(w.dead)&&isFinite(w.from));redo()}
-return{start,can,at,of,busy,scarred,broken,fresh,tick,day,march,text,face,spots,strike,calm,html,history,townHtml,load,wreck,peace,raise,places,get list(){return list()}}};
+return{start,can,at,of,busy,scarred,broken,fresh,tick,day,march,text,face,spots,strike,calm,html,history,townHtml,load,wreck,hurt,peace,raise,places,get list(){return list()}}};

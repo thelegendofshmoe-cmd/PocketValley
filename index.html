@@ -27,7 +27,8 @@ svg{width:22px;height:22px;flex:none}
 #orbit{position:absolute;right:8px;bottom:8px;width:60px;height:60px;padding:0;border-radius:50%;background:rgba(22,48,43,.82);z-index:3;touch-action:none;box-shadow:0 3px 10px rgba(0,0,0,.3)}
 #bMap{position:absolute;right:14px;bottom:76px;width:48px;height:48px;padding:0;border-radius:50%;background:rgba(22,48,43,.82);z-index:3;box-shadow:0 3px 10px rgba(0,0,0,.3)}
 #bMap.on{background:var(--acc)}
-#bSea{position:absolute;right:14px;bottom:132px;width:48px;height:48px;padding:0;border-radius:50%;background:rgba(22,48,43,.82);z-index:3;box-shadow:0 3px 10px rgba(0,0,0,.3)}
+#bGlobe{position:absolute;right:14px;bottom:132px;width:48px;height:48px;padding:0;border-radius:50%;background:rgba(22,48,43,.82);z-index:3;box-shadow:0 3px 10px rgba(0,0,0,.3)}
+#bSea{position:absolute;right:14px;bottom:188px;width:48px;height:48px;padding:0;border-radius:50%;background:rgba(22,48,43,.82);z-index:3;box-shadow:0 3px 10px rgba(0,0,0,.3)}
 #bSea.on{background:var(--acc)}
 #veil{position:absolute;inset:0;z-index:8;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;font-size:22px;font-weight:600;background:#17456b;opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s}
 #veil.on{opacity:1;visibility:visible}
@@ -119,7 +120,7 @@ p{margin:6px 0;font-size:15px}
 #mvS{margin-top:10px}
 #mvBox{flex-basis:100%;height:84px;font:13px/1.3 monospace;color:var(--ink);background:#0e211d;border:2px solid var(--panel2);border-radius:12px;padding:8px;resize:none;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;touch-action:pan-y}
 /* title screen: the game's own controls stay out of the way until a world is open */
-#app.title #top,#app.title #tools,#app.title #tray,#app.title #orbit,#app.title #bMap,#app.title #bSea,#app.title #mini,#app.title #toasts{display:none!important}
+#app.title #top,#app.title #tools,#app.title #tray,#app.title #orbit,#app.title #bMap,#app.title #bGlobe,#app.title #bSea,#app.title #mini,#app.title #toasts{display:none!important}
 #start{position:absolute;inset:0;z-index:10;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;padding:calc(18px + env(safe-area-inset-top)) 20px calc(22px + env(safe-area-inset-bottom));flex-direction:column;align-items:center;transition:background-color .25s;
  background:linear-gradient(180deg,rgba(9,26,30,.62) 0,rgba(9,26,30,0) 34%,rgba(9,26,30,0) 52%,rgba(9,26,30,.66) 100%)}
 #start.sub{background-color:rgba(9,26,24,.66)}
@@ -175,6 +176,7 @@ p{margin:6px 0;font-size:15px}
     <canvas id="c"></canvas>
     <button id="orbit" style="display:none" aria-label="Turn the view. Tap to turn a quarter, hold to straighten, drag sideways to spin, up or down to tilt"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 24a17 17 0 0134 0M41 24a17 17 0 01-34 0" fill="none" stroke="currentColor" stroke-width="2.5" stroke-dasharray="20 7"/><g id="needle"><path d="M24 11l5 13H19z" fill="#ff6b5b"/><path d="M24 37l5-13H19z" fill="#f3f1e6"/></g></svg></button>
     <button id="bMap" aria-label="Map of the whole world"></button>
+    <button id="bGlobe" style="display:none" aria-label="See the whole world. Tap again to come back down"></button>
     <button id="bSea" style="display:none" aria-label="Sail to the other land"></button>
     <canvas id="mini" aria-label="Small map of the whole world. Tap to go somewhere"></canvas>
     <div id="toasts"></div>

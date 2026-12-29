@@ -508,7 +508,7 @@ function rebuildAll(){
 // nothing but water: its plain picture will do, and need not be painted
 function openSea(c){for(let y=c.y0;y<c.y1;y++)for(let x=c.x0;x<c.x1;x++)if(A.ter[y*W+x]!==WA)return false;return true}
 // one flat color per tile stands in until the detailed picture of that piece of land is painted
-function coarse(c){const u=new Uint8Array(CX*CY*4);for(let y=0;y<CY;y++)for(let x=0;x<CX;x++){const i=Math.min(H-1,c.y0+y)*W+Math.min(W-1,c.x0+x),q=PAL[A.ter[i]],o=(y*CX+x)*4;u[o]=q[0];u[o+1]=q[1];u[o+2]=q[2];u[o+3]=ROCK[A.ter[i]]*255}
+function coarse(c){c.dull=false;const u=new Uint8Array(CX*CY*4);for(let y=0;y<CY;y++)for(let x=0;x<CX;x++){const i=Math.min(H-1,c.y0+y)*W+Math.min(W-1,c.x0+x),q=PAL[A.ter[i]],o=(y*CX+x)*4,b=A.burn[i]>0&&!isW(A.ter[i])?.86:0;u[o]=mix(q[0],30,b);u[o+1]=mix(q[1],26,b);u[o+2]=mix(q[2],23,b);u[o+3]=ROCK[A.ter[i]]*255}
   gl.bindTexture(gl.TEXTURE_2D,c.tex);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,CX,CY,0,gl.RGBA,gl.UNSIGNED_BYTE,u);gl.generateMipmap(gl.TEXTURE_2D)}
 function workTile(i){paintTile(i,tile);const x=(i%W)-wc.x0,y=((i/W)|0)-wc.y0;for(let q=0;q<TS;q++)work.set(tile.subarray(q*TS*4,(q+1)*TS*4),((y*TS+q)*TEX+x*TS)*4)}
 // Every piece of land has a half-size picture. Only the nearest few get a full-size one on top, so a big map doesn't fill the phone's memory.
@@ -556,8 +556,11 @@ function syncWorld(rdt){
     let x0=1e9,y0=1e9,x1=-1e9,y1=-1,xr=-1;const k=1-Math.exp(-rdt*9);
     for(const i of moving){const e=hTgt[i]-hCur[i];if(Math.abs(e)<.015){hCur[i]=hTgt[i];moving.delete(i)}else hCur[i]+=e*k;if(xr<0)xr=i%W;const x=xr+wd(i%W-xr),y=(i/W)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
     vertsIn(x0,y0,x1,y1);touchGeo(x0,y0,x1,y1)}
+  // when most of the world changed at once, whole pieces are painted again instead of tile by tile
+  if(texQ.size>12000){for(const i of texQ){const c=chunkAt(i%W,(i/W)|0);if(c.full){c.full=false;blur(c)}c.dull=true}texQ.clear();wc=null}
+  let few=3;for(const c of chunks)if(c.dull&&!c.full&&few>0){few--;coarse(c)}
   if(texQ.size){let n=0;gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
-    for(const i of texQ){texQ.delete(i);const x=i%W,y=(i/W)|0,c=chunkAt(x,y);if(c===wc&&y<wy)workTile(i);if(!c.full)continue;paintTile(i,tile);shrink(tile,TS,TS,halfTile);
+    for(const i of texQ){texQ.delete(i);const x=i%W,y=(i/W)|0,c=chunkAt(x,y);if(c===wc&&y<wy)workTile(i);if(!c.full){c.dull=true;continue}paintTile(i,tile);shrink(tile,TS,TS,halfTile);
       gl.bindTexture(gl.TEXTURE_2D,c.tex);gl.texSubImage2D(gl.TEXTURE_2D,0,(x-c.x0)*HT,(y-c.y0)*HT,HT,HT,gl.RGBA,gl.UNSIGNED_BYTE,halfTile);
       if(c.fine){gl.bindTexture(gl.TEXTURE_2D,c.fine);gl.texSubImage2D(gl.TEXTURE_2D,0,(x-c.x0)*TS,(y-c.y0)*TS,TS,TS,gl.RGBA,gl.UNSIGNED_BYTE,tile)}c.mip=true;if(++n>=70)break}texFlushT+=1e-6}
   if(texFlushT>0){texFlushT+=rdt;if(texFlushT>.25||cam.z>14&&texFlushT>.02&&moving.size===0){for(const c of chunks)if(c.mip){c.mip=false;for(const t of [c.tex,c.fine])if(t){gl.bindTexture(gl.TEXTURE_2D,t);gl.generateMipmap(gl.TEXTURE_2D)}}texFlushT=0}}
@@ -655,9 +658,9 @@ function pick(sx,sy){ // map spot under a finger: [x, y, distance, on the map]
   const d=ray(sx,sy),F=frozen||vh,s=through(d,(RAD+8.5)/B.s);
   if(s&&s[1]>0){const top=p=>p[2]<0||p[2]>H?.8:Math.max(gyFrom(F,p[0],p[2]),WL),step=Math.max(.22,C.dist/420);let t=Math.max(0,s[0]);
     for(let k=0;k<1800&&t<s[1];k++){const p=flat(along(d,t));if(p[1]<-1.2)break;
-      if(p[1]<=top(p)){let a=Math.max(0,t-step),b=t;for(let q=0;q<9;q++){const m=(a+b)/2,e=flat(along(d,m));if(e[1]<=top(e))b=m;else a=m}const e=flat(along(d,b));return[e[0],e[2],b,e[2]>=0&&e[2]<=H]}
+      if(p[1]<=top(p)){let a=Math.max(0,t-step),b=t;for(let q=0;q<9;q++){const m=(a+b)/2,e=flat(along(d,m));if(e[1]<=top(e))b=m;else a=m}const e=flat(along(d,b));return[wx(e[0]),e[2],b,e[2]>=0&&e[2]<=H]}
       t+=step}}
-  const t=Math.max(.1,-(C.px*d[0]+(C.py+B.r)*d[1]+C.pz*d[2])),e=flat(along(d,t));return[e[0],e[2],t,false]; // beside the ball: the nearest spot on its rim
+  const t=Math.max(.1,-(C.px*d[0]+(C.py+B.r)*d[1]+C.pz*d[2])),e=flat(along(d,t));return[wx(e[0]),e[2],t,false]; // beside the ball: the nearest spot on its rim
 }
 // sliding the map: how far the ground under the finger moves per pixel
 function pan(cx,cy,dx,dy,dep){const k=(dep||C.dist)/C.F,s=mix(Math.max(.35,Math.sin(C.p)),1,C.q),r=dx*k,f=dy*k/s,sy=Math.sin(cam.yaw),c=Math.cos(cam.yaw);cam.x=wx(cx-r*c-f*sy);cam.y=clamp(cy+r*sy-f*c,0,H)}
@@ -1031,7 +1034,7 @@ function overlay(rdt,na){
     const s=Math.round(clamp(13+M.length*1.2+z,16,26));ctx.font=`600 ${s}px Fredoka, system-ui, sans-serif`;const w=ctx.measureText(L.name).width+8,X=p[0]-w/2,Y=p[1]-s*.6;if(X>CWp||X+w<0||Y>CHp||Y<-30)continue;
     labelBox.push({x:X,y:Y,w,h:s*1.2,t:A.townById(L.cap)||M[0],land:L});ctx.lineJoin='round';ctx.lineWidth=5;ctx.strokeStyle='rgba(12,26,22,.8)';ctx.strokeText(L.name,p[0],Y+s*.95);ctx.fillStyle=L.col;ctx.fillText(L.name,p[0],Y+s*.95);ctx.fillStyle='rgba(255,255,255,.35)';ctx.fillText(L.name,p[0],Y+s*.95)}
   const rank=t=>(A.isCapital(t)?1e4:0)+t.stage*1e3+t.pop;
-  for(const t of A.towns.slice().sort((a,b)=>rank(b)-rank(a))){if(!t.founded)continue;const cap=A.isCapital(t);if(z<4&&!t.stage||z<2.4&&!cap)continue;const x=t.c%W+.5,y=((t.c/W)|0)+.5,p=project(x,gy(x,y)+1.75*clamp(9/z,1,1.7),y);if(!p)continue;
+  for(const t of A.towns.slice().sort((a,b)=>rank(b)-rank(a))){if(!t.founded)continue;const cap=A.isCapital(t);if(z<4&&!t.stage||z<2.4&&!cap&&S.lands&&S.lands.length)continue;const x=t.c%W+.5,y=((t.c/W)|0)+.5,p=project(x,gy(x,y)+1.75*clamp(9/z,1,1.7),y);if(!p)continue;
     const fs=t.stage===2?15:t.stage?14:13;ctx.font=`600 ${fs}px Fredoka, system-ui, sans-serif`;
     const e=cap?15:0,w=ctx.measureText(t.name).width+14+e,X=p[0]-w/2,Y=p[1]-22;if(X>CWp||X+w<0||Y>CHp||Y<-22)continue;if(z<9&&labelBox.some(q=>X<q.x+q.w+4&&X+w+4>q.x&&Y<q.y+q.h+2&&Y+22>q.y))continue;
     labelBox.push({x:X,y:Y,w,h:20,t});ctx.fillStyle='rgba(22,48,43,.82)';A.rr(ctx,X,Y,w,20,8);ctx.fill();ctx.fillStyle=A.flagCol(t);ctx.fillRect(X+7,Y+17,w-14,1.5);
@@ -1041,7 +1044,7 @@ function overlay(rdt,na){
   if(z>=11&&!A.doom.boom)for(const r of A.ruins.shown()){const x=r.c%W+.5,y=((r.c/W)|0)+.5,p=project(x,gy(x,y)+1.2,y);if(!p||p[0]<-60||p[0]>CWp+60||p[1]<-20||p[1]>CHp+20)continue;
     const n=A.ruins.title(r);ctx.font='500 13px Fredoka, system-ui, sans-serif';const w=ctx.measureText(n).width,X=p[0]-w/2,Y=p[1]-16;if(labelBox.some(q=>X<q.x+q.w+4&&X+w+4>q.x&&Y<q.y+q.h+2&&Y+18>q.y))continue;
     labelBox.push({x:X,y:Y,w,h:18,ruin:r});ctx.lineJoin='round';ctx.lineWidth=3.5;ctx.strokeStyle='rgba(20,32,26,.6)';ctx.strokeText(n,p[0],Y+13);ctx.fillStyle='rgba(228,232,214,.9)';ctx.fillText(n,p[0],Y+13)}
-  if(S.showLands!==false&&z>=2)for(const r of A.borders.spots()){const x=r.spot%W+.5,y=((r.spot/W)|0)+.5,p=project(x,gy(x,y)+1.9*clamp(9/z,1,1.7),y);if(!p||p[0]<-20||p[0]>CWp+20||p[1]<-20||p[1]>CHp+20)continue;
+  if(S.showLands!==false&&z>=2.6&&!A.doom.boom)for(const r of A.borders.spots()){const x=r.spot%W+.5,y=((r.spot/W)|0)+.5,p=project(x,gy(x,y)+1.9*clamp(9/z,1,1.7),y);if(!p||p[0]<-20||p[0]>CWp+20||p[1]<-20||p[1]>CHp+20)continue;
     A.drawTieMark(p[0],p[1]-14,r.g&&r.g.k==='meet'?'':r.st,z<7?.85:1);labelBox.push({x:p[0]-15,y:p[1]-29,w:30,h:30,tie:r})}
   if(S.flash>0){ctx.fillStyle=`rgba(255,255,240,${S.flash})`;ctx.fillRect(0,0,CWp,CHp);S.flash=Math.max(0,S.flash-rdt*2.2)}
 }
@@ -1060,6 +1063,6 @@ canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true});
 function reset(){enabled.fill(0);div.fill(0);shTex=null;for(const s of[lists,ghosts,bodies])for(const n in s)s[n].b=null}
 canvas.addEventListener('webglcontextrestored',()=>{if(getGL()){reset();build();lost=false}});
 try{build();aim(0)}catch(e){if(globalThis.console)console.warn('3D view unavailable',e);return null}
-return {frame,pick,pan,hold,heightAt,depthAt,project,tap,clampCam,setLevel,pace,Q,DEF_YAW,DEF_PITCH,MIN_PITCH,MAX_PITCH,all(){topoAll=true;C.first=true;seen.clear();routeT=0},aim,
+return {whole:()=>{CWp=A.CW;CHp=A.CH;return out()},frame,pick,pan,hold,heightAt,depthAt,project,tap,clampCam,setLevel,pace,Q,DEF_YAW,DEF_PITCH,MIN_PITCH,MAX_PITCH,all(){topoAll=true;C.first=true;seen.clear();routeT=0},aim,
   freeze(on){frozen=on?vh.slice():null},gy,floor:walkY,labels:labelBox,stats:()=>({calls,tris,level:Q.level,sprites:sprN}),setSize(w,h){CWp=w;CHp=h},get lost(){return lost},snapLight(){snowK=S.weather==='snow'?1:0;wxK=S.weather==='storm'?1:S.weather==='rain'?.65:snowK*.35}};
 };

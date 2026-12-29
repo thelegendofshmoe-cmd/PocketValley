@@ -1539,7 +1539,7 @@ function puff(x,y,col,n){for(let k=0;k<n;k++)particles.push({x:wx(x),y,vx:rnd(-.
 
 function render(rdt){
   RT+=rdt;resize();const now3=in3();
-  if(now3!==was3){was3=now3;$('g').style.display=$('orbit').style.display=now3?'':'none';if(now3)V.all();else{flatAll();dirtyTiles.clear()}}
+  if(now3!==was3){was3=now3;$('g').style.display=$('orbit').style.display=$('bGlobe').style.display=now3?'':'none';if(now3)V.all();else{flatAll();dirtyTiles.clear()}}
   clampCam();
   if(follow==='ship'){const s=(S.ships||[]).find(s=>s.id===chase);if(s){const k=Math.min(1,rdt*2);cam.x=wx(cam.x+wd(s.x-cam.x)*k);cam.y+=(s.y-cam.y)*k}else follow=false}
   if(follow&&sel&&!sel.dead){cam.x=wx(cam.x+wd(sel.x-cam.x)*Math.min(1,rdt*4));cam.y+=(sel.y-cam.y)*Math.min(1,rdt*4)}
@@ -2061,7 +2061,7 @@ function nukeOver(o){const d=S.day+1;ask(`<h3>${ic('nuke')} This world is over</
   $('nkBack').onclick=()=>{ask('');afterNuke=null;UNDO.length=0;if(deserialize(JSON.parse(o.before))){updTop();save()}}}
 // the camera goes to where it falls, then draws back as the wave runs over the land
 let nukeView=null;
-function boomCam(ds){const b=doom.boom;if(!b)return;if(!nukeView)nukeView={z:cam.z,p:cam.pitch};const q=1-Math.exp(-ds*(b.t<2.6?2.6:.9)),far=b.t>4.4?Math.max(5.2,Math.min(CW,CH)/82):b.t>2.6?Math.min(CW,CH)/46:Math.max(9,Math.min(CW,CH)/34);
+function boomCam(ds){const b=doom.boom;if(!b)return;if(!nukeView)nukeView={z:cam.z,p:cam.pitch};const q=1-Math.exp(-ds*(b.t<2.6?2.6:.9)),far=b.t>4.4?in3()?V.whole()*1.12:Math.max(5.2,Math.min(CW,CH)/82):b.t>2.6?Math.min(CW,CH)/46:Math.max(9,Math.min(CW,CH)/34);
   if(b.t<3){cam.x=wx(cam.x+wd(b.x-cam.x)*q);cam.y+=(b.y-cam.y)*q}cam.z+=(far-cam.z)*q;clampCam()}
 const borders=globalThis.PVBorders({geo,W,H,S,K:{WA,FO,HI,MO,FA,RU},own,notify,tl,log,has,members,townById,way,wayTo,route,pass,lack,asTrip,endTask,endTrip,in3:()=>in3(),ground:(x,y)=>in3()?V.floor(x,y):0,dirty(){landDirty=true},get gifts(){return gifts},get war(){return war},
   // one step along a path, on foot or by boat
@@ -2123,17 +2123,19 @@ const pt=e=>{const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.cl
 // the map spot under a finger, in whichever view is showing
 const groundAt=(sx,sy)=>in3()?V.pick(sx,sy):toWorld(sx,sy);
 const onMap=w=>!in3()||w[3]!==false;
+let glide=null,fly=null,back=null; // a flicked map slides on; fly is a zoom level the camera is gliding to; back is where you were before looking at the whole world
+function seeWorld(){if(!in3())return;const far=V.whole();follow=false;glide=null;turnTo=null;if(cam.z>far*1.6){back={z:cam.z};fly={z:far}}else{fly={z:back?back.z:16};back=null}}
 const SPIN_SLACK=.14; // two fingers must twist about 8 degrees before the view spins, so a pinch stays a pinch
 const AIM={quake:8,bloom:9.5,meteor:7,twister:3,volcano:6,dragon:10,ufo:10,nuke:9};
 function ring(w){if(!w||!onMap(w)){brushAt=null;return}brushAt=[w[0],w[1],paints(tool)||tool==='flood'?reach():AIM[tool]?AIM[tool]:tool==='plague'?7:tool==='rain'?5:tool==='bless'?5:.7]}
 function pinchStart(){
   const[a,b]=[...ptrs.values()],mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
   gest={mode:'pinch',d0:Math.hypot(a.x-b.x,a.y-b.y)||1,z0:cam.z,w:groundAt(mx,my),an:Math.atan2(b.y-a.y,b.x-a.x),turn:0,spun:0,yaw0:cam.yaw};
-  if(in3())gest.h=V.heightAt(gest.w);follow=false;turnTo=null;
+  if(in3())gest.h=V.heightAt(gest.w);follow=false;turnTo=null;fly=null;
 }
 cv.addEventListener('pointerdown',e=>{
   try{cv.setPointerCapture(e.pointerId)}catch(_){}
-  const p=pt(e);ptrs.set(e.pointerId,p);sizeT=0;
+  const p=pt(e);ptrs.set(e.pointerId,p);sizeT=0;glide=null;
   if(ptrs.size===1&&e.button===2&&in3()){gest={mode:'orbit',lx:p.x,ly:p.y};return}
   if(ptrs.size===1){
     gest={mode:tool==='look'?'pan':TMAP[tool]!==undefined||tool==='berry'?'paint':'spawn',sx:p.x,sy:p.y,lx:p.x,ly:p.y,cx:cam.x,cy:cam.y,moved:false,t:performance.now()};
@@ -2157,7 +2159,7 @@ cv.addEventListener('pointermove',e=>{
       cam.z=gest.z0*d/gest.d0;V.hold(gest.w,gest.h,mx,my);return}
     cam.z=clamp(gest.z0*d/gest.d0,3,48);cam.x=gest.w[0]-(mx-CW/2)/cam.z;cam.y=gest.w[1]-(my-CH/2)/cam.z;return}
   if(Math.hypot(p.x-gest.sx,p.y-gest.sy)>8)gest.moved=true;
-  if(gest.mode==='pan'){if(gest.moved){follow=false;if(in3())V.pan(gest.cx,gest.cy,p.x-gest.sx,p.y-gest.sy,gest.dep);else{cam.x=gest.cx-(p.x-gest.sx)/cam.z;cam.y=gest.cy-(p.y-gest.sy)/cam.z}}}
+  if(gest.mode==='pan'){if(gest.moved){follow=false;const t=performance.now(),dt=Math.max(4,t-(gest.vt||t-16)),k=Math.min(1,dt/60);gest.vx=(gest.vx||0)*(1-k)+(p.x-gest.lx)/dt*1000*k;gest.vy=(gest.vy||0)*(1-k)+(p.y-gest.ly)/dt*1000*k;gest.vt=t;if(in3())V.pan(gest.cx,gest.cy,p.x-gest.sx,p.y-gest.sy,gest.dep);else{cam.x=gest.cx-(p.x-gest.sx)/cam.z;cam.y=gest.cy-(p.y-gest.sy)/cam.z}}}
   else if(gest.mode==='paint'){if(!gest.moved)return;if(!gest.started){gest.started=true;gest.lw=groundAt(gest.sx,gest.sy);if(onMap(gest.lw))paintAt(gest.lw[0],gest.lw[1])}
     const w=groundAt(p.x,p.y);ring(w);
     if(onMap(w)&&onMap(gest.lw)){const[ax,ay]=gest.lw,by=w[1],bx=ax+wd(w[0]-ax),n=Math.min(200,Math.ceil(hyp(bx-ax,by-ay)/.5));for(let k=1;k<=n;k++)paintAt(ax+(bx-ax)*k/n,ay+(by-ay)*k/n);afterPaint()}gest.lw=w}
@@ -2172,11 +2174,12 @@ function pend(e){
     // powers and new creatures land where the finger lifts, so a two-finger move never sets one off
     if(gest.mode==='spawn'&&!gest.fired){const w=groundAt(gest.lx,gest.ly);if(onMap(w)){spawnAt(w[0],w[1]);lastSpawn=performance.now()}}
     if(gest.mode==='pan'&&!gest.moved)tapScreen(gest.sx,gest.sy);
+    if(gest.mode==='pan'&&gest.moved&&in3()&&!calm&&performance.now()-gest.vt<60&&Math.hypot(gest.vx,gest.vy)>140){const k=Math.min(1,2600/Math.hypot(gest.vx,gest.vy));glide={x:gest.vx*k,y:gest.vy*k,dep:gest.dep}}
   }
   if(ptrs.size===0){gest=null;strokeEnd();brushAt=null;if(V)V.freeze(false)}else if(gest&&gest.mode==='pinch'){if(ptrs.size>=2)pinchStart();else gest={mode:'none'}}
 }
 cv.addEventListener('pointerup',pend);cv.addEventListener('pointercancel',pend);cv.addEventListener('contextmenu',e=>e.preventDefault());
-cv.addEventListener('wheel',e=>{e.preventDefault();const p=pt(e),w=groundAt(p.x,p.y);
+cv.addEventListener('wheel',e=>{e.preventDefault();glide=fly=null;const p=pt(e),w=groundAt(p.x,p.y);
   if(in3()){const h=V.heightAt(w);cam.z*=Math.exp(-e.deltaY*.0015);if(onMap(w))V.hold(w,h,p.x,p.y);return}
   cam.z=clamp(cam.z*Math.exp(-e.deltaY*.0015),3,48);cam.x=w[0]-(p.x-CW/2)/cam.z;cam.y=w[1]-(p.y-CH/2)/cam.z},{passive:false});
 // the round compass button: tap to turn a quarter, hold to go back to the usual view, drag to spin and tilt
@@ -2196,6 +2199,9 @@ function straighten(){let d=(V.DEF_YAW-cam.yaw)%(2*Math.PI);if(d>Math.PI)d-=2*Ma
 }
 function viewKeys(rdt){
   if(turnTo){const d=turnTo.yaw-cam.yaw,e=turnTo.pitch-cam.pitch,k=calm||Math.abs(d)+Math.abs(e)<.004?1:Math.min(1,rdt*8);cam.yaw+=d*k;cam.pitch+=e*k;if(k===1)turnTo=null}
+  if(fly){const d=Math.log(fly.z/cam.z),k=calm||Math.abs(d)<.01?1:Math.min(1,rdt*4);cam.z*=Math.exp(d*k);if(k===1)fly=null}
+  // the whole world keeps turning for a while, a map close up stops soon
+  if(glide){V.pan(cam.x,cam.y,glide.x*rdt,glide.y*rdt,glide.dep);const k=Math.exp(-rdt*(1.1+3.4*Math.min(1,Math.max(0,cam.z/V.whole()-1.2)/2.5)));glide.x*=k;glide.y*=k;if(Math.hypot(glide.x,glide.y)<12)glide=null}
   if(!held.size)return;for(const k of'qerf')if(held.has(k))turnTo=null;const t=rdt*1.6,m=rdt*CH*.9;let x=0,y=0;
   if(held.has('q'))cam.yaw-=t;if(held.has('e'))cam.yaw+=t;if(held.has('r'))cam.pitch+=t*.7;if(held.has('f'))cam.pitch-=t*.7;
   if(held.has('arrowleft')||held.has('a'))x+=m;if(held.has('arrowright')||held.has('d'))x-=m;if(held.has('arrowup')||held.has('w'))y+=m;if(held.has('arrowdown')||held.has('s'))y-=m;
@@ -2300,7 +2306,7 @@ function startScenario(k){
   if(k==='wall')genWall(seed);else if(k==='valley')genValley(seed);else if(k==='islands')genIslands(seed);else if(k==='meadow')genMeadow(seed);else genValley(seed,Math.random()<.6);
   const t=towns[0];if(t){cam.x=t.c%W+.5;cam.y=((t.c/W)|0)+.5}else{cam.x=W/2;cam.y=H/2}
   cam.z=Math.max(14,Math.min(CW,CH)/26);if(k==='wall'){cam.x=OX+56;cam.y=OY+40+LY;cam.z=Math.max(7,Math.min(CW/48,CH/40))}
-  if(V){turnTo=null;cam.yaw=V.DEF_YAW;cam.pitch=V.DEF_PITCH;orbitHint()}
+  if(V){turnTo=glide=fly=back=null;cam.yaw=V.DEF_YAW;cam.pitch=V.DEF_PITCH;orbitHint()}
   selectPerson(null);S.paused=false;updTop();save();
 }
 const WX=[['auto','Auto'],['clear','Clear'],['rain','Rain'],['storm','Storm'],['drought','Heat wave'],['snow','Snow']];
@@ -2404,11 +2410,12 @@ function drawMini(){
     mctx.fillStyle='#10221d';mctx.fillRect(p.x-1.8,p.y-1.8,3.6,3.6);mctx.fillStyle=c;mctx.fillRect(p.x-1.1,p.y-1.1,2.2,2.2)}
   for(const s of S.ships||[])if(!s.land){mctx.fillStyle='#10221d';mctx.beginPath();mctx.arc(s.x,s.y,3.6,0,7);mctx.fill();mctx.fillStyle='#ffd84a';mctx.beginPath();mctx.arc(s.x,s.y,2.4,0,7);mctx.fill()}
   // where you are looking
-  for(const at of[cam.x-W,cam.x,cam.x+W]){mctx.save();mctx.translate(at,cam.y);if(in3())mctx.rotate(-(cam.yaw||0));const w=Math.min(W,CW/cam.z),h=Math.min(H*1.2,CH/cam.z*(in3()?1.35:1));mctx.lineWidth=2.6;mctx.strokeStyle='rgba(10,24,21,.6)';mctx.strokeRect(-w/2,-h/2,w,h);mctx.lineWidth=1.5;mctx.strokeStyle='#fff';mctx.strokeRect(-w/2,-h/2,w,h);mctx.restore()}
+  for(const at of[cam.x-W,cam.x,cam.x+W]){mctx.save();mctx.translate(at,cam.y);if(in3())mctx.rotate(-(cam.yaw||0));const w=Math.min(W*.42,CW/cam.z),h=Math.min(H*.96,CH/cam.z*(in3()?1.35:1));mctx.lineWidth=2.6;mctx.strokeStyle='rgba(10,24,21,.6)';mctx.strokeRect(-w/2,-h/2,w,h);mctx.lineWidth=1.5;mctx.strokeStyle='#fff';mctx.strokeRect(-w/2,-h/2,w,h);mctx.restore()}
 }
 function veil(txt){const v=$('veil');v.textContent=txt;v.classList.add('on');return()=>v.classList.remove('on')}
 function showMini(v){miniOn=v;MINI.style.display=v?'block':'none';$('bMap').classList.toggle('on',v);drawMini()}
 $('bSea').innerHTML=ic('ship');$('bSea').style.display='none'; // waits for a second planet
+$('bGlobe').innerHTML=ic('world');$('bGlobe').onclick=seeWorld;
 $('bMap').innerHTML=ic('map');$('bMap').onclick=()=>showMini(!miniOn);
 {let on=false;const go=e=>{const q=MINI.getBoundingClientRect();cam.x=clamp((e.clientX-q.left)/(q.width||1)*W,0,W);cam.y=clamp((e.clientY-q.top)/(q.height||1)*H,0,H);follow=false;drawMini()};
   MINI.addEventListener('pointerdown',e=>{e.preventDefault();on=true;try{MINI.setPointerCapture(e.pointerId)}catch(_){}go(e)});
@@ -2568,7 +2575,7 @@ function titleShow(v){titleView=v;$('start').classList.toggle('sub',v!=='home');
   const to=v==='home'?null:$(v==='new'?'newW':'how').querySelector('.back');if(to)to.focus({preventScroll:true})}
 function showStart(){
   $('app').classList.add('title');$('start').style.display='flex';resize();
-  if(V){cam.x=OX+50;cam.y=OY+46+LY;cam.z=Math.max(9,Math.min(CW/38,CH/32));cam.pitch=.5}
+  if(V){cam.x=OX+50;cam.y=H/2-14;cam.z=V.whole()*1.08;cam.yaw=0;cam.pitch=.7}
   $('scen').innerHTML=SCEN.map(s=>`<button class="wcard" data-s="${s[0]}"><svg viewBox="0 0 160 84" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${PICS[s[0]]}</svg><b>${s[1]}</b><small>${s[2]}</small></button>`).join('');
   for(const b of $('scen').querySelectorAll('button'))b.onclick=()=>{leaveStart();started=true;startScenario(b.dataset.s)};
   for(const b of $('start').querySelectorAll('.back')){b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Back';b.onclick=()=>titleShow('home')}
@@ -2591,7 +2598,7 @@ function frame(now){
   if(started&&!S.paused&&!doom.boom)sky.tick(rdt*Math.min(S.speed,1.6)); // the big powers keep a pace the eye can follow
   fieldsTick(rdt);
   // 3D draws at most 60 to 90 times a second, so fast screens don't drain the battery
-  drawT+=rdt;if(!started&&rdt>=.1)rest=.25;if(rest>0&&!started)rest-=rdt;else if(!in3()||drawT>.0105||!rdt){if(in3()){viewKeys(drawT);if(!started&&!calm)cam.yaw+=drawT*.05;V.pace(drawT,simMs)}render(drawT);drawT=0}
+  drawT+=rdt;if(!started&&rdt>=.1)rest=.25;if(rest>0&&!started)rest-=rdt;else if(!in3()||drawT>.0105||!rdt){if(in3()){viewKeys(drawT);if(!started&&!calm)cam.x+=drawT*7;V.pace(drawT,simMs)}render(drawT);drawT=0}
   uiT-=rdt;if(uiT<=0){uiT=.3;updTop();drawMini();if(sel)renderInfo();if((sheetTab==='towns'||sheetTab==='hist')&&!sheetPress&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#sheet')))renderSheet()}
   saveT+=rdt;if(started&&saveT>20&&!doom.boom){saveT=0;save()}
   requestAnimationFrame(frame);

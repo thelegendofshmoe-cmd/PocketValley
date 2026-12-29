@@ -56,7 +56,7 @@ const NOI=new Float32Array(65536);
 const noi=(x,y)=>NOI[((y|0)&255)*256+((x|0)&255)];
 
 // ---------- land heights: one point at every tile centre, edge and corner ----------
-const VW=2*W+1,VH=2*H+1,vh=new Float32Array(VW*VH),hCur=new Float32Array(N),hTgt=new Float32Array(N),md=new Float32Array(N),lt=new Uint8Array(N).fill(255),lr=new Uint8Array(N);
+const VW=2*W+1,VH=2*H+1,vh=new Float32Array(VW*VH),hCur=new Float32Array(N),hTgt=new Float32Array(N),md=new Float32Array(N),lt=new Uint8Array(N).fill(255),lr=new Uint8Array(N),ls=new Uint8Array(N);
 const way=i=>A.road[i]*4+A.trailSt[i]+(A.struct[i]===S_CENTER?16:0);
 const isW=t=>t===WA||t===BR;
 function mountainDepth(){ // how far each mountain tile is from the foot of the mountain
@@ -221,14 +221,14 @@ const SRC={
     vec3 lit=light(c,rot(n,normalize(vU)),vS,vL);lit=mix(lit,oc*(.45+.65*uSky+.35*uSunC),edge*.88);
     gl_FragColor=vec4(haze(lit,vP),1.);}`],
  landD:[BEND+`uniform mat4 uSM;attribute vec3 aP;varying float vD;void main(){gl_Position=uSM*vec4(bend(aP),1.);vD=gl_Position.z*.5+.5;}`,null],
- water:[COMMON+BEND+VLIGHT+`attribute vec4 aP;varying vec3 vW,vP,vS,vL,vU;varying float vQ;
-  void main(){vQ=aP.w;vec3 p=vec3(aP.x,aP.y+sin(uT*1.3+aP.x*${wv(1.1)}+aP.z*.7)*.018*aP.w,aP.z);vW=p;vP=bend(p);vU=bU;vS=(uSM*vec4(vP,1.)).xyz;vL=plights(vP,bU);gl_Position=uVP*vec4(vP,1.);}`,
-  COMMON+FLIGHT+ROT+`varying vec3 vW,vP,vS,vL,vU;varying float vQ;uniform float uWave;uniform vec3 uSea0,uSea1;
+ water:[COMMON+BEND+VLIGHT+`attribute vec4 aP;varying vec3 vW,vP,vS,vL,vU;varying float vQ,vF;
+  void main(){vF=step(1.5,aP.w);vQ=aP.w-2.*vF;vec3 p=vec3(aP.x,aP.y+sin(uT*1.3+aP.x*${wv(1.1)}+aP.z*.7)*.018*vQ,aP.z);vW=p;vP=bend(p);vU=bU;vS=(uSM*vec4(vP,1.)).xyz;vL=plights(vP,bU);gl_Position=uVP*vec4(vP,1.);}`,
+  COMMON+FLIGHT+ROT+`varying vec3 vW,vP,vS,vL,vU;varying float vQ,vF;uniform float uWave;uniform vec3 uSea0,uSea1;
   void main(){vec2 p=vW.xz;float t=uT;
     float a=cos(p.x*${wv(2.3)}+t*1.1+sin(p.y*1.7+t*.6))*uFine,b=cos(p.y*2.9-t*.9+sin(p.x*${wv(1.3)}-t*.4)*1.4)*uFine,c2=cos(p.x*${wv(4.7)}+p.y*4.7+t*1.9)*uFine;
     vec3 n=normalize(vec3((a*.07+c2*.035)*uWave,1.,(b*.07+c2*.035)*uWave));n=rot(n,normalize(vU));
     vec3 v=normalize(uCam-vP);float fr=pow(1.-max(0.,dot(n,v)),3.);
-    float deep=smoothstep(.1,1.,vQ);vec3 c=mix(uSea0,uSea1,deep);c+=.05*(a*b);
+    float deep=smoothstep(.1,1.,vQ);vec3 c=mix(uSea0,uSea1,deep);c=mix(c,uSea0*vec3(1.,1.25,1.12)+vec3(.05,.08,.07),vF*.85);c+=.05*(a*b);
     float sh=shade(vS,1.);vec3 q=c*(uSky*1.05+uSunC*.55*sh+vL);q=mix(q,uHaze*1.02,fr*.55);
     vec3 hv=normalize(v+uSun);q+=uSunC*pow(max(0.,dot(n,hv)),260.)*.8*sh;
     float foam=smoothstep(.30,.06,vQ+.09*uFine*sin(p.x*${wv(5)}+p.y*4.+t*1.6)+.05*c2);q=mix(q,(uSky+uSunC*.7)*vec3(.95,.98,1.),foam*.62*uFine);
@@ -374,6 +374,8 @@ const SHAPES={};
  s('leaf').cyl(0,-.1,0,.075,.05,.55,4,'#7a5232',0,false).ball(0,.78,0,.37,.38,.36,'#7fb653',7).ball(.2,.6,.14,.2,.19,.2,'#74aa4c',7);
  s('bush').ball(0,.12,0,.25,.2,.24,'#5f9a45',4).ball(.17,.09,.1,.15,.13,.15,'#6aa84c',4);
  const be=s('berry');for(let k=0;k<7;k++){const a=k*2.4,r=.1+.09*hash(k*5);be.ball(Math.cos(a)*r*1.4,.2+.1*hash(k+9)-r*.25,Math.sin(a)*r*1.4,.042,.042,.042,'#ea3a4e',0)}
+ s('junk').cyl(0,-.06,0,.36,.12,.24,7,'#7a6650',0).box(.05,.12,.02,.17,.13,.15,'#d4583f',1).box(-.14,.09,.1,.14,.13,.13,'#f1ece0',1).box(.02,.09,-.17,.16,.11,.12,'#4f7fb5',1).box(.18,.07,.14,.12,.12,.11,'#efc94c',1).box(-.2,.05,-.1,.11,.1,.13,'#5b6068',1);
+ s('stump').cyl(0,-.1,0,.13,.1,.25,7,'#6b4527',0).cyl(0,.15,0,.095,.095,.012,7,'#d9b27c',1);
  s('rock').ball(0,.07,0,.2,.15,.17,'#a19b91',1);
  const tu=s('tuft');for(let k=0;k<4;k++){const a=k*1.7,x=Math.cos(a)*.07,z=Math.sin(a)*.07;tu.tri([x-.025,0,z],[x+.025,0,z+.01],[x*1.9,.16+.05*(k%2),z*1.9],'#8cc455',4).tri([x+.025,0,z+.01],[x-.025,0,z],[x*1.9,.16+.05*(k%2),z*1.9],'#8cc455',4)}
  const fl=s('flower');fl.box(0,0,0,.012,.13,.012,'#6fae45',0);for(let k=0;k<5;k++){const a=k/5*6.283,b=a+.9;fl.tri([0,.14,0],[Math.cos(b)*.05,.15,Math.sin(b)*.05],[Math.cos(a)*.05,.15,Math.sin(a)*.05],'#ffffff',1)}
@@ -562,7 +564,7 @@ const SHAPES={};
 for(const n of ['tuft','crop','flower'])for(const q of SHAPES[n].v){q[3]*=.3;q[4]=.95;q[5]*=.3}
 
 // ---------- buffers ----------
-const STATIC=['pine','leaf','bush','berry','rock','tuft','flower','crop','arch','deck'];
+const STATIC=['pine','leaf','bush','berry','rock','stump','junk','tuft','flower','crop','arch','deck'];
 let mesh={},chunks=[],landIdx,landN,landIdx2,landN2,landIdx3,landN3,waterIdx,waterIdx3,waterN3,quad,ownTex,ownSeen=-1,aniso=null,shTex,shFb,shRb,shSize=0,dynBuf={},sprBuf,rainBuf,lineBuf,skirt,oneInst;
 const texQ=new Set();let texFlushT=0,topoAll=true,skirtDirty=true;const work=new Uint8Array(TEX*CY*TS*4);let wc=null,wy=0; // the ground picture being painted, one piece of land at a time
 function build(){
@@ -613,7 +615,7 @@ const chunkAt=(x,y)=>chunks[((y/CY)|0)*NCX+((x/CX)|0)];
 function touchGeo(x0,y0,x1,y1){const a=Math.floor((x0-2)/CX),b=Math.min(a+NCX-1,Math.floor((x1+2)/CX));for(let cy=Math.max(0,((y0-2)/CY)|0);cy<=Math.min(NCY-1,((y1+2)/CY)|0);cy++)for(let k=a;k<=b;k++){const c=chunks[cy*NCX+(k%NCX+NCX)%NCX];c.geo=c.props=true}}
 function vertsIn(x0,y0,x1,y1){const w=2*W,a0=2*x0,a1=Math.min(a0+w-1,2*x1+2);for(let b=Math.max(0,2*y0);b<=Math.min(VH-1,2*y1+2);b++)for(let k=a0;k<=a1;k++){const a=(k%w+w)%w,h=vh[b*VW+a]=vertexHeight(a,b);if(!a)vh[b*VW+w]=h}}
 function rebuildAll(){
-  lt.set(A.ter);for(let i=0;i<N;i++)lr[i]=way(i);mountainDepth();moving.clear();for(let i=0;i<N;i++)hCur[i]=hTgt[i]=tileHeight(i);vertsIn(0,0,W-1,H-1);
+  lt.set(A.ter);ls.set(A.salt);for(let i=0;i<N;i++)lr[i]=way(i);mountainDepth();moving.clear();for(let i=0;i<N;i++)hCur[i]=hTgt[i]=tileHeight(i);vertsIn(0,0,W-1,H-1);
   for(const c of chunks){c.geo=c.props=true;c.hi=9;c.ready=c.full=c.mip=false;blur(c);coarse(c);c.sea=openSea(c)}skirtDirty=true;texQ.clear();topoAll=false;wc=null;
 }
 // nothing but water: its plain picture will do, and need not be painted
@@ -658,6 +660,7 @@ function syncWorld(rdt){
   const d=A.dirtyTiles;if(topoAll){d.clear();rebuildAll()}
   if(d.size){const ter=A.ter;let x0=1e9,y0=1e9,x1=-1e9,y1=-1,xr=-1;
     for(const i of d){texQ.add(i);const x=i%W,y=(i/W)|0,c=chunkAt(x,y);c.props=true;if(c.sea&&ter[i]!==WA)c.sea=false;const q=way(i);if(lt[i]!==ter[i]||lr[i]!==q){lr[i]=q;for(let e=0;e<8;e++){const X=x+DX[e],Y=y+DY[e];if(inb(X,Y))texQ.add(idx(X,Y))}}
+      if(isW(ter[i])&&ls[i]!==A.salt[i]){ls[i]=A.salt[i];c.wet=true}
       if(lt[i]!==ter[i]){lt[i]=ter[i];if(xr<0)xr=x;const v=xr+wd(x-xr);if(v<x0)x0=v;if(v>x1)x1=v;if(y<y0)y0=y;if(y>y1)y1=y}}
     d.clear();
     if(y1>=0){mountainDepth();const b0=Math.max(0,y0-6),b1=Math.min(H-1,y1+6),a0=x0-6,a1=Math.min(a0+W-1,x1+6);
@@ -680,7 +683,7 @@ function syncWorld(rdt){
 }
 // land out of sight is only rebuilt once you look at it
 const whole=c=>{buildLand(c);buildWater(c);c.geo=false;buildProps(c);c.props=false;c.ready=true};
-function ensure(list,spare){let left=2;propTurn++;for(let k=0;k<list.length;k++){const c=list[(k+propTurn)%list.length];if(c.geo)whole(c);else if(c.props&&left>0){left--;buildProps(c);c.props=false}}
+function ensure(list,spare){let left=2;propTurn++;for(let k=0;k<list.length;k++){const c=list[(k+propTurn)%list.length];if(c.geo)whole(c);else if(c.wet&&left>0){left--;buildWater(c);c.wet=false}else if(c.props&&left>0){left--;buildProps(c);c.props=false}}
   if(spare){let b=null,bd=1e9;for(const c of chunks)if(!c.ready){const d=reach(c);if(d<bd){bd=d;b=c}}if(b)whole(b)}} // the rest of the world is made ready bit by bit, so spinning it never waits
 const jit=(a,b,s)=>a%(2*CX)===0||b%(2*CY)===0||(a&1&&b&1)?0:(hash(a*3571+b*92821+s)-.5)*.26;
 const EH=vh,landArr=new Float32Array((2*CX+1)*(2*CY+1)*6);
@@ -694,10 +697,10 @@ const waterArr=new Float32Array(CX*CY*9*4);
 function waterShare(a,b){const ter=A.ter;let w=0,n=0;const xa=a&1?[(a-1)>>1]:[(a>>1)-1,a>>1],ya=b&1?[(b-1)>>1]:[(b>>1)-1,b>>1];for(const y of ya)for(const x of xa){if(!inb(x,y))continue;n++;if(isW(ter[idx(x,y)]))w++}return w/n}
 function buildWater(c){
   const ter=A.ter;let o=0,n=0;
-  for(let y=c.y0;y<c.y1;y++)for(let x=c.x0;x<c.x1;x++){const i=y*W+x;let near=isW(ter[i]),land=false;for(let d=0;d<8;d++){const X=x+DX[d],Y=y+DY[d];if(!inb(X,Y))continue;if(isW(ter[idx(X,Y)]))near=true;else land=true}if(!near)continue;n++;
-    for(let b=0;b<3;b++)for(let a=0;a<3;a++){const u=2*x+a,v=2*y+b,s=waterShare(u,v);waterArr[o++]=u*.5+jit(u,v,0);waterArr[o++]=WL;waterArr[o++]=v*.5+jit(u,v,9);waterArr[o++]=s===1?(a===1&&b===1&&land?.7:land?.8:1):s*.36}}
+  for(let y=c.y0;y<c.y1;y++)for(let x=c.x0;x<c.x1;x++){const i=y*W+x;let near=isW(ter[i]),land=false,fr=isW(ter[i])&&!A.salt[i];for(let d=0;d<8;d++){const X=x+DX[d],Y=y+DY[d];if(!inb(X,Y))continue;if(isW(ter[idx(X,Y)])){near=true;if(!isW(ter[i])&&!A.salt[idx(X,Y)])fr=true}else land=true}const f=fr?2:0;if(!near)continue;n++;
+    for(let b=0;b<3;b++)for(let a=0;a<3;a++){const u=2*x+a,v=2*y+b,s=waterShare(u,v);waterArr[o++]=u*.5+jit(u,v,0);waterArr[o++]=WL;waterArr[o++]=v*.5+jit(u,v,9);waterArr[o++]=s===1?(a===1&&b===1&&land?.7:land?.8:1)+f:s*.36+f}}
   c.wn=n*24;if(n){gl.bindBuffer(gl.ARRAY_BUFFER,c.water);gl.bufferData(gl.ARRAY_BUFFER,waterArr.subarray(0,o),gl.DYNAMIC_DRAW);
-    o=0;for(let y=c.y0;y<=c.y0+CY;y+=2)for(let x=c.x0;x<=c.x0+CX;x+=2){const s=waterShare(2*x,2*y);waterArr[o++]=x;waterArr[o++]=WL;waterArr[o++]=y;waterArr[o++]=s===1?1:.32+.4*s}
+    o=0;for(let y=c.y0;y<=c.y0+CY;y+=2)for(let x=c.x0;x<=c.x0+CX;x+=2){const s=waterShare(2*x,2*y);waterArr[o++]=x;waterArr[o++]=WL;waterArr[o++]=y;const q=y<H&&idx(Math.min(x,W-1),y),f=isW(ter[q||0])&&!A.salt[q||0]?2:0;waterArr[o++]=(s===1?1:.32+.4*s)+f}
     gl.bindBuffer(gl.ARRAY_BUFFER,c.wide);gl.bufferData(gl.ARRAY_BUFFER,waterArr.subarray(0,o),gl.DYNAMIC_DRAW)}
 }
 function buildSkirt(skirt){ // the ice over both poles, from the last row of the map to the pole itself
@@ -711,16 +714,19 @@ function buildSkirt(skirt){ // the ice over both poles, from the last row of the
 }
 const FLOWERS=['#ffffff','#ffe36a','#ff9ac0','#b99cff'];
 function buildProps(c){
-  const L={};for(const n of STATIC)L[n]=[];const {ter,woodA,bush,berrySt,cropSt,crop,struct,road,trailSt}=A;const T=[[],[],[],[]],R=[[],[],[],[]];
+  const L={};for(const n of STATIC)L[n]=[];const {ter,woodA,bush,berrySt,cropSt,crop,struct,road,trailSt,stump,junk}=A;const T=[[],[],[],[]],R=[[],[],[],[]];
   const add=(l,x,z,y,yaw,s,sy,q,m=0)=>l.push(x,y,z,yaw,s,sy,s,m,q[0],q[1],q[2],1);
   for(let y=c.y0;y<c.y1;y++)for(let x=c.x0;x<c.x1;x++){const i=y*W+x,t=ter[i];
     if(t===FO){const n=1+Math.round(woodA[i]*2),kind=noi(x*6+40,y*6+11)>.5;
-      for(let k=0;k<n;k++){const px=x+.18+hash(i*3+k)*.64,pz=y+.18+hash(i*7+k)*.64,s=(.78+hash(i+k*331)*.5)*(woodA[i]<.35?.8:1),v=.82+hash(i*9+k)*.36,p=kind?hash(i*5+k)<.85:hash(i*5+k)<.12;
+      for(let k=0;k<n;k++){const px=x+.18+hash(i*3+k)*.64,pz=y+.18+hash(i*7+k)*.64,s=(.78+hash(i+k*331)*.5)*A.tall(woodA[i]),v=.82+hash(i*9+k)*.36,p=kind?hash(i*5+k)<.85:hash(i*5+k)<.12;
         add((p?T:R)[k||hash(i*17)>.5?k+1:0],px,pz,gy(px,pz)-.03,hash(i*11+k)*6.28,s,s*(.9+hash(i*13+k)*.35),[v,v,v*.95])}}
+    if(junk[i]&&!struct[i]&&!isW(t)&&t!==FA){const n=junk[i]>3?2:1;for(let k=0;k<n;k++){const px=x+.25+hash(i*13+k)*.5,pz=y+.25+hash(i*17+k)*.5,s=.75+.15*junk[i]/n;add(L.junk,px,pz,gy(px,pz)-.02,hash(i*19+k)*6.28,s,s*(.8+hash(i+k*31)*.4),[1,1,1])}}
+    if(t===G&&stump[i]&&!struct[i])for(let k=0;k<2;k++){const px=x+.2+hash(i*3+k)*.6,pz=y+.2+hash(i*7+k)*.6,s=.85+hash(i+k*331)*.5;add(L.stump,px,pz,gy(px,pz)-.03,hash(i*11+k)*6.28,s,s,[1,1,1])}
     else if(t===RU)for(let k=0;k<3;k++){const px=x+.15+hash(i*7+k)*.7,pz=y+.15+hash(i*11+k)*.7,s=.45+hash(i*3+k)*.5;add(L.rock,px,pz,gy(px,pz)-.02,hash(i+k)*6,s,s,[1,1,1])}
     else if(t===HI&&hash(i*3)<.3){const px=x+.2+hash(i*5)*.6,pz=y+.2+hash(i*9)*.6,s=.5+hash(i*4)*.7;add(L.rock,px,pz,gy(px,pz)-.03,hash(i)*6,s,s*.9,[.95,.97,.93])}
     else if(t===MO&&hash(i*3)<.07){const px=x+.2+hash(i*5)*.6,pz=y+.2+hash(i*9)*.6,s=.8+hash(i*4)*.8;add(L.rock,px,pz,gy(px,pz)-.12,hash(i)*6,s,s*1.1,[.8,.81,.86])}
-    else if(t===FA){if(cropSt[i]>0||crop[i]>.05){const st=cropSt[i],s=[.35,.7,1.05,1.25][st];add(L.crop,x+.5,y+.5,.11,0,1,s,col(['#a5e06c','#8ed35a','#74bb3c','#efcb4e'][st]))}}
+    else if(t===FA){if(cropSt[i]>0||crop[i]>.05){const st=cropSt[i],w=A.hard.pale(i),s=[.35,.7,1.05,1.25][st]*(1-w*.45),q=col(['#a5e06c','#8ed35a','#74bb3c','#efcb4e'][st]);add(L.crop,x+.5,y+.5,.11,0,1-w*.25,s,[q[0]+(.8-q[0])*w*.5,q[1]+(.72-q[1])*w*.5,q[2]+(.5-q[2])*w*.5])}
+      else if(A.tired[i]>=128)for(let k=0;k<7;k++){const px=x+.1+hash(i*29+k)*.8,pz=y+.1+hash(i*37+k)*.8;add(k%3?L.tuft:L.flower,px,pz,.1,hash(i*43+k)*6,1.1,1,k%3?[.8,1,.7]:[1,.8,.95])}}
     else if(t===TU){const e=ter[ea(i)]===MO||ter[we(i)]===MO,v=y>0&&ter[i-W]===MO||y+1<H&&ter[i+W]===MO;if(hash(i*17)<.6)add(L.arch,x+.5,y+.5,.08,e&&!v?0:v&&!e?Math.PI/2:0,1,1,[1,1,1])}
     else if(t===BR){const f=j=>ter[j]!==WA&&ter[j]!==MO,e=(f(ea(i))?1:0)+(f(we(i))?1:0),v=(y>0&&f(i-W)?1:0)+(y+1<H&&f(i+W)?1:0);add(L.deck,x+.5,y+.5,DECK-.05,e>v?Math.PI/2:0,1,1,[1,1,1])}
     if((t===G||t===SA&&hash(i)<.15)&&!(A.burn[i]>0)&&!struct[i]&&!road[i]&&!trailSt[i]&&!bush[i]){const h=hash(i*23);
@@ -922,6 +928,7 @@ function gather(rdt,na){
   }
   for(const t of towns){const x=t.c%W+.5,y=((t.c/W)|0)+.5;
     if(!t.founded&&vis(x,y))put(ghosts,'flag',x,gy(x,y),y,0,lod*1.1,lod*1.1,lod*1.1,0,col(t.col),.6+.3*Math.sin(T*3));
+    if(t.founded&&t.smog>.05&&vis(x,y)){const n=7+t.stage*3;for(let j=0;j<n;j++){const b=j*2.4+t.id,d=(.8+j*.55)*(1+t.stage*.2),X=x+Math.cos(b+T*.03)*d,Y=clamp(y+Math.sin(b+T*.03)*d,0,H-.01);sprite(X,gy(X,Y)+2.6+.6*Math.sin(j*1.7+T*.2),Y,7.5,[.47,.42,.35],.5*t.smog*(1-j/n*.4),0,0)}}
     if(t.founded&&t.blessed>0&&vis(x,y)){const r=3.2+Math.sin(T*2)*.2;put(ghosts,'ring',x,gy(x,y)+.1,y,T*.2,r,1,r,0,[1,.89,.48],.6);sprite(x,gy(x,y)+.6,y,3.6,[1,.86,.4],.16,0,1);if(!A.paused&&Math.random()<rdt*9){const a=Math.random()*6.28,q=Math.random()*r;A.particles.push({x:x+Math.cos(a)*q,y:y+Math.sin(a)*q,vx:0,vy:-.6,life:1.2,max:1.2,col:'#ffe27a',r:.07,g:0})}}}
   for(const g of A.graves)if(vis(g.x,g.y))add('grave',g.x,g.y,hash((g.x*50)|0)*.8-.4,1,0,ONE,-.3*(1-Math.min(1,g.t/6)));
   for(const b of A.bombs){const x=b.i%W+.5,y=((b.i/W)|0)+.5;add('bomb',x,y,0,1.2);sprite(x+.05,gy(x,y)+.42,y,.3+.12*Math.sin(T*40),[1,.7,.2],.9,0,1)}
@@ -1070,7 +1077,7 @@ function centre(t,x,y,l,night){
 }
 let routeT=0;const routeCache=new Map();
 function routes(T,rdt){
-  routeT-=rdt;if(routeT<=0){routeT=.4;routeCache.clear();for(const t of A.towns){if(!t.founded||A.WF[t.c]===Infinity)continue;const p=[t.c];let i=t.c,g=0;while(g++<500){const j=A.downhill(A.WF,i);if(j<0)break;i=j;p.push(i)}routeCache.set(t.id,p)}}
+  routeT-=rdt;if(routeT<=0){routeT=.4;routeCache.clear();for(const t of A.towns){const F=A.wf(t);if(!t.founded||F[t.c]===Infinity)continue;const p=[t.c];let i=t.c,g=0;while(g++<500){const j=A.downhill(F,i);if(j<0)break;i=j;p.push(i)}routeCache.set(t.id,p)}}
   const w=.075*Math.max(1,11/cam.z);
   for(const t of A.towns){const p=routeCache.get(t.id);if(!p||p.length<2)continue;const pts=[];let d=0;
     for(let k=0;k<p.length;k++){let x=p[k]%W+.5,y=((p[k]/W)|0)+.5;if(k){x=pts[pts.length-1][0]+wd(x-pts[pts.length-1][0]);const a=pts[pts.length-1],mx=(a[0]+x)/2,my=(a[1]+y)/2,q=Math.hypot(x-a[0],y-a[1])/2;d+=q;pts.push([mx,my,d]);d+=q}pts.push([x,y,d])}
@@ -1278,7 +1285,7 @@ const spaceBar=(x0,y0,x1,y1,al)=>{ctx.save();ctx.globalAlpha=al;ctx.setLineDash(
 const bow=(x0,y0,x1,y1)=>[(x0+x1)/2+(y1-y0)*.22,(y0+y1)/2-(x1-x0)*.22];
 function tag(txt,x,y,c,al=1){ctx.save();ctx.globalAlpha=al;ctx.font='600 13px Fredoka, system-ui, sans-serif';ctx.textAlign='center';const w=ctx.measureText(txt).width+16;x=clamp(x,w/2+4,CWp-w/2-4);ctx.fillStyle='rgba(20,30,48,.78)';A.rr(ctx,x-w/2,y,w,20,8);ctx.fill();if(c){ctx.fillStyle=c;ctx.fillRect(x-w/2+7,y+17,w-14,1.5)}ctx.fillStyle='#fff';ctx.fillText(txt,x,y+14.5);ctx.restore();return{x:x-w/2,y,w,h:20}}
 function orbLabel(){ // its name and how many live there, and any rocket on its way across
-  orbAt=null;if(trip||A.doom.boom)return;const[x,y,r,a]=orbSpot(),al=moonOn?sstep(3.4,1.7,cam.z/out()):C.sp,X=CWp/2+x,Y=CHp/2-y;if(al<.35||X-r>CWp||Y+r<0)return;orbAt=[X,Y,r];
+  orbAt=null;if(trip||A.doom.boom)return;const[x,y,r,a]=orbSpot(),al=moonOn?sstep(3.4,1.7,cam.z/out()):C.sp,X=CWp/2+x,Y=CHp/2-y;if(!moonOn&&al>.35)A.hard.orbitRound(ctx,CWp/2,CHp/2,a*cam.z/out(),al,A.time());if(al<.35||X-r>CWp||Y+r<0)return;orbAt=[X,Y,r];
   const n=A.moon.all();if(X<CWp&&Y>0)tag(moonOn?A.planet.here:n?'Moon: '+n:'Moon',X,Y+r+5,null,al);
   for(const o of A.moon.shots)if(o.st==='go'){const q=clamp(o.t/A.moon.WAY,0,1),e=q*q*(3-2*q),d=Math.hypot(x,y)||1,k=Math.min(1,cam.z/out()),rim=a*k*(cam.z/out()>1.02?1:1);let p0=[CWp/2+x/d*rim*.96,CHp/2-y/d*rim*.96],p1=[X-x/d*r*.6,Y+y/d*r*.6];if(moonOn)[p0,p1]=[p1,p0];const b=bow(...p0,...p1);spaceBar(...p0,...p1,al*.55);
     const f=(i)=>(1-e)*(1-e)*p0[i]+2*e*(1-e)*b[i]+e*e*p1[i];ctx.save();ctx.globalAlpha=al;ctx.fillStyle='rgba(255,220,140,.35)';ctx.beginPath();ctx.arc(f(0),f(1),9,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(f(0),f(1),3.6,0,7);ctx.fill();ctx.fillStyle=o.col;ctx.beginPath();ctx.arc(f(0),f(1),2,0,7);ctx.fill();ctx.restore()}}
@@ -1342,7 +1349,7 @@ function frame(rdt,na){
   if(Q.shadow){shadowTarget(Q.shadow);
     if(Q.shadow&&cam.z>3&&(frameNo%Q.skip===0||frameNo<3)){sunView();const near=chunks.filter(c=>{const p=chunkBall(c);return Math.hypot(p[0],p[2])<R+p[3]*.8&&p[1]>-B.r});ensure(near);
       gl.bindFramebuffer(gl.FRAMEBUFFER,shFb);gl.viewport(0,0,shSize,shSize);gl.clearColor(1,1,1,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);
-      let p=use(P.landD);common(p);drawLand(p,near.filter(c=>c.hi>.6));p=use(P.propD);common(p);drawStatic(p,near,cam.z>=9?['pine','leaf','bush','rock','deck','arch']:['pine','leaf'],Math.min(far,cam.z<11?1:2));drawLists(p,lists,n=>n==='flame',cam.z<26);
+      let p=use(P.landD);common(p);drawLand(p,near.filter(c=>c.hi>.6));p=use(P.propD);common(p);drawStatic(p,near,cam.z>=9?['pine','leaf','bush','rock','stump','deck','arch']:['pine','leaf'],Math.min(far,cam.z<11?1:2));drawLists(p,lists,n=>n==='flame',cam.z<26);
       if(cam.z>=8){p=use(P.bodyD);common(p);drawBodies(p,cam.z<26)}gl.bindFramebuffer(gl.FRAMEBUFFER,null)}}
   else if(!shTex)shadowTarget(16);
   gl.viewport(0,0,w,h);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -1352,7 +1359,7 @@ function frame(rdt,na){
   p=use(P.prop);common(p);
   const ruined=melted.r>0||melted.m>0;if(skirt.n&&ruined){p=use(P.pole);common(p);attrs(p,mset(skirt.b));gl.drawArrays(gl.TRIANGLES,0,skirt.n);calls++;tris+=skirt.n/3;p=use(P.prop);common(p)}
   else if(skirt.n){attrs(p,iset(mset(skirt.b),oneInst,0));if(p.u.uSnowP)gl.uniform1f(p.u.uSnowP,0);inst(skirt.n,1);if(p.u.uSnowP)gl.uniform1f(p.u.uSnowP,.85)}
-  drawStatic(p,seenC,cam.z>=12?STATIC:STATIC.filter(n=>n!=='tuft'&&n!=='flower'&&(cam.z>=6||n!=='berry')&&(cam.z>=4||n!=='bush'&&n!=='rock')&&(cam.z>=1.9||n!=='pine'&&n!=='leaf')),far);drawLists(p,lists,null,cam.z<7);
+  drawStatic(p,seenC,cam.z>=12?STATIC:STATIC.filter(n=>n!=='tuft'&&n!=='flower'&&(cam.z>=6||n!=='berry')&&(cam.z>=4||n!=='bush'&&n!=='rock'&&n!=='stump'&&n!=='junk')&&(cam.z>=1.9||n!=='pine'&&n!=='leaf')),far);drawLists(p,lists,null,cam.z<7);
   p=use(P.body);common(p);drawBodies(p,cam.z<16);
   gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE);
   p=use(P.water);common(p);const wide=cam.z<5;gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,wide?waterIdx3:waterIdx);for(const c of seenC)if(c.wn){const n=wide?waterN3:c.wn;attrs(p,{aP:[wide?c.wide:c.water,4,5126,false,16,0,0]});gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_SHORT,0);calls++;tris+=n/3}
@@ -1398,7 +1405,7 @@ function overlay(rdt,na){
     labelBox.push({x:X,y:Y,w,h:20,t});ctx.fillStyle='rgba(22,48,43,.82)';A.rr(ctx,X,Y,w,20,8);ctx.fill();ctx.fillStyle=A.flagCol(t);ctx.fillRect(X+7,Y+17,w-14,1.5);
     if(cap){ctx.fillStyle='#ffd84a';ctx.beginPath();const a=X+6,b=Y+5;ctx.moveTo(a,b+9);ctx.lineTo(a-1,b+1);ctx.lineTo(a+3,b+4.5);ctx.lineTo(a+6,b);ctx.lineTo(a+9,b+4.5);ctx.lineTo(a+13,b+1);ctx.lineTo(a+12,b+9);ctx.fill()}
     ctx.fillStyle='#fff';ctx.fillText(t.name,p[0]+e/2,Y+14.5);
-    if(A.WF[t.c]===Infinity)A.drawDropScreen(X+w+10,Y+10,Math.max(7,Math.min(12,z*.35)),'#ff6b5b',true);if(t.bulb>0)A.drawBulb(X-12,Y+10,9)}
+    if(A.wf(t)[t.c]===Infinity)A.drawDropScreen(X+w+10,Y+10,Math.max(7,Math.min(12,z*.35)),'#ff6b5b',true);if(t.bulb>0)A.drawBulb(X-12,Y+10,9)}
   if(z>=11&&!A.doom.boom)for(const r of A.ruins.shown()){const x=r.c%W+.5,y=((r.c/W)|0)+.5,p=project(x,gy(x,y)+1.2,y);if(!p||p[0]<-60||p[0]>CWp+60||p[1]<-20||p[1]>CHp+20)continue;
     const n=A.ruins.title(r);ctx.font='500 13px Fredoka, system-ui, sans-serif';const w=ctx.measureText(n).width,X=p[0]-w/2,Y=p[1]-16;if(labelBox.some(q=>X<q.x+q.w+4&&X+w+4>q.x&&Y<q.y+q.h+2&&Y+18>q.y))continue;
     labelBox.push({x:X,y:Y,w,h:18,ruin:r});ctx.lineJoin='round';ctx.lineWidth=3.5;ctx.strokeStyle='rgba(20,32,26,.6)';ctx.strokeText(n,p[0],Y+13);ctx.fillStyle='rgba(228,232,214,.9)';ctx.fillText(n,p[0],Y+13)}

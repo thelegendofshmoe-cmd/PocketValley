@@ -35,6 +35,7 @@ function ready(){ // once an hour: every working pad gets on with its next rocke
       const L=G.landOf(t);B.shots.push(o={id:B.id++,key:k,town:t.id,from:t.name,name:L?L.name:t.name,col:G.flagCol(t),i,st:'prep',q:0,t:0,folk:[]});if(!s&&!B.shots.some(q=>q!==o&&q.key===k))G.notify(o.from+' is building a rocket to the Moon','rocket',i);G.log(t,'Started on a rocket')}
     if(o.i!==i||o.town!==t.id){o.i=i;o.town=t.id;o.from=t.name}
     o.q+=(G.ages.lit(t)?1:.4)*(1+.06*Math.min(8,mates(t).length))/(24*(s?2:3));if(o.q<1)continue;
+    if(G.hard&&!G.hard.through(o)){o.q=.45;G.log(t,'Space junk hit a rocket');G.notify('Space junk hit a rocket from '+o.from+'. It came back for repairs','rocket',i);continue}
     const room=s?MOST-s.folk.length:2,n=room>1?2:room,C=n>0?crew(t,i,n):[];if(!s&&!C.length){o.q=.98;continue}
     o.folk=C.map(suit);const nm=C.map(p=>p.name);for(const p of C)G.leave(p);o.st='up';o.t=0;o.q=1;
     const who=nm.length?nm.join(' and '):'supplies';G.notify('Lift-off! A rocket from '+o.from+' is taking '+who+' to the Moon','rocket',i);G.log(t,'A rocket took '+who+' to the Moon');if(!s)G.tl('A rocket left '+o.from+' for the Moon with '+who+' aboard','event')}

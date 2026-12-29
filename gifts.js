@@ -25,7 +25,7 @@ function townAt(x,y){let best=null,bd=1e9;for(const t of G.towns){if(!t.founded)
   if(best&&bd<11)return best;const o=G.own[idx(Math.floor(wx(x)),clamp(y|0,0,H-1))],L=o&&land(o);return L?towns(L).sort((a,b)=>hyp(a.c%W-x,((a.c/W)|0)-y)-hyp(b.c%W-x,((b.c/W)|0)-y))[0]||null:null}
 function bestHero(t){let b=null,bv=-1;for(const p of G.people){if(p.town!==t||!grown(p)||p.hero||p.trip||p.age>p.life-12)continue;const v=(brave(p)?3:0)+((p.traits||[]).includes('strong')?1:0)+p.health/100+(p.age>18&&p.age<45?1:0);if(v>bv){bv=v;b=p}}return b}
 function give(t,k,part){ // what the place itself gets. part: 1 for the place you tapped, less for the rest of its country
-  if(k==='gold'){t.food+=t.pop*8*part;t.wood+=70*part;t.stone+=60*part}
+  if(k==='gold'){t.food+=t.pop*8*part;t.wood+=70*part;t.stone+=60*part;G.hard().gold(t,part)}
   else if(k==='sage'){if(part===1){const x=G.teach(t);G.inspire(t,.3);return x}G.inspire(t,.35*part)}
   else if(k==='fete'){for(const p of G.people)if(p.town===t){p.health=Math.min(100,p.health+35);p.energy=100;p.sick=0}G.grief(t)}
   return ''}

@@ -18,6 +18,7 @@ Open `index.html` in a browser. It's a few files, kept in the same folder, with 
 - `moon.js`: the Moon: rockets, who flies there, the bases and the life in them
 - `planet.js`: the second planet: starships, how each planet looks, and going from one to the other
 - `war.js`: wars between countries: allies, armies, battles, places changing hands and the damage left behind
+- `hard.js`: the troubles that slow people down, like trees that need time to grow back, and the ways out of them
 - `ruins.js`: what happens to a town once everyone is gone, and the settlers who move back in
 - `move.js`: moving a world to another device by copy and paste
 
@@ -43,6 +44,12 @@ Your world is saved in the browser as you play. Worlds saved by older versions s
 ## What happens in the valley
 
 - Villagers invent ideas when they struggle: wells, bridges, roads, farming, warm clothes, granaries, fishing boats, palisades against wolves, temples and more.
+- A tree that is cut down is gone. Its stump stays for about 12 days, then a young tree comes up and takes most of a year to grow tall. Woodcutters have to walk further and further until they learn to plant.
+- The sea is salty. People who drink it get ill, so a place with no river, lake or well has to learn to boil sea water. Fresh water shows in a lighter blue.
+- Fields that are planted over and over get tired and give less, until farmers learn to rest them. Some years the harvest fails in one part of the world. Deer and fish run out where too many are taken.
+- Trash piles up around bigger places and makes people sick until they learn to clear it, and later to use it again. Factories and steam engines leave a brown haze that does the same, until cleaner power comes along.
+- Countries with planes put up satellites. Dead ones stay in orbit as junk, and junk can hit a Moon rocket and send it back for repairs, until sweepers clear it.
+- Gifts matter most in hard times: gold carries a place through a bad harvest, a blessing makes sea water safe for some days, and a wise traveler teaches the idea a place needs most.
 - Villages grow into towns and then cities, with markets, halls and stone walls. Strong cities found countries with a capital, borders and a flag. Settlers who go far from their capital are free to found a country of their own.
 - The world is a globe, 640 steps around and 256 from ice to ice, and holds about 1,200 people. A world saved before the globe keeps all its land and people on one side, and its second land across the sea, if it had one, becomes a continent on the other.
 - Towns that build in stone go on through an iron, a steam and an electric age, each country at its own speed, with castles, windmills, factories, railways, steamships, street lights, tower blocks, hospitals, cars and planes.

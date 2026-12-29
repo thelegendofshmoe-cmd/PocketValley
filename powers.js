@@ -161,7 +161,8 @@ function bloom(x,y){add({k:'bloom',x,y,h:0,T:5,r:0,R:9.5});const t=G.nearestTown
 function grow(o,ds){const r0=o.r;o.r=o.R*(1-(1-Math.min(1,o.t/o.T))**1.7);let ch=false;const R=Math.ceil(o.r)+1;
   for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){const d=hyp(dx,dy);if(d>o.r||(d<=r0&&o.t>ds*1.5))continue;const X=(o.x|0)+dx,Y=(o.y|0)+dy;if(!inb(X,Y))continue;const i=idx(X,Y);let b=G.ter[i];if(G.fire[i]>0)G.setFire(i,0);if(G.burn[i]>0){G.burn[i]=0;G.markTile(i)}
     if(b===RU&&!G.struct[i]&&!G.plan[i]&&!G.road[i]){G.reshape(i,GR);b=GR;ch=true}
-    if(b===FO){G.woodA[i]=1;G.markTile(i)}else if(b===FA){G.crop[i]=1.05;G.cropSt[i]=3;G.markTile(i)}else if(G.bush[i]){G.berry[i]=4;G.berrySt[i]=2;G.markTile(i)}
+    if(b===FO){G.woodA[i]=1;G.markTile(i)}else if(b===FA){G.hard.fresh(i);G.crop[i]=1.05;G.cropSt[i]=3;G.markTile(i)}else if(b===G.K.WA)G.fish[i]=3;else if(G.bush[i]){G.berry[i]=4;G.berrySt[i]=2;G.markTile(i)}
+    else if(b===GR&&G.stump[i]&&!G.struct[i]&&!G.plan[i]&&!G.road[i]){G.stump[i]=0;G.reshape(i,FO);ch=true}
     else if(b===GR&&!G.struct[i]&&!G.plan[i]&&!G.road[i]&&!G.trailSt[i]){const t=G.nearestTown(X+.5,Y+.5,4),q=Math.random();if(!t&&q<.2){G.reshape(i,FO);G.woodA[i]=.9;ch=true}else if(q<.34){G.bush[i]=1;G.berry[i]=4;G.berrySt[i]=2;G.markTile(i)}}
     if(Math.random()<.5)bit(X+rnd(0,1),Y+rnd(0,1),.1,pick(['#ff9ec4','#fff3a6','#ffffff','#a6f08c','#c9a6ff']),{vx:rnd(-.4,.4),vz:rnd(-.4,.4),vy:-rnd(.5,1.4),vh:rnd(.6,1.6),life:rnd(1.2,2.4),max:2.4,r:rnd(.05,.1)})}
   for(const p of near(o.x,o.y,o.r))if(!(p.bl===o.id)){p.bl=o.id;p.health=Math.min(100,p.health+45);if(p.sick>0)G.doom.heal(p)}

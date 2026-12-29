@@ -13,7 +13,7 @@ const works=(t,s)=>G.count(t,s)>0&&sites(t,s).length>0;
 
 // ---------- who can work out what ----------
 // Iron takes a town, steam and electric light take a city. Everything after that can also be learned from someone who knows it
-const can=(t,x)=>x.age===1?t.stage>0:t.stage===2;
+const can=(t,x)=>x.id==='starships'&&!G.far(t)?false:x.age===1?t.stage>0:t.stage===2;
 const KEYS={iron:1,steam:2,electricity:3},WHAT=['','with metal tools, windmills and castles','with factories, trains and steamships','with city lights, cars and planes'];
 function learned(t,x){ // true when this is the start of an age and has been announced
   const e=KEYS[x.id];if(!e)return false;const L=G.landOf(t),o=L||t;if((o.era||0)>=e)return true;o.era=e;const first=!(S.seen&&S.seen['age'+e]);if(first){S.seen=S.seen||{};S.seen['age'+e]=1}

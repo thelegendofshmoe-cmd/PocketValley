@@ -96,7 +96,7 @@ function walkY(x,y){const i=clamp(y|0,0,H-1)*W+Math.floor(wx(x));return A.ter[i]
 
 // ---------- ground picture: colours painted per tile, edges blended so tiles don't show ----------
 const TS=16,CX=32,CY=32,NCX=Math.ceil(W/CX),NCY=Math.ceil(H/CY),TEX=CX*TS,tile=new Uint8Array(TS*TS*4);
-const PAL=[[118,170,70],[84,136,56],[146,164,88],[132,133,142],[176,162,118],[224,206,150],[120,100,80],[176,162,118],[146,136,124],[118,170,70]];
+const LOOKS=globalThis.PVLooks;let SKIN=LOOKS[0],PAL=SKIN.pal; // what this planet looks like
 const ROCK=[0,0,0,1,0,0,0,0,.35,0];
 function trailTile(j){return A.road[j]===2||A.trailSt[j]>0}
 function links(i){ // pieces of path that cross this tile
@@ -207,25 +207,25 @@ const SRC={
  landD:[BEND+`uniform mat4 uSM;attribute vec3 aP;varying float vD;void main(){gl_Position=uSM*vec4(bend(aP),1.);vD=gl_Position.z*.5+.5;}`,null],
  water:[COMMON+BEND+VLIGHT+`attribute vec4 aP;varying vec3 vW,vP,vS,vL,vU;varying float vQ;
   void main(){vQ=aP.w;vec3 p=vec3(aP.x,aP.y+sin(uT*1.3+aP.x*${wv(1.1)}+aP.z*.7)*.018*aP.w,aP.z);vW=p;vP=bend(p);vU=bU;vS=(uSM*vec4(vP,1.)).xyz;vL=plights(vP,bU);gl_Position=uVP*vec4(vP,1.);}`,
-  COMMON+FLIGHT+ROT+`varying vec3 vW,vP,vS,vL,vU;varying float vQ;uniform float uWave;
+  COMMON+FLIGHT+ROT+`varying vec3 vW,vP,vS,vL,vU;varying float vQ;uniform float uWave;uniform vec3 uSea0,uSea1;
   void main(){vec2 p=vW.xz;float t=uT;
     float a=cos(p.x*${wv(2.3)}+t*1.1+sin(p.y*1.7+t*.6))*uFine,b=cos(p.y*2.9-t*.9+sin(p.x*${wv(1.3)}-t*.4)*1.4)*uFine,c2=cos(p.x*${wv(4.7)}+p.y*4.7+t*1.9)*uFine;
     vec3 n=normalize(vec3((a*.07+c2*.035)*uWave,1.,(b*.07+c2*.035)*uWave));n=rot(n,normalize(vU));
     vec3 v=normalize(uCam-vP);float fr=pow(1.-max(0.,dot(n,v)),3.);
-    float deep=smoothstep(.1,1.,vQ);vec3 c=mix(vec3(.33,.66,.70),vec3(.10,.34,.55),deep);c+=.05*(a*b);
+    float deep=smoothstep(.1,1.,vQ);vec3 c=mix(uSea0,uSea1,deep);c+=.05*(a*b);
     float sh=shade(vS,1.);vec3 q=c*(uSky*1.05+uSunC*.55*sh+vL);q=mix(q,uHaze*1.02,fr*.55);
     vec3 hv=normalize(v+uSun);q+=uSunC*pow(max(0.,dot(n,hv)),260.)*.8*sh;
     float foam=smoothstep(.30,.06,vQ+.09*uFine*sin(p.x*${wv(5)}+p.y*4.+t*1.6)+.05*c2);q=mix(q,(uSky+uSunC*.7)*vec3(.95,.98,1.),foam*.62*uFine);
     float fl=ice(p);fl=smoothstep(.25,.6,fl+.3*sin(p.x*${wv(1.9)}+sin(p.y*2.1)*1.3)*sin(p.y*1.6+sin(p.x*${wv(1.4)}))*(1.-fl));q=mix(q,(uSky+uSunC*(.25+.5*max(0.,dot(n,uSun)))*sh)*vec3(.93,.97,1.),fl*.92);
     gl_FragColor=vec4(haze(q,vP),clamp(.60+.34*deep+foam*.2+fr*.3+fl,0.,1.));}`],
- prop:[COMMON+BEND+VLIGHT+`attribute vec3 aP;attribute vec3 aN;attribute vec4 aC;attribute vec4 iA,iB,iC;uniform float uNight,uWind;uniform vec3 uLeaf;varying vec3 vW,vN,vS,vL;varying vec4 vC;varying float vE;
+ prop:[COMMON+BEND+VLIGHT+`attribute vec3 aP;attribute vec3 aN;attribute vec4 aC;attribute vec4 iA,iB,iC;uniform float uNight,uWind;uniform vec3 uLeaf,uGrass;varying vec3 vW,vN,vS,vL;varying vec4 vC;varying float vE;
   void main(){
     float k=floor(aC.w*255.+.5);vec3 p=aP;vec3 n=aN;vE=0.;vC=vec4(aC.rgb,iC.a);
     if(k==1.)vC.rgb=aC.rgb*iC.rgb;
     else if(k==8.){vC.rgb=iC.rgb;vE=1.;}
     else if(k==2.){vC.rgb=mix(vec3(.30,.27,.24),vec3(1.,.80,.42),uNight);vE=uNight*iB.w;}
     else if(k==3.){vC.rgb=iC.rgb;float w=sin(uT*5.+iA.x+p.x*9.)*.09*p.x*2.;p.z+=w;p.y+=w*.2;}
-    else if(k==4.||k==7.){vC.rgb=aC.rgb*iC.rgb*(k==7.?uLeaf:vec3(1.));float w=(sin(uT*1.6+iA.x*1.3+iA.z)+.5*sin(uT*3.1+iA.z*2.))*uWind*p.y;p.x+=w*.05;p.z+=w*.03;}
+    else if(k==4.||k==7.){vC.rgb=aC.rgb*iC.rgb*(k==7.?uLeaf:uGrass);float w=(sin(uT*1.6+iA.x*1.3+iA.z)+.5*sin(uT*3.1+iA.z*2.))*uWind*p.y;p.x+=w*.05;p.z+=w*.03;}
     else if(k==5.)vE=1.;
     else if(k==6.){vE=1.;float s=iB.w;p.x+=sin(uT*14.+s+p.y*6.)*.14*p.y;p.z+=cos(uT*11.+s*2.+p.y*5.)*.12*p.y;p.y*=1.+.16*sin(uT*17.+s*3.);}
     else if(k==9.||k==10.){float a=uT*(k==9.?1.1:23.)+iA.x*3.+iA.z,ca=cos(a),sa=sin(a);p.xy=vec2(p.x*ca-p.y*sa,p.x*sa+p.y*ca);n.xy=vec2(n.x*ca-n.y*sa,n.x*sa+n.y*ca);}
@@ -441,6 +441,9 @@ const SHAPES={};
   k.cyl(.72,.04,-.62,.17,.17,.4,10,'#eef0f1',0).ball(.72,.44,-.62,.17,.1,.17,'#eef0f1',0,1).box(-.6,.04,.66,.5,.28,.36,'#b9bfc4',0).box(-.6,.14,.845,.34,.1,.01,'#fff',2);for(const[x,z]of[[.88,.88],[-.88,.88],[.88,-.88]])k.box(x,.03,z,.05,.09,.05,'#ffd98a',5)}
  {const k=s('rocket');k.cyl(0,.02,0,.13,.08,.12,10,'#4b5157',0,false).cyl(0,.13,0,.17,.17,.62,12,'#f4f3ee',0,false).cyl(0,.75,0,.172,.172,.1,12,'#ffffff',1,false).cyl(0,.85,0,.17,.15,.42,12,'#f4f3ee',0,false).cyl(0,1.27,0,.15,.05,.3,12,'#ffffff',1).cyl(0,1.57,0,.05,0,.1,8,'#e8e6df',0);
   for(let q=0;q<4;q++){const a=q*Math.PI/2+.785,c=Math.cos(a),d=Math.sin(a),p=(r,y)=>[c*r,y,d*r];k.tri(p(.15,.55),p(.34,.02),p(.15,.1),'#ffffff',1).tri(p(.15,.55),p(.15,.1),p(.34,.02),'#ffffff',1)}k.ball(0,1.02,.15,.05,.05,.03,'#2f4a66',0)}
+ {const k=s('star');k.cyl(0,.30,0,.44,.50,.34,14,'#d9dde0',0,false).cyl(0,.64,0,.50,.50,1.25,14,'#f5f4ef',0,false).cyl(0,1.02,0,.505,.505,.14,14,'#ffffff',1,false).cyl(0,1.89,0,.50,.36,.52,14,'#f5f4ef',0,false).cyl(0,2.41,0,.36,.05,.55,14,'#ffffff',1).cyl(0,2.96,0,.03,0,.34,6,'#e8e6df',0).cyl(0,.12,0,.20,.30,.2,12,'#4b5157',0,false);
+  for(let q=0;q<10;q++){const a=q/10*6.2832;k.at(Math.cos(a)*.492,1.52,Math.sin(a)*.492,1.571-a).box(0,0,0,.11,.15,.05,'#fff',2).home()}for(let q=0;q<4;q++){const a=q*Math.PI/2+.785,c=Math.cos(a),d=Math.sin(a),p=(r,y)=>[c*r,y,d*r];k.cyl(c*.66,.22,d*.66,.17,.17,.95,9,'#e6e9eb',0,false).cyl(c*.66,1.17,d*.66,.17,.02,.32,9,'#ffffff',1).cyl(c*.66,.10,d*.66,.10,.15,.12,8,'#4b5157',0,false).tri(p(.80,.95),p(1.08,0),p(.80,.3),'#ffffff',1).tri(p(.80,.95),p(.80,.3),p(1.08,0),'#ffffff',1)}k.box(0,.62,.5,.2,.32,.05,'#4a5a66',0)}
+ {const k=s('scaf');for(const[x,z]of[[-.95,-.95],[.95,-.95],[-.95,.95]])k.box(x,0,z,.09,3.5,.09,'#c9862c',0);for(let q=0;q<5;q++){const y=.55+q*.7;k.box(0,y,-.95,1.9,.05,.07,'#d99a3a',0).box(-.95,y,0,.07,.05,1.9,'#d99a3a',0)}k.box(-.95,3.5,0,.12,.1,2.1,'#c9862c',0).box(-.4,3.42,.6,1.2,.07,.07,'#c9862c',0).box(0,-.04,0,2.4,.1,2.4,'#aeb4b9',0);for(const[x,z]of[[-.95,-.95],[.95,-.95],[-.95,.95]])k.ball(x,3.58,z,.07,.07,.07,'#ff6a4a',5)}
  const legs=(k,n,r0,y0,r1)=>{for(let q=0;q<n;q++){const a=q/n*6.2832+.785,c=Math.cos(a),d=Math.sin(a),e=.022,A=[c*r0-d*e,y0,d*r0+c*e],B=[c*r0+d*e,y0,d*r0-c*e],D=[c*r1-d*e,.02,d*r1+c*e],E=[c*r1+d*e,.02,d*r1-c*e];k.quad(A,B,E,D,'#c9ced2',0).quad(B,A,D,E,'#c9ced2',0).cyl(c*r1,0,d*r1,.07,.05,.03,7,'#b7a06a',0)}};
  {const k=s('lander');legs(k,4,.27,.42,.52);k.cyl(0,.24,0,.32,.34,.26,8,'#d3a63c',0).cyl(0,.12,0,.13,.08,.13,8,'#565b60',0,false).cyl(0,.5,0,.24,.2,.3,8,'#e6e9eb',0).cyl(0,.8,0,.2,.1,.08,8,'#cfd4d8',0).box(0,.56,.215,.12,.12,.03,'#2f4a66',0).box(.17,.86,0,.02,.18,.02,'#9aa1a7',0).ball(.17,1.05,0,.07,.03,.07,'#ffffff',0)}
  {const k=s('dome');k.ball(0,0,0,.95,.78,.95,'#eceff1',0,2).cyl(0,-.05,0,1.02,.98,.16,18,'#b8bec3',0,false).box(0,0,.9,.4,.44,.42,'#dfe3e6',0).box(0,.02,1.115,.24,.32,.015,'#53606b',0).box(0,.46,.9,.44,.05,.44,'#ffffff',1);
@@ -854,7 +857,7 @@ function gather(rdt,na){
   for(const k in lists)lists[k].n=0;for(const k in ghosts)ghosts[k].n=0;for(const k in bodies)bodies[k].n=0;sprN=0;lineN=0;bubbles.length=0;seenT++;
   const {struct,houseLvl,plan,fire,ter,prog,structTown,towns}=A,z=cam.z,T=A.time(),night=na/.55,big=clamp(10/(z*.64),1,2.5),lod=clamp(9/z,1,1.7),near=z>=9;
   const vis=near2,far=z<2.4;sight(viewRadius()+3); // from space people are too small to see
-  rockets(rdt,T,lod);const fires=[],byC=new Map();for(const t of towns)byC.set(t.c,t);
+  rockets(rdt,T,lod);shipHere(T,lod);const fires=[],byC=new Map();for(const t of towns)byC.set(t.c,t);
   const look=A.ruins.look;
   for(let y=0;y<H;y++)for(let e=rowR[y],n=e<0?0:Math.min(W,2*e|0),q=wx(Math.ceil(cam.x-e)),k=0;k<n;k++){const x=q+k<W?q+k:q+k-W,i=y*W+x,s=struct[i],p=plan[i];
     if(fire[i]>0){fires.push(i);if(vis(x,y)){add('flame',x+.5,y+.5,0,.85,i);if(ter[i]===FO)add('flame',x+.3,y+.68,1,.6,i+3);sprite(x+.5,gy(x+.5,y+.5)+.5,y+.5,1.5,[1,.5,.15],.35+.35*night,0,1);if(!A.paused&&Math.random()<rdt*5)smoke(x+.5,y+.5,.9)}}
@@ -1068,7 +1071,7 @@ const black={x:0,y:0,r:0,s:0}; // ground a nuke has just burnt, shown at once wh
 let E={};// this frame's light and air
 function common(p){const u=p.u;if(u.uVP)gl.uniformMatrix4fv(u.uVP,false,VP);if(u.uSM)gl.uniformMatrix4fv(u.uSM,false,SM);const v=(n,q)=>{if(u[n])gl.uniform3f(u[n],q[0],q[1],q[2])},f=(n,q)=>{if(u[n])gl.uniform1f(u[n],q)};if(u.uMap)gl.uniform1i(u.uMap,0);
   v('uSun',E.sun);v('uSunC',E.sunC);v('uSky',E.sky);v('uGnd',E.gnd);v('uCam',[C.px,C.py,C.pz]);v('uHaze',E.haze);if(u.uPL)gl.uniform4fv(u.uPL,E.pl);f('uT',E.T);f('uSnow',E.snow);f('uShOn',Q.shadow&&cam.z>3?1:0);f('uShK',E.shK*sstep(3,4.5,cam.z));f('uHazeK',moonOn?0:1/Math.max(60,C.dist*1.5));
-  f('uShPx',shSize?1/shSize:0);f('uNight',E.night);f('uWind',E.wind);v('uLeaf',E.leaf);f('uCap',E.cap);f('uWave',E.wind);f('uSnowP',.85);v('uR',C.r);v('uU',C.u);if(u.uF)gl.uniform4f(u.uF,B.x,B.y,B.s,B.t);f('uSp',moonOn?0:C.sp);f('uRl',B.r);f('uFine',sstep(1.8,5,cam.z));
+  f('uShPx',shSize?1/shSize:0);f('uNight',E.night);f('uWind',E.wind);v('uLeaf',E.leaf);v('uGrass',moonOn?ONE:SKIN.grass);v('uSea0',SKIN.sea[0]);v('uSea1',SKIN.sea[1]);f('uCap',E.cap);f('uWave',E.wind);f('uSnowP',.85);v('uR',C.r);v('uU',C.u);if(u.uF)gl.uniform4f(u.uF,B.x,B.y,B.s,B.t);f('uSp',moonOn?0:C.sp);f('uRl',B.r);f('uFine',sstep(1.8,5,cam.z));
   if(u.uTex){gl.uniform1i(u.uTex,0);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,ownTex);gl.uniform1i(u.uOwn,2);gl.activeTexture(gl.TEXTURE0);const on=S.showLands!==false&&S.lands&&S.lands.length&&!A.doom.boom;gl.uniform4f(u.uBoom,black.x,black.y,black.r,black.s);f('uTint',on?mix(.34,.1,sstep(4,16,cam.z)):0);f('uBw',Math.max(.1,1.5/cam.z))}if(u.uSh){gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,shTex);gl.uniform1i(u.uSh,1);gl.activeTexture(gl.TEXTURE0)}
 }
 let turnNo=0;
@@ -1104,8 +1107,8 @@ function air(rdt,na,fires){
   const pl=new Float32Array(LIGHTS*4);let n=0;const lamp=(x,h,y,s)=>{if(n<LIGHTS){const q=bend(x,h,y);pl.set([q[0],q[1],q[2],s],n*4);n++}};
   const dq=q=>hyp(q.c%W-cam.x,((q.c/W)|0)-cam.y);for(const q of A.towns.slice().sort((a,b)=>dq(a)-dq(b)))if(q.founded&&q.fire&&n<8){const x=q.c%W+.5,y=((q.c/W)|0)+.5;lamp(x,gy(x,y)+.6,y,(.15+1.25*night)*(1+.07*Math.sin(E.T*9+q.id)))}
   fires.sort((p,q)=>hyp(p%W-cam.x,(p/W|0)-cam.y)-hyp(q%W-cam.x,(q/W|0)-cam.y));for(const g of glows)lamp(...g);for(const i of fires)lamp(i%W+.5,.9,((i/W)|0)+.5,(.5+.8*night)*(1+.15*Math.sin(E.T*13+i)));
-  const se=A.season();
-  Object.assign(E,{sun,sunC,sky,gnd,top,bot,haze:v3mix(top,bot,.7),pl,snow:snowK,night,wind:windK,cap:se===3?1.6:3.1,leaf:[[1,1.03,.95],[.97,1,.9],[1.75,.98,.55],[1.25,1.02,.95]][se],shK:(1-wxK*.55)*(night>.5?.6:.9)*clamp(Math.min(Math.abs(t-5),Math.abs(t-21))/.7,0,1)});
+  const se=A.season(),K=SKIN.air,tint=(a,k)=>[a[0]*mix(1,K[0],k),a[1]*mix(1,K[1],k),a[2]*mix(1,K[2],k)];top=tint(top,1.6);bot=tint(bot,1.2);sky=tint(sky,.6);
+  Object.assign(E,{sun,sunC,sky,gnd,top,bot,haze:v3mix(top,bot,.7),pl,snow:snowK,night,wind:windK,cap:se===3?1.6:3.1,leaf:[[1,1.03,.95],[.97,1,.9],[1.75,.98,.55],[1.25,1.02,.95]][se].map((v,q)=>v*SKIN.leaf[q]),shK:(1-wxK*.55)*(night>.5?.6:.9)*clamp(Math.min(Math.abs(t-5),Math.abs(t-21))/.7,0,1)});
 }
 function sunView(){
   const R=clamp(viewRadius()*.92,7,76),s=E.sun;let r=[s[2],0,-s[0]];const l=Math.hypot(...r);r=r.map(v=>v/l);const u=[s[1]*r[2]-s[2]*r[1],s[2]*r[0]-s[0]*r[2],s[0]*r[1]-s[1]*r[0]];
@@ -1144,9 +1147,10 @@ function* makeMoon(){
       const tx=(x+.5)/OW*W,ty=(y+.5)/OH*H;for(const q of Y9){const dx=wd(tx-q[0]),dy=ty-q[1],d=Math.hypot(dx,dy)/q[2];if(d>7)continue;const a=Math.atan2(dy,dx);w=Math.max(w,d<1.15?.75:Math.pow(Math.abs(Math.sin(a*3.5+q[0])*Math.sin(a*5+q[1])),3)*(1-d/7)*.9)}
       g=mix(g,226,clamp(w,0,1)*.8);const o=(y*OW+x)*4,h=F[Math.min(VH-1,y*2+1)*VW+Math.min(VW-1,Math.round((x+.5)/OW*2*W))];px[o]=g;px[o+1]=g*.985;px[o+2]=g*(.955+.05*m);px[o+3]=clamp(h/3.2,0,1)*255}if(!(y&3))yield}
   mh=F;mPx=px;mFresh=true}
-function* makeEarth(){ // how the Earth looks from out there: today's land and sea, clouds, and the lights of its cities
+const deepOf=L=>L===LOOKS[0]?[26,78,132]:L.sea[1].map((v,q)=>255*(v*.75+L.sea[0][q]*.12));
+function* makeEarth(){const DEEP=deepOf(SKIN);  // how the Earth looks from out there: today's land and sea, clouds, and the lights of its cities
   const px=new Uint8Array(OW*OH*4);if(!cloudy){const c=new Uint8Array(OW*OH);for(let y=0;y<OH;y++){const[q,Z]=row(y,OH);for(let x=0;x<OW;x++){const l=(x+.5)/OW*6.2831853,X=Math.cos(l)*q,Y=Math.sin(l)*q;c[y*OW+x]=sstep(.51,.60,ballN(X,Y,Z*1.7,30)*.75+ballN(X,Y,Z,90)*.25)*210}if(!(y&3))yield}cloudy=c}
-  for(let y=0;y<OH;y++){const Y=Math.min(H-1,((y+.5)/OH*H)|0),pole=sstep(16,5,Math.min(Y,H-Y)+4*Math.sin(y*3));for(let x=0;x<OW;x++){const i=Y*W+(((x+.5)/OW*W)|0),q=isW(A.ter[i])?[26,78,132]:A.burn[i]>0?[44,36,30]:PAL[A.ter[i]],o=(y*OW+x)*4,c=cloudy[y*OW+x]/255,k=isW(A.ter[i])?1:.92;for(let e=0;e<3;e++)px[o+e]=mix(mix(q[e]*k,238,pole),250,c);px[o+3]=255}if(!(y&15))yield}
+  for(let y=0;y<OH;y++){const Y=Math.min(H-1,((y+.5)/OH*H)|0),pole=sstep(16,5,Math.min(Y,H-Y)+4*Math.sin(y*3));for(let x=0;x<OW;x++){const i=Y*W+(((x+.5)/OW*W)|0),q=isW(A.ter[i])?DEEP:A.burn[i]>0?[44,36,30]:PAL[A.ter[i]],o=(y*OW+x)*4,c=cloudy[y*OW+x]/255,k=isW(A.ter[i])?1:.92;for(let e=0;e<3;e++)px[o+e]=mix(mix(q[e]*k,238,pole),250,c);px[o+3]=255}if(!(y&15))yield}
   for(const t of A.towns){if(!t.founded||!A.ages.lit(t))continue;const X=(t.c%W+.5)/W*OW,Y=((t.c/W|0)+.5)/H*OH,r=t.stage===2?3:2;for(let b=-r;b<=r;b++)for(let a=-r;a<=r;a++){const y=(Y|0)+b,o=(y*OW+(((X|0)+a)%OW+OW)%OW)*4+3;if(y<0||y>=OH)continue;px[o]=Math.min(px[o],255-230*clamp(1.2-Math.hypot(a,b)/r,0,1))}}
   ePx=px;eFresh=true}
 function afar(rdt){ // keeps both pictures ready, and moves a trip along
@@ -1172,18 +1176,45 @@ function orb(){
   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,earth?eTex:mTex);gl.uniform1i(u.uMap,0);
   gl.uniform4f(u.uO,x/(CWp/2),y/(CHp/2),r/(CWp/2),r/(CHp/2));gl.uniform4f(u.uTurn,l,Math.cos(t),Math.sin(t),0);const L=[.62,.42,.66];gl.uniform3f(u.uL,L[0],L[1],L[2]);gl.uniform1f(u.uPx,r*canvas.width/CWp);gl.uniform1f(u.uA,al);gl.uniform1f(u.uAir,earth?1:0);
   attrs(p,{aQ:[quad,2,5126,false,0,0,0]});gl.drawArrays(gl.TRIANGLES,0,6);gl.enable(gl.DEPTH_TEST);gl.disable(gl.BLEND)}
+// ---------- the other planet, once somebody has found it ----------
+let fTex=null,fKey='',hopping=false,hop=0,farAt=null;
+const farSpot=()=>{const[x,y,r,a]=orbSpot();return[-x*.98,y+r*.35,r*.62,a]};
+function farPic(){ // its land as it was when they left, or a guess at one that nobody has been to
+  const q=A.planet.other;if(!q)return false;const k=q.name+q.look+(q.map?q.map.length+q.info.day:'?');if(k===fKey)return true;fKey=k;const w=A.planet.MW,h=A.planet.MH,L=LOOKS[q.look]||LOOKS[0],D=deepOf(L),px=new Uint8Array(w*h*4);
+  for(let y=0;y<h;y++){const[c,Z]=row(y,h),pole=sstep(5,1,Math.min(y,h-1-y));for(let x=0;x<w;x++){const l=(x+.5)/w*6.2831853,X=Math.cos(l)*c,Y=Math.sin(l)*c,o=(y*w+x)*4,t=q.map?q.map[y*w+x]:ballN(X,Y,Z,14)>.52?ballN(X,Y,Z,33)>.52?'1':'0':'4',C=t==='x'?[44,36,30]:+t===4||+t===7?D:L.pal[+t]||L.pal[0],m=sstep(.52,.62,ballN(X,Y,Z*1.7,26))*.75;for(let e=0;e<3;e++)px[o+e]=mix(mix(C[e],238,pole),250,m);px[o+3]=255}}
+  if(!fTex){fTex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,fTex);groundPar();gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT)}picture(fTex,w,h,px);return true}
+function farOrb(rdt){
+  hop=hopping?Math.min(1,hop+rdt/.95):0;if(trip||C.sp<=.01&&!hop||!farPic())return;let[x,y,r,a]=farSpot(),al=C.sp;if(hop){const e=hop*hop*(3-2*hop);x*=1-e;y*=1-e;r=mix(r,a,e*e*.6+e*.4);al=1}
+  const p=use(P.orb),u=p.u;gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,fTex);gl.uniform1i(u.uMap,0);
+  gl.uniform4f(u.uO,x/(CWp/2),y/(CHp/2),r/(CWp/2),r/(CHp/2));gl.uniform4f(u.uTurn,A.time()*.006,Math.cos(.15),Math.sin(.15),0);gl.uniform3f(u.uL,.62,.42,.66);gl.uniform1f(u.uPx,r*canvas.width/CWp);gl.uniform1f(u.uA,al);gl.uniform1f(u.uAir,1);
+  attrs(p,{aQ:[quad,2,5126,false,0,0,0]});gl.drawArrays(gl.TRIANGLES,0,6);gl.enable(gl.DEPTH_TEST);gl.disable(gl.BLEND)}
+function dot(x,y,c,al){ctx.save();ctx.globalAlpha=al;for(const[r,f]of[[10,'rgba(255,220,140,.35)'],[4,'#fff'],[2.3,c]]){ctx.fillStyle=f;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill()}ctx.restore()}
+function farLabel(){ // its name, and a starship on its way there from the Moon
+  farAt=null;if(trip||hop||moonOn||A.doom.boom)return;const al=C.sp,q=A.planet.other,o=A.planet.star;if(al<.35)return;const[x,y,r]=farSpot(),X=CWp/2+x,Y=CHp/2-y;
+  if(q&&X+r>0&&Y+r>0){farAt=[X,Y,r];tag(q.name,X,Y+r+5,null,al)}
+  if(o&&o.st==='go'&&orbAt){const e=clamp(o.t/A.planet.WAY,0,1),p0=[orbAt[0]-orbAt[2],orbAt[1]-orbAt[2]*.4],p1=q?[X+r*.8,Y-r*.4]:[-12,Y-40],m=[(p0[0]+p1[0])/2,Math.min(p0[1],p1[1])-34],f=i=>(1-e)*(1-e)*p0[i]+2*e*(1-e)*m[i]+e*e*p1[i];
+    ctx.save();ctx.globalAlpha=al*.55;ctx.setLineDash([3,7]);ctx.lineCap='round';ctx.lineWidth=2;ctx.strokeStyle='#ffe2a0';ctx.beginPath();ctx.moveTo(...p0);ctx.quadraticCurveTo(...m,...p1);ctx.stroke();ctx.restore();dot(f(0),f(1),'#ffb547',al)}}
+const GOLD=[1,.71,.28];
+function starDust(x,g,y,R0,k,al,c,T){for(let a=0;a<26;a++){const b=a/26*6.283+.2,R=(.6+((T*.8+hash(a))%1)*R0)*k;sprite(x+Math.cos(b)*R,g+.3*k,y+Math.sin(b)*R,(.8+R*.28)*k,c,al*(1-R/(R0+.7)/k),0,0)}}
+function shipHere(T,lod){ // the ship that brought the first settlers stands where it landed
+  const P=A.planet,l=P.landing,c=l?l.c:P.ship;if(!(c>=0))return;const x=c%W+.5,y=((c/W)|0)+.5;if(!nearBy(x,y,10)||!l&&(A.struct[c]||isW(A.ter[c])))return;const q=l?clamp(l.t/l.T,0,1):1,h=l?52*Math.pow(1-q,1.9):0,k=Math.min(lod,1.35)*.95,g=gy(x,y);
+  put(lists,'star',x,g+h,y,.5,k,k,k,0,GOLD,1);if(!l)return;if(q<.97){flameAt(x,g+h-.05,y,1.5*k,T,1,g);if(burns.length<2)burns.push([x,Math.max(.8,Math.min(4,g+h)),y,2.6])}if(h<7)starDust(x,g,y,3.4,k,.6*(1-h/7),[.86,.82,.74],T)}
+function starMoon(T,lod){ // built beside a finished base on the Moon, inside a tall frame
+  const P=A.planet,o=P.star;if(!o||o.st==='go')return;const s=A.moon.sites.find(s=>s.key===o.key);if(!s)return;const x=s.x+.5+P.SPOT[0],y=s.y+.5+P.SPOT[1];if(!nearBy(x,y,10))return;const k=Math.min(1.2,lod),g=gy(x,y);
+  if(o.st==='build'){add('scaf',x,y,.5,k,0,GOLD);const e=.12+.88*o.q;put(lists,'star',x,g+.06*k,y,.5,k,k*e,k,0,GOLD,1);glows.push([x,2.2,y+1.4,.9]);if(cam.z>8&&T%1.7<.22)sprite(x+Math.sin(T*7)*.4,g+2.8*e*k,y+.5,.5,[1,.9,.6],.9,0,1);return}
+  const q=clamp(o.t/P.UP,0,1),h=70*Math.pow(q,2.3);add('scaf',x-1.25*k,y-.3,.5,k,0,GOLD);put(lists,'star',x+h*.04,g+h,y,.5+q,k,k,k,0,GOLD,1);flameAt(x+h*.04,g+h-.05,y,1.6*k,T,1,g);glows.push([x,g+Math.min(5,h+2.4),y,2.3*(1-q*.6)]);if(q<.6)starDust(x,g,y,4.4,k,.6*(1-q/.6),[.68,.67,.64],T)}
 const spaceBar=(x0,y0,x1,y1,al)=>{ctx.save();ctx.globalAlpha=al;ctx.setLineDash([3,7]);ctx.lineCap='round';ctx.lineWidth=2;ctx.strokeStyle='#cfe4ff';ctx.beginPath();ctx.moveTo(x0,y0);ctx.quadraticCurveTo(...bow(x0,y0,x1,y1),x1,y1);ctx.stroke();ctx.restore()};
 const bow=(x0,y0,x1,y1)=>[(x0+x1)/2+(y1-y0)*.22,(y0+y1)/2-(x1-x0)*.22];
 function tag(txt,x,y,c,al=1){ctx.save();ctx.globalAlpha=al;ctx.font='600 13px Fredoka, system-ui, sans-serif';ctx.textAlign='center';const w=ctx.measureText(txt).width+16;x=clamp(x,w/2+4,CWp-w/2-4);ctx.fillStyle='rgba(20,30,48,.78)';A.rr(ctx,x-w/2,y,w,20,8);ctx.fill();if(c){ctx.fillStyle=c;ctx.fillRect(x-w/2+7,y+17,w-14,1.5)}ctx.fillStyle='#fff';ctx.fillText(txt,x,y+14.5);ctx.restore();return{x:x-w/2,y,w,h:20}}
 function orbLabel(){ // its name and how many live there, and any rocket on its way across
   orbAt=null;if(trip||A.doom.boom)return;const[x,y,r,a]=orbSpot(),al=moonOn?sstep(3.4,1.7,cam.z/out()):C.sp,X=CWp/2+x,Y=CHp/2-y;if(al<.35||X-r>CWp||Y+r<0)return;orbAt=[X,Y,r];
-  const n=A.moon.all();if(X<CWp&&Y>0)tag(moonOn?'Earth':n?'Moon: '+n:'Moon',X,Y+r+5,null,al);
+  const n=A.moon.all();if(X<CWp&&Y>0)tag(moonOn?A.planet.here:n?'Moon: '+n:'Moon',X,Y+r+5,null,al);
   for(const o of A.moon.shots)if(o.st==='go'){const q=clamp(o.t/A.moon.WAY,0,1),e=q*q*(3-2*q),d=Math.hypot(x,y)||1,k=Math.min(1,cam.z/out()),rim=a*k*(cam.z/out()>1.02?1:1);let p0=[CWp/2+x/d*rim*.96,CHp/2-y/d*rim*.96],p1=[X-x/d*r*.6,Y+y/d*r*.6];if(moonOn)[p0,p1]=[p1,p0];const b=bow(...p0,...p1);spaceBar(...p0,...p1,al*.55);
     const f=(i)=>(1-e)*(1-e)*p0[i]+2*e*(1-e)*b[i]+e*e*p1[i];ctx.save();ctx.globalAlpha=al;ctx.fillStyle='rgba(255,220,140,.35)';ctx.beginPath();ctx.arc(f(0),f(1),9,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(f(0),f(1),3.6,0,7);ctx.fill();ctx.fillStyle=o.col;ctx.beginPath();ctx.arc(f(0),f(1),2,0,7);ctx.fill();ctx.restore()}}
-function flameAt(x,h,y,s,T,k){for(let q=0;q<5;q++)sprite(x,h-q*.24*s,y,(.62-q*.07)*s*(1+.12*Math.sin(T*31+q*2)),q<2?[1,.95,.7]:[1,.55,.18],.95-q*.13,0,1);sprite(x,h-.2*s,y,3.4*s,[1,.62,.25],.5*k,0,1)}
+function flameAt(x,h,y,s,T,k,g=-99){for(let q=0;q<5;q++)sprite(x,h-q*.24*s,y,(.62-q*.07)*s*(1+.12*Math.sin(T*31+q*2)),q<2?[1,.95,.7]:[1,.55,.18],.95-q*.13,0,1);sprite(x,Math.max(h-.2*s,g+2.6*s),y,3.4*s,[1,.62,.25],.5*k,0,1)}
 function rockets(rdt,T,lod){ // from the ground up, on a pillar of smoke
   burns.length=0;const M=A.moon;for(const o of M.shots){if(o.st!=='up')continue;const k=Math.min(lod,1.25),x=o.i%W+1+.2*k,y=((o.i/W)|0)+1+.2*k,q=o.t/M.UP,h=60*Math.pow(q,2.4),g=gy(x,y)+.1*k;if(!nearBy(x,y,8))continue;const lean=h*.05,X=x+lean,s=k*(1+h*.012);
-    put(lists,'rocket',X,g+h,y,.4+q*2,s*1.2,s*1.32,s*1.2,0,col(o.col),1);flameAt(X,g+h-.1,y,s*1.1,T,1);if(burns.length<2)burns.push([X,Math.max(.8,Math.min(4,g+h)),y,3.2*clamp(1.4-h*.12,0,1)]);
+    put(lists,'rocket',X,g+h,y,.4+q*2,s*1.2,s*1.32,s*1.2,0,col(o.col),1);flameAt(X,g+h-.1,y,s*1.1,T,1,g);if(burns.length<2)burns.push([X,Math.max(.8,Math.min(4,g+h)),y,3.2*clamp(1.4-h*.12,0,1)]);
     const S0=k*2,fade=clamp(1.9-q*1.5,0,1);for(let j=0;j<34;j++){const v=j/34,H0=h*v*v;if(H0<.3&&j)continue;const w=(.7+1.1*(1-v)*Math.min(1,q*2.4)+.35*hash(j))*k,g0=.80+.12*hash(j+5);sprite(x+H0*.05+.22*Math.sin(j*2.1+T*.5)*k,g+H0+w*.3,y+.2*Math.cos(j*3.3)*k,w,[g0,g0,g0*.99],.8*fade,0,0)}
     for(let j=0;j<30;j++){const a=j/30*6.283*2+.3,R=(.4+Math.min(3.4,q*10)*(.45+.6*hash(j)))*k,w=(.9+Math.min(1.5,q*4.5)*(.7+.5*hash(j+9)))*k,g0=.78+.14*hash(j+3);sprite(x+Math.cos(a)*R,g+w*.36,y+Math.sin(a)*R,w,[g0,g0*.99,g0*.96],.62*clamp(1.5-q*1.9,0,1)*Math.min(1,q*9),0,0)}}}
 const siteOff=(s,p)=>[s.x+.5+p[0],s.y+.5+p[1]];
@@ -1198,11 +1229,12 @@ function base(s,rdt,T,lod,near){ // what stands in one base. Every rocket adds s
 function gatherMoon(rdt){
   for(const k in lists)lists[k].n=0;for(const k in ghosts)ghosts[k].n=0;for(const k in bodies)bodies[k].n=0;sprN=0;lineN=0;bubbles.length=0;glows.length=0;
   const M=A.moon,z=cam.z,T=A.time(),lod=clamp(9/z,1,1.7),big=clamp(10/(z*.64),1,2.2)*1.05,near=z>=8;sight(viewRadius()+3);
-  if(z>=9){const R=Math.min(22,viewRadius()+2)|0,X=Math.floor(cam.x),Y=Math.floor(cam.y);for(let b=-R;b<=R;b++)for(let a=-R;a<=R;a++){const y=Y+b,x=wx(X+a);if(y<2||y>H-3)continue;const q=hash(x*7+y*1313);if(q>.05)continue;const u=x+hash(y*31+x),v=y+hash(x*17+y*5);if(M.sites.some(s=>hyp(s.x+.5-u,s.y+.5-v)<6.4))continue;const k=.3+q*22*hash(x+y*9);add('boulder',u,v,q*300,k,0,ONE,-.05*k)}}
+  if(z>=9){const R=Math.min(22,viewRadius()+2)|0,X=Math.floor(cam.x),Y=Math.floor(cam.y);for(let b=-R;b<=R;b++)for(let a=-R;a<=R;a++){const y=Y+b,x=wx(X+a);if(y<2||y>H-3)continue;const q=hash(x*7+y*1313);if(q>.05)continue;const u=x+hash(y*31+x),v=y+hash(x*17+y*5);if(M.sites.some(s=>hyp(s.x+.5-u,s.y+.5-v)<6.4||s.n>=M.TOP&&hyp(s.x+.5+A.planet.SPOT[0]-u,s.y+.5+A.planet.SPOT[1]-v)<2.6))continue;const k=.3+q*22*hash(x+y*9);add('boulder',u,v,q*300,k,0,ONE,-.05*k)}}
   for(const s of M.sites){if(!nearBy(s.x,s.y,10))continue;if(z>2)base(s,rdt,T,lod,near);if(z<3.4)continue;
     for(const f of s.folk){if(f.in){mSeen.delete(f);continue}let m=mSeen.get(f);const x=s.x+.5+f.x,y=s.y+.5+f.y;if(!m||Math.hypot(m.x-x,m.y-y)>3)mSeen.set(f,m={x,y,yaw:f.x*3,ph:0,amp:0,id:hash(f.life*977+f.name.length)*50});
       const k=1-Math.exp(-rdt*8),dx=(x-m.x)*k,dy=(y-m.y)*k,d=Math.hypot(dx,dy),go=rdt>0?d/rdt:0;m.x+=dx;m.y+=dy;if(go>.1){turn(m,Math.atan2(dx,dy),rdt,8);m.ph+=Math.min(d*5,.5)}m.amp+=((go>.1?1:0)-m.amp)*Math.min(1,rdt*6);
       const c=col(f.shirt),e=big*(f.age<5?.6:f.age<14?.8:1),w=!f.in&&go<.05&&((T*.13+m.id)%1)<.12?6:0;putBody('astro',[m.x,gy(m.x,m.y)+Math.abs(Math.sin(m.ph*.5))*.26*m.amp*e,m.y,m.yaw,e,Math.sin(m.ph)*m.amp*.8,w,m.id,c[0],c[1],c[2],0,.95,.96,.97,0,1,1,1,0])}}
+  starMoon(T,lod);
   for(const o of M.shots){if(o.st!=='down')continue;const p=MSP[o.p]||MSP[0],s=M.sites.find(q=>q.key===o.key),j=(s?s.n:0)%M.LAND.length,[x,y]=siteOff(s||{x:p[0],y:p[1]},M.LAND[j]);if(!nearBy(x,y,10))continue;const q=clamp(o.t/M.DOWN,0,1),h=30*Math.pow(1-q,1.7),k=Math.min(1.15,lod),g=gy(x,y);
     put(lists,'lander',x,g+h,y,j*1.1,k,k,k,0,ONE,1);if(q<.97)flameAt(x,g+h+.02,y,.55*k,T,.7);if(h<4)for(let a=0;a<14;a++){const b=a/14*6.283,R=.5+((T*1.3+hash(a))%1)*2.6;sprite(x+Math.cos(b)*R,g+.12,y+Math.sin(b)*R,.5+R*.2,[.66,.65,.62],.5*(1-R/3.2)*(1-h/4),0,0)}glows.push([x,g+Math.min(3,h+.4),y,1.6*(1-q*.5)])}}
 function moonAir(){ // no air, so a black sky and hard light. One sunrise to the next takes a month, and the side with the bases always has some sun
@@ -1243,7 +1275,7 @@ function frame(rdt,na){
       if(cam.z>=8){p=use(P.bodyD);common(p);drawBodies(p,cam.z<26)}gl.bindFramebuffer(gl.FRAMEBUFFER,null)}}
   else if(!shTex)shadowTarget(16);
   gl.viewport(0,0,w,h);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-  gl.disable(gl.CULL_FACE);gl.depthMask(false);let p=use(P.sky);gl.uniform3fv(p.u.uA,E.top);gl.uniform3fv(p.u.uBt,E.bot);space(p.u);attrs(p,{aQ:[quad,2,5126,false,0,0,0]});gl.drawArrays(gl.TRIANGLES,0,6);if(!trip)orb();gl.depthMask(true);
+  gl.disable(gl.CULL_FACE);gl.depthMask(false);let p=use(P.sky);gl.uniform3fv(p.u.uA,E.top);gl.uniform3fv(p.u.uBt,E.bot);space(p.u);attrs(p,{aQ:[quad,2,5126,false,0,0,0]});gl.drawArrays(gl.TRIANGLES,0,6);if(!trip){orb();if(!hopping)farOrb(rdt)}gl.depthMask(true);
   gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);
   p=use(P.land);common(p);drawLand(p,seenC);
   p=use(P.prop);common(p);
@@ -1257,7 +1289,7 @@ function frame(rdt,na){
   gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(true);p=use(P.prop);common(p);drawLists(p,ghosts);gl.depthMask(false);
   gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.disable(gl.CULL_FACE);
   if(sprN){p=use(P.spr);common(p);gl.bindBuffer(gl.ARRAY_BUFFER,sprBuf);gl.bufferData(gl.ARRAY_BUFFER,spr.subarray(0,sprN*12),gl.DYNAMIC_DRAW);attrs(p,iset({aQ:[quad,2,5126,false,0,0,0]},sprBuf,0));inst(6,sprN)}
-  falling();if(trip)orb();gl.depthMask(true);gl.disable(gl.BLEND);
+  falling();if(trip)orb();else if(hopping)farOrb(rdt);gl.depthMask(true);gl.disable(gl.BLEND);
   overlay(rdt,na);
 }
 function space(u){ // the stars belong to the world, so they slide by as it is spun
@@ -1300,11 +1332,11 @@ function overlay(rdt,na){
     labelBox.push({x:X,y:Y,w,h:18,ruin:r});ctx.lineJoin='round';ctx.lineWidth=3.5;ctx.strokeStyle='rgba(20,32,26,.6)';ctx.strokeText(n,p[0],Y+13);ctx.fillStyle='rgba(228,232,214,.9)';ctx.fillText(n,p[0],Y+13)}
   if(S.showLands!==false&&z>=2.6&&!A.doom.boom)for(const r of A.borders.spots()){const x=r.spot%W+.5,y=((r.spot/W)|0)+.5,p=project(x,gy(x,y)+1.9*clamp(9/z,1,1.7),y);if(!p||p[0]<-20||p[0]>CWp+20||p[1]<-20||p[1]>CHp+20)continue;
     A.drawTieMark(p[0],p[1]-14,r.g&&r.g.k==='meet'?'':r.st,z<7?.85:1);labelBox.push({x:p[0]-15,y:p[1]-29,w:30,h:30,tie:r})}
-  orbLabel();
+  orbLabel();farLabel();
   if(S.flash>0){ctx.fillStyle=`rgba(255,255,240,${S.flash})`;ctx.fillRect(0,0,CWp,CHp);S.flash=Math.max(0,S.flash-rdt*2.2)}
 }
 function tap(sx,sy){ // what is under a finger: {person} or {town} or null
-  if(orbAt&&Math.hypot(sx-orbAt[0],sy-orbAt[1])<orbAt[2]+12)return{orb:true};if(moonOn)return tapMoon(sx,sy);
+  if(orbAt&&Math.hypot(sx-orbAt[0],sy-orbAt[1])<orbAt[2]+12)return{orb:true};if(farAt&&!moonOn&&Math.hypot(sx-farAt[0],sy-farAt[1])<farAt[2]+13)return{far:true};if(moonOn)return tapMoon(sx,sy);
   const onLabel=m=>labelBox.find(q=>sx>=q.x-m&&sx<=q.x+q.w+m&&sy>=q.y-m*1.6&&sy<=q.y+q.h+m);let lab=onLabel(0);if(lab)return lab.tie?{tie:lab.tie}:lab.ruin?{ruin:lab.ruin}:{town:lab.t};
   const pr=cam.z<6?Math.max(8,cam.z*3):Math.max(26,cam.z*.5),vr=Math.max(30,cam.z*.9);let best=null,bd=pr;
   for(const p of A.people){if(p.act==='sleep'&&p.inHouse)continue;const m=seen.get(p.id);if(!m)continue;const q=project(m.x,m.h+.35,m.y);if(!q)continue;let d=Math.hypot(q[0]-sx,q[1]-sy);if(p.trip&&m.cart)for(const e of[m.mule,m.cart]){if(!e)continue;const c=project(e.x,walkY(e.x,e.y)+.3,e.y);if(c)d=Math.min(d,Math.hypot(c[0]-sx,c[1]-sy))}if(d<bd&&!hidden(m.x,m.h+.5,m.y)){bd=d;best=p}}
@@ -1319,6 +1351,6 @@ canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true});
 function reset(){enabled.fill(0);div.fill(0);shTex=null;for(const s of[lists,ghosts,bodies])for(const n in s)s[n].b=null;mChunks=null;mTex=eTex=null;mFresh=eFresh=true}
 canvas.addEventListener('webglcontextrestored',()=>{if(getGL()){reset();build();lost=false}});
 try{build();aim(0)}catch(e){if(globalThis.console)console.warn('3D view unavailable',e);return null}
-return {travel,get moon(){return moonOn},get trip(){return !!trip},whole:()=>{CWp=A.CW;CHp=A.CH;return out()},frame,pick,pan,hold,heightAt,depthAt,project,tap,clampCam,setLevel,pace,Q,DEF_YAW,DEF_PITCH,MIN_PITCH,MAX_PITCH,all(){topoAll=true;C.first=true;seen.clear();routeT=0},aim,
+return {travel,hop(v){hopping=v;hop=0},look(L){if(L===SKIN)return;SKIN=L;PAL=L.pal;ePxT=-99},get moon(){return moonOn},get trip(){return !!trip},whole:()=>{CWp=A.CW;CHp=A.CH;return out()},frame,pick,pan,hold,heightAt,depthAt,project,tap,clampCam,setLevel,pace,Q,DEF_YAW,DEF_PITCH,MIN_PITCH,MAX_PITCH,all(){topoAll=true;C.first=true;seen.clear();routeT=0},aim,
   freeze(on){frozen=on?vh.slice():null},gy:(x,y)=>gyFrom(vh,x,y),floor:walkY,labels:labelBox,stats:()=>({calls,tris,level:Q.level,sprites:sprN}),setSize(w,h){CWp=w;CHp=h},get lost(){return lost},snapLight(){snowK=S.weather==='snow'?1:0;wxK=S.weather==='storm'?1:S.weather==='rain'?.65:snowK*.35}};
 };

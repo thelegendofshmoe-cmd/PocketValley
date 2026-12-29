@@ -82,7 +82,7 @@ function state(){ // where things stand, in a line or two
   else if(P.length)out.push(P[0].from+' is getting a rocket ready.');
   else if(!B.length){const T=G.towns.filter(t=>t.founded),k=id=>T.some(t=>G.has(t,id));out.push(k('rockets')?'A country knows how to build rockets. It still needs a lit city with a launch pad, and a factory and an airfield somewhere in the country.':k('planes')?'Nobody has been there yet. The countries that fly planes are working on it.':'Nobody has been there yet. A country needs electric light and planes before it can work out rockets.')}
   return out.join(' ')}
-function html(esc,here){const F=flying().some(o=>o.st==='up');return`<h4>The Moon</h4><p>${esc(state())}</p><div class="seg wrap">${here?`<button data-moon="${here==='moon'?'home':'go'}">${here==='moon'?'Back to Earth':'Go to the Moon'}</button>`:''}${F&&here!=='moon'?'<button data-moon="see">See the rocket</button>':''}</div>`}
+function html(esc,here,home='Earth'){const F=flying().some(o=>o.st==='up');return`<h4>The Moon</h4><p>${esc(state())}</p><div class="seg wrap">${here?`<button data-moon="${here==='moon'?'home':'go'}">${here==='moon'?'Back to '+esc(home):'Go to the Moon'}</button>`:''}${F&&here!=='moon'?'<button data-moon="see">See the rocket</button>':''}</div>`}
 const about=s=>({title:s.name,sub:'Landed on day '+(s.day+1)+' · '+(s.n===1?'1 rocket':s.n+' rockets')+' so far',folk:s.folk.map(f=>full(f)+', '+(f.age<1?'born here':Math.floor(f.age))),next:s.n<TOP?'The next rocket brings '+ADDS[s.n+1]+'.':''});
 const act=k=>{const o=flying().find(o=>o.st==='up');return k==='see'&&o?{i:o.i}:null};
 

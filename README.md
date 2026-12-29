@@ -16,6 +16,7 @@ Open `index.html` in a browser. It's a few files, kept in the same folder, with 
 - `sea.js`: ships and settlers sailing to other coasts
 - `ages.js`: the iron, steam and electric ages: who gets there, castles, factories, railways, power stations, cars and planes
 - `moon.js`: the Moon: rockets, who flies there, the bases and the life in them
+- `planet.js`: the second planet: starships, how each planet looks, and going from one to the other
 - `war.js`: wars between countries: allies, armies, battles, places changing hands and the damage left behind
 - `ruins.js`: what happens to a town once everyone is gone, and the settlers who move back in
 - `move.js`: moving a world to another device by copy and paste

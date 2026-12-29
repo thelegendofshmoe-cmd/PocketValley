@@ -183,6 +183,16 @@ float ice(vec2 p){float e=min(p.y,${fx(H,1)}-p.y);return 1.-smoothstep(4.5,8.,e+
 const HEAD='precision highp float;\n';
 const PACK=`vec4 pk(float d){vec4 e=fract(d*vec4(1.,255.,65025.,16581375.));e-=e.yzww*vec4(1./255.,1./255.,1./255.,0.);return e;}`;
 const DEPTHFS=HEAD+`varying float vD;${PACK}void main(){gl_FragColor=pk(clamp(vD,0.,.9999));}`;
+const SEDGE=1/Math.cosh(HH/RAD),MOONFS=COMMON+FLIGHT+ROT+`HEADER
+   float h2(vec2 p){p.x=mod(p.x,uWr);p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.);}
+   float vn(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1.,0.)),f.x),mix(h2(i+vec2(0.,1.)),h2(i+vec2(1.,1.)),f.x),f.y);}
+   void main(){GROUND;vec3 n=normalize(vN),f=normalize(cross(dFdx(vW),dFdy(vW)));if(f.y<0.)f=-f;n=normalize(mix(n,f,.35));
+     float a=vn(vW.xz),b=uFine>0.?vn(vW.xz*4.):.5;c*=(.90+.12*a+.10*b*uFine+.04*(1.-uFine));
+     if(uFine>0.){float e=.25;n=normalize(n+vec3(b-vn(vW.xz*4.+vec2(e,0.)),0.,b-vn(vW.xz*4.+vec2(0.,e)))*.55*uFine);}
+     // small craters all over, too small for the ground itself to have
+     if(uFine>0.){float s=4.;for(int k=0;k<2;k++){vec2 q=vW.xz/s,i=floor(q),d=fract(q)-.5;float r=h2(i+17.*s),R=(.10+.22*h2(i+5.))*step(.45,r);d-=(vec2(h2(i+31.),h2(i+47.))-.5)*(1.-2.2*R)*.8;float l=length(d);
+       if(R>0.&&l<R*1.4){float e=l/R,z=e<1.?e*e:-(1.4-e)*2.;n=normalize(n-vec3(d.x,0.,d.y)/max(l,.001)*z*.62*uFine);c*=1.-.10*(1.-smoothstep(.6,1.,e))*uFine;}s=1.25;}}
+     c*=1.+.5*(1.-n.y);gl_FragColor=vec4(light(c,TURN,vS,vL),1.);}`;
 const SRC={
  land:[COMMON+BEND+VLIGHT+`attribute vec3 aP;attribute vec3 aN;varying vec3 vW,vP,vN,vS,vL,vU;
   void main(){vW=aP;vP=bend(aP);vN=aN;vU=bU;vec3 n=rot(aN,bU);vS=(uSM*vec4(vP+n*.03,1.)).xyz;vL=plights(vP,n);gl_Position=uVP*vec4(vP,1.);}`,
@@ -248,19 +258,16 @@ const SRC={
   `uniform vec4 uCol;uniform float uRound;varying float vA;varying vec2 vQ;void main(){float a=uCol.a*vA;if(uRound>.5)a*=smoothstep(1.,.35,length(vQ));gl_FragColor=vec4(uCol.rgb,1.)*a;}`],
  line:[BEND+`uniform mat4 uVP;attribute vec3 aP;attribute vec4 aC;attribute float aD;varying vec4 vC;varying float vD;void main(){vC=aC;vD=aD;gl_Position=uVP*vec4(bend(aP),1.);}`,
   `uniform float uT;varying vec4 vC;varying float vD;void main(){if(vD>=0.&&fract(vD*1.7-uT*1.1)>.56)discard;gl_FragColor=vec4(vC.rgb*vC.a,vC.a);}`],
- moon:[null,COMMON+FLIGHT+ROT+`uniform sampler2D uMap;varying vec3 vW,vP,vN,vS,vL,vU;
-   float h2(vec2 p){p.x=mod(p.x,uWr);p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.);}
-   float vn(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1.,0.)),f.x),mix(h2(i+vec2(0.,1.)),h2(i+vec2(1.,1.)),f.x),f.y);}
-   void main(){vec3 c=texture2D(uMap,vec2(vW.x/${W}.,vW.z/${H}.)).rgb;vec3 n=normalize(vN),f=normalize(cross(dFdx(vW),dFdy(vW)));if(f.y<0.)f=-f;n=normalize(mix(n,f,.35));
-     float a=vn(vW.xz),b=uFine>0.?vn(vW.xz*4.):.5;c*=(.90+.12*a+.10*b*uFine+.04*(1.-uFine));
-     if(uFine>0.){float e=.25;n=normalize(n+vec3(b-vn(vW.xz*4.+vec2(e,0.)),0.,b-vn(vW.xz*4.+vec2(0.,e)))*.55*uFine);}
-     // small craters all over, too small for the ground itself to have
-     if(uFine>0.){float s=4.;for(int k=0;k<2;k++){vec2 q=vW.xz/s,i=floor(q),d=fract(q)-.5;float r=h2(i+17.*s),R=(.10+.22*h2(i+5.))*step(.45,r);d-=(vec2(h2(i+31.),h2(i+47.))-.5)*(1.-2.2*R)*.8;float l=length(d);
-       if(R>0.&&l<R*1.4){float e=l/R,z=e<1.?e*e:-(1.4-e)*2.;n=normalize(n-vec3(d.x,0.,d.y)/max(l,.001)*z*.62*uFine);c*=1.-.10*(1.-smoothstep(.6,1.,e))*uFine;}s=1.25;}}
-     c*=1.+.5*(1.-n.y);gl_FragColor=vec4(light(c,rot(n,normalize(vU)),vS,vL),1.);}`.replace(/uWr/g,'640.')],
+ moon:[null,MOONFS.replace('HEADER','uniform sampler2D uMap;varying vec3 vW,vP,vN,vS,vL,vU;').replace('GROUND',`vec3 c=texture2D(uMap,vec2(vW.x/${W}.,vW.z/${H}.)).rgb`).replace('TURN','rot(n,normalize(vU))').replace(/uWr/g,'640.')],
+ // the ground at the Moon's poles, where the map ends. It is laid out flat around the pole itself: across, up, across
+ cap:[COMMON+ROT+VLIGHT+`uniform mat3 uM;uniform vec4 uF;attribute vec3 aP;attribute vec4 aN,aC;varying vec3 vW,vP,vN,vS,vL,vU,vC;
+   void main(){float d=length(aP.xz),a=d/${fx(RAD)};vU=vec3(aP.xz*(sin(a)/max(d,.0001)),cos(a)).xzy;vW=vec3(aP.x,aP.y,aP.z)/${fx(SEDGE)};vC=aC.rgb;vN=aN.xyz;
+     vP=uM*(vU*(${fx(RAD)}+aP.y))/uF.z-vec3(0.,${fx(RAD)}/uF.z,0.);vec3 n=uM*rot(aN.xyz,vU);vS=(uSM*vec4(vP+n*.03,1.)).xyz;vL=plights(vP,n);gl_Position=uVP*vec4(vP,1.);}`,
+  MOONFS.replace('HEADER','uniform mat3 uM;varying vec3 vW,vP,vN,vS,vL,vU,vC;').replace('GROUND','vec3 c=vC').replace('TURN','uM*rot(n,normalize(vU))').replace(/uWr/g,'4096.')],
+ capD:[`uniform mat4 uSM;uniform mat3 uM;uniform vec4 uF;attribute vec3 aP;varying float vD;void main(){float d=length(aP.xz),a=d/${fx(RAD)};vec3 p=uM*(vec3(aP.xz*(sin(a)/max(d,.0001)),cos(a)).xzy*(${fx(RAD)}+aP.y))/uF.z;p.y-=${fx(RAD)}/uF.z;gl_Position=uSM*vec4(p,1.);vD=gl_Position.z*.5+.5;}`,null],
  // a ball hanging in the sky: the Moon seen from here, or the Earth seen from there
  orb:[`uniform vec4 uO;attribute vec2 aQ;varying vec2 vQ;void main(){vQ=aQ*1.5;gl_Position=vec4(uO.xy+aQ*uO.zw*1.5,0.,1.);}`,`uniform sampler2D uMap;uniform vec4 uTurn;uniform vec3 uL;uniform float uPx,uA,uAir;varying vec2 vQ;
-   vec4 at(vec3 n){vec3 m=vec3(n.x,n.y*uTurn.y-n.z*uTurn.z,n.z*uTurn.y+n.y*uTurn.z);float s=clamp(m.y,-.9995,.9995);return texture2D(uMap,vec2(uTurn.x+atan(m.x,m.z)/6.2831853,.5-.5*log((1.+s)/(1.-s))*${fx(1/(2*Math.PI)*W/H)}));}
+   vec4 at(vec3 n){vec3 m=vec3(n.x,n.y*uTurn.y-n.z*uTurn.z,n.z*uTurn.y+n.y*uTurn.z);float s=clamp(m.y,-.9995,.9995);return texture2D(uMap,vec2(uTurn.x+atan(m.x,m.z)/6.2831853,uAir<.5?.5-asin(s)/3.14159265:.5-.5*log((1.+s)/(1.-s))*${fx(1/(2*Math.PI)*W/H)}));}
    void main(){float r=length(vQ),e=1./uPx,k=1.-smoothstep(1.-e,1.+e,r);vec3 n=vec3(vQ,sqrt(max(0.,1.-r*r)));if(r>1.)n=vec3(vQ/r,0.);vec4 t=at(n);float d=dot(n,uL);
      if(uAir<.5)d+=(at(normalize(n-uL*.03)).a-t.a)*2.6*max(0.,n.z);float lit=smoothstep(-.06,.5,d);
      vec3 c=t.rgb*(vec3(.075,.08,.10)+vec3(1.12,1.08,1.)*lit);
@@ -306,7 +313,7 @@ function program(name){
   const s=SRC[name],mk=(type,src)=>{const o=gl.createShader(type);gl.shaderSource(o,src);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS)&&!gl.isContextLost())throw new Error(name+': '+gl.getShaderInfoLog(o));return o};
   const p=gl.createProgram();
   gl.attachShader(p,mk(gl.VERTEX_SHADER,HEAD+s[0]));
-  gl.attachShader(p,mk(gl.FRAGMENT_SHADER,s[1]?(name==='land'||name==='moon'?'#extension GL_OES_standard_derivatives : enable\n':'')+HEAD+s[1]:DEPTHFS));
+  gl.attachShader(p,mk(gl.FRAGMENT_SHADER,s[1]?(name==='land'||name==='moon'||name==='cap'?'#extension GL_OES_standard_derivatives : enable\n':'')+HEAD+s[1]:DEPTHFS));
   gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS)&&!gl.isContextLost())throw new Error(name+' link: '+gl.getProgramInfoLog(p));
   const u={},a={};let n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);
   for(let k=0;k<n;k++){const q=gl.getActiveUniform(p,k).name.replace('[0]','');u[q]=gl.getUniformLocation(p,q)}
@@ -668,11 +675,11 @@ function buildWater(c){
     o=0;for(let y=c.y0;y<=c.y0+CY;y+=2)for(let x=c.x0;x<=c.x0+CX;x+=2){const s=waterShare(2*x,2*y);waterArr[o++]=x;waterArr[o++]=WL;waterArr[o++]=y;waterArr[o++]=s===1?1:.32+.4*s}
     gl.bindBuffer(gl.ARRAY_BUFFER,c.wide);gl.bufferData(gl.ARRAY_BUFFER,waterArr.subarray(0,o),gl.DYNAMIC_DRAW)}
 }
-function buildSkirt(skirt,moon){ // the ice over both poles, from the last row of the map to the pole itself. On the Moon it is dust
+function buildSkirt(skirt){ // the ice over both poles, from the last row of the map to the pole itself
   const s=shape(),n=144,rows=[.8,1.8,3,4.4,6,8,10.2,12.6,15.2,18,21,24,27,29.6,31.4].map(d=>Math.atanh(Math.sin(Math.atan(Math.sinh(HH/RAD))+d/57.3)));
-  for(const d of[-1,1]){const P=(k,j)=>{const x=k*W/n;if(j<-1)return[x,-1.3,HH+d*HH];if(j<0)return[x,moon?MB:RIM,HH+d*HH];
-      const u=rows[j],c=Math.cosh(u),l=k/n*6.2832,X=Math.cos(l)/c,Y=Math.sin(l)/c,q=noi(X*34+90,Y*34+90+d*40),o=noi(X*90+20,Y*90+70);if(moon)return[x,(MB/1.9+Math.min(1,.2+j*.2)*(q-.5)*1.5)*c,HH+d*u*RAD];return[x,(j===rows.length-1?1.7:Math.min(1,.25+j*.3)*(.35+1.9*q*q+.5*o)+j*.06)*c,HH+d*u*RAD]},T=(a,b,c,q)=>d>0?s.tri(a,b,c,q):s.tri(a,c,b,q);
-    for(let j=-2;j<rows.length-1;j++)for(let k=0;k<n;k++){const v=.025*hash(k*3+j*77),q=moon?[.76+v,.75+v,.735+v]:[.87+v,.92+v,.98],a=P(k,j),b=P(k+1,j),c=P(k,j+1),e=P(k+1,j+1);if(k+j&1){T(a,c,e,q);T(a,e,b,q)}else{T(a,c,b,q);T(b,c,e,q)}}}
+  for(const d of[-1,1]){const P=(k,j)=>{const x=k*W/n;if(j<-1)return[x,-1.3,HH+d*HH];if(j<0)return[x,RIM,HH+d*HH];
+      const u=rows[j],c=Math.cosh(u),l=k/n*6.2832,X=Math.cos(l)/c,Y=Math.sin(l)/c,q=noi(X*34+90,Y*34+90+d*40),o=noi(X*90+20,Y*90+70);return[x,(j===rows.length-1?1.7:Math.min(1,.25+j*.3)*(.35+1.9*q*q+.5*o)+j*.06)*c,HH+d*u*RAD]},T=(a,b,c,q)=>d>0?s.tri(a,b,c,q):s.tri(a,c,b,q);
+    for(let j=-2;j<rows.length-1;j++)for(let k=0;k<n;k++){const v=.025*hash(k*3+j*77),q=[.87+v,.92+v,.98],a=P(k,j),b=P(k+1,j),c=P(k,j+1),e=P(k+1,j+1);if(k+j&1){T(a,c,e,q);T(a,e,b,q)}else{T(a,c,b,q);T(b,c,e,q)}}}
   const v=s.v,ab=new ArrayBuffer(v.length*20),f=new Float32Array(ab),b=new Uint8Array(ab),sb=new Int8Array(ab);
   v.forEach((q,i)=>{f[i*5]=q[0];f[i*5+1]=q[1];f[i*5+2]=q[2];for(let k=0;k<3;k++){sb[i*20+12+k]=Math.round(q[3+k]*127);b[i*20+16+k]=Math.round(q[6+k]*255)}});
   gl.bindBuffer(gl.ARRAY_BUFFER,skirt.b);gl.bufferData(gl.ARRAY_BUFFER,ab,gl.DYNAMIC_DRAW);skirt.n=v.length;
@@ -1121,32 +1128,58 @@ function sunView(){
 // ---------- the Moon ----------
 // It hangs in the sky beside the globe, and from up there the Earth hangs beside the Moon. The Moon is a ball of the same size, with its own ground.
 const MB=1.3,MSP=globalThis.PVMoonSpots||[],OW=512,OH=256; // the height of its plains, and the size of the two pictures
-let moonOn=false,mh=null,trip=null,orbAt=null,mTex=null,eTex=null,mPx=null,ePx=null,mFresh=true,eFresh=true,ePxT=-99,cloudy=null,mChunks=null,mSkirt=null,earthX=W/2,burns=[],mSeen=new WeakMap();
+let moonOn=false,mh=null,trip=null,orbAt=null,mTex=null,eTex=null,mPx=null,ePx=null,mFresh=true,eFresh=true,ePxT=-99,cloudy=null,mChunks=null,mCaps=null,bPx=null,bTex=null,capIdx=null,earthX=W/2,burns=[],mSeen=new WeakMap();
 const smo=(x,y)=>{const a=Math.floor(x),b=Math.floor(y),u=x-a,v=y-b;return(noi(a,b)*(1-u)+noi(a+1,b)*u)*(1-v)+(noi(a,b+1)*(1-u)+noi(a+1,b+1)*u)*v};
 const ballN=(X,Y,Z,k)=>(smo(X*k+391,Y*k+317)+smo(Y*k+343,Z*k+371)+smo(Z*k+305,X*k+433))/3; // cloudy noise that has no seam anywhere on a ball
 // slow work is done a little every frame
 const jobs=[];function busy(ms){if(!jobs.length)return;const t=performance.now();while(jobs.length&&performance.now()-t<ms)if(jobs[0].next().done)jobs.shift()}
 const row=(y,n)=>{const u=((y+.5)/n*H-HH)/RAD,s=1/Math.cosh(u);return[s,Math.tanh(u)]};
+// the poles past the edge of the map: how far the edge is from the pole, and the sheet of ground that covers it
+const TEDGE=Math.tanh(HH/RAD),RIMD=Math.acos(TEDGE)*RAD,CS=.46,CM=Math.ceil(RIMD/CS)+4,CN=CM*2+1;
+const pit=(d,dep,rim,r)=>{if(d>=1.75)return 0;let v=d<1?-dep+(dep+rim)*sstep(.55,1,d):rim*(1-(d-1)/.75)*(1-(d-1)/.75);if(r>13&&d<.2)v+=dep*.55*(1-d/.2);return v};
 function* makeMoon(){
   const F=new Float32Array(VW*VH);let s=4242;const R=()=>{s=(s*1103515245+12345)&0x7fffffff;return s/0x7fffffff};
   for(let y=0;y<=H;y+=2){const u=(y-HH)/RAD,c=1/Math.cosh(u),Z=Math.tanh(u);for(let x=0;x<=W;x+=2){const l=x/RAD;F[y*2*VW+x*2]=MB+(ballN(Math.cos(l)*c,Math.sin(l)*c,Z,22)-.5)*2.2+(ballN(Math.cos(l)*c,Math.sin(l)*c,Z,70)-.5)*.7}if(!(y&7))yield}
   for(let b=0;b<VH;b+=4){for(let a=0;a<VW-1;a++)if(a&3){const k=b*VW+(a&~3),t=(a&3)/4;F[b*VW+a]=F[k]*(1-t)+F[k+4]*t}if(!(b&31))yield}
   for(let b=0;b<VH;b++)if(b&3){const k=(b&~3)*VW,t=(b&3)/4;for(let a=0;a<VW;a++)F[b*VW+a]=F[k+a]*(1-t)+F[k+4*VW+a]*t;if(!(b&31))yield}
   // craters, the big old ones first and the small new ones on top of them
-  const young=[];
+  const young=[],pits=[],caps=[[],[]];
   for(const[n,r0,r1]of[[26,9,21],[110,4.5,9],[330,2.4,4.6],[900,1.1,2.4]])for(let k=0;k<n;k++){const t=(R()*2-1)*.85,y=HH+Math.atanh(t)*RAD,x=R()*W,r=(r0+(r1-r0)*R()*R())*Math.cosh((y-HH)/RAD),old=r0>5?R():R()*.6;
-    if(MSP.some(p=>Math.hypot(wd(p[0]-x),p[1]-y)<r*1.25+5.5))continue;if(r0>4&&old<.16)young.push([x,y,r]);const dep=Math.min(1.5,.17*r+.06)*(1-old*.55),rim=dep*.42,q=r*1.75;
+    if(MSP.some(p=>Math.hypot(wd(p[0]-x),p[1]-y)<r*1.25+5.5))continue;if(r0>4&&old<.16)young.push([x,y,r]);const dep=Math.min(1.5,.17*r+.06)*(1-old*.55),rim=dep*.42,q=r*1.75;if(y-q<0||y+q>H)pits.push([x,y,r,dep,rim]);
     for(let b=Math.max(0,Math.ceil((y-q)*2));b<=Math.min(VH-1,(y+q)*2);b++)for(let a=Math.ceil((x-q)*2);a<=(x+q)*2;a++){const d=Math.hypot(a/2-x,b/2-y)/r;if(d>1.75)continue;const i=b*VW+((a%(2*W)+2*W)%(2*W));
       let v=d<1?-dep+(dep+rim)*sstep(.55,1,d):rim*(1-(d-1)/.75)*(1-(d-1)/.75);if(r>13&&d<.2)v+=dep*.55*(1-d/.2);F[i]+=v}
     if(!(k&(r0>4?0:15)))yield}
-  for(let b=0;b<VH;b++){const e=sstep(0,14,Math.min(b,VH-1-b));for(let a=0;a<VW;a++){const i=b*VW+a;F[i]=Math.max(.08,mix(MB,F[i],e))}F[b*VW+VW-1]=F[b*VW];if(!(b&63))yield}
+  // the poles have craters of their own, just as many for their size. The ones by the edge reach over it
+  for(const d of[0,1])for(const[n,r0,r1]of[[3,8,17],[10,4.5,9],[30,2.4,4.6],[84,1.2,2.4]])for(let k=0;k<n;k++){const old=r0>5?R():R()*.6,r=r0+(r1-r0)*R()*R(),D=RAD*Math.acos(1-R()*(1-TEDGE)),l=R()*6.2832,m=r/SEDGE,dep=Math.min(1.5,.17*m+.06)*(1-old*.55),z=Math.cos(D/RAD)*(d?1:-1),c=Math.sin(D/RAD),q=[Math.cos(l)*c*RAD,Math.sin(l)*c*RAD,z*RAD,r,dep,dep*.42];caps[d].push(q);
+    if(D+r*1.75<RIMD)continue;const n0=Math.ceil((RAD*(Math.acos(TEDGE)+1.75*r/RAD)-RIMD)/SEDGE*2)+3;
+    for(let e=0;e<n0;e++){const b=d?VH-1-e:e,u=(b/2-HH)/RAD,c=1/Math.cosh(u)*RAD,Z=Math.tanh(u)*RAD;for(let a=0;a<VW-1;a++){const l=a/2/RAD,h=pit(Math.hypot(Math.cos(l)*c-q[0],Math.sin(l)*c-q[1],Z-q[2])/r,q[4],q[5],r);if(h)F[b*VW+a]+=h}if(!(e&7))yield}}
+  for(let b=0;b<VH;b++){for(let a=0;a<VW;a++){const i=b*VW+a;F[i]=Math.max(.08,F[i])}F[b*VW+VW-1]=F[b*VW];if(!(b&63))yield}
   for(const p of MSP)for(let b=(p[1]-10)*2;b<=(p[1]+10)*2;b++)for(let a=(p[0]-10)*2;a<=(p[0]+10)*2;a++){const i=b*VW+a;F[i]=mix(MB,F[i],sstep(6,9.5,Math.hypot(a/2-p[0],b/2-p[1])))}
   // its colours: pale highlands, dark old seas of lava, and bright dust thrown out by the youngest craters. The last number is the height
-  const px=new Uint8Array(OW*OH*4),Y9=young.slice(0,11);
-  for(let y=0;y<OH;y++){const[c,Z]=row(y,OH);for(let x=0;x<OW;x++){const l=(x+.5)/OW*6.2831853,X=Math.cos(l)*c,Y=Math.sin(l)*c,m=sstep(.49,.565,ballN(X,Y,Z,19)),n=ballN(X,Y,Z,120)-.5;let g=mix(174,104,m)*(1+n*.5),w=0;
-      const tx=(x+.5)/OW*W,ty=(y+.5)/OH*H;for(const q of Y9){const dx=wd(tx-q[0]),dy=ty-q[1],d=Math.hypot(dx,dy)/q[2];if(d>7)continue;const a=Math.atan2(dy,dx);w=Math.max(w,d<1.15?.75:Math.pow(Math.abs(Math.sin(a*3.5+q[0])*Math.sin(a*5+q[1])),3)*(1-d/7)*.9)}
-      g=mix(g,226,clamp(w,0,1)*.8);const o=(y*OW+x)*4,h=F[Math.min(VH-1,y*2+1)*VW+Math.min(VW-1,Math.round((x+.5)/OW*2*W))];px[o]=g;px[o+1]=g*.985;px[o+2]=g*(.955+.05*m);px[o+3]=clamp(h/3.2,0,1)*255}if(!(y&3))yield}
-  mh=F;mPx=px;mFresh=true}
+  const px=new Uint8Array(OW*OH*4),Y9=young.slice(0,11),hue=[0,0,0];
+  const dust=(X,Y,Z,tx,ty)=>{const m=sstep(.49,.565,ballN(X,Y,Z,19)),n=ballN(X,Y,Z,120)-.5;let g=mix(174,104,m)*(1+n*.5),w=0;
+      for(const q of Y9){const dx=wd(tx-q[0]),dy=ty-q[1],s=dx*dx+dy*dy;if(s>49*q[2]*q[2])continue;const d=Math.sqrt(s)/q[2],a=Math.atan2(dy,dx);w=Math.max(w,d<1.15?.75:Math.pow(Math.abs(Math.sin(a*3.5+q[0])*Math.sin(a*5+q[1])),3)*(1-d/7)*.9)}
+      g=mix(g,226,clamp(w,0,1)*.8);hue[0]=g;hue[1]=g*.985;hue[2]=g*(.955+.05*m)};
+  for(let y=0;y<OH;y++){const[c,Z]=row(y,OH);for(let x=0;x<OW;x++){const l=(x+.5)/OW*6.2831853;dust(Math.cos(l)*c,Math.sin(l)*c,Z,(x+.5)/OW*W,(y+.5)/OH*H);
+      const o=(y*OW+x)*4,h=F[Math.min(VH-1,y*2+1)*VW+Math.min(VW-1,Math.round((x+.5)/OW*2*W))];px[o]=hue[0];px[o+1]=hue[1];px[o+2]=hue[2];px[o+3]=clamp(h/3.2,0,1)*255}if(!(y&3))yield}
+  mh=F;mPx=px;mFresh=true;
+  // now the ground at the poles, a square sheet over each one that runs a little way under the edge of the map
+  const G=[],big=RIMD+CS*3,NN=CN*CN,far=new Float32Array(NN),lon=new Float32Array(NN),sn=new Float32Array(NN),cs=new Float32Array(NN),lat=new Float32Array(NN); // for each spot: how far from the pole, which way, and where that is on the ball
+  for(let b=0;b<CN;b++){const q=(b-CM)*CS;for(let a=0;a<CN;a++){const p=(a-CM)*CS,D=Math.sqrt(p*p+q*q),i=b*CN+a;far[i]=D;if(D>big)continue;lon[i]=Math.atan2(q,p)*RAD;sn[i]=D?Math.sin(D/RAD)/D:1/RAD;cs[i]=Math.cos(D/RAD);lat[i]=D<.01?999:Math.atanh(cs[i])*RAD}if(!(b&15))yield}
+  for(const d of[0,1]){const e=d?1:-1,h=new Float32Array(NN).fill(MB),v=new ArrayBuffer(NN*20),vf=new Float32Array(v),vb=new Uint8Array(v),vs=new Int8Array(v),near=pits.filter(q=>d?q[1]+q[2]*1.75>H:q[1]-q[2]*1.75<0);yield;
+    for(let b=0;b<CN;b++){for(let a=0;a<CN;a++){const i=b*CN+a;if(far[i]>big)continue;const X=(a-CM)*CS*sn[i],Y=(b-CM)*CS*sn[i],Z=cs[i]*e;h[i]+=(ballN(X,Y,Z,22)-.5)*2.2+(ballN(X,Y,Z,70)-.5)*.7}if(!(b&3))yield}
+    for(const q of near){const r=q[2]*1.75,r2=r*r;for(let b=0;b<CN;b++){for(let a=0;a<CN;a++){const i=b*CN+a;if(far[i]>big)continue;const dy=HH+e*lat[i]-q[1];if(dy>r||dy<-r)continue;const dx=wd(lon[i]-q[0]),k=dx*dx+dy*dy;if(k<r2)h[i]+=pit(Math.sqrt(k)/q[2],q[3],q[4],q[2])}if((b&63)===63)yield}}
+    for(const q of caps[d]){const D=Math.acos(clamp(q[2]/RAD*e,-1,1))*RAD,s=D/(Math.sqrt(q[0]*q[0]+q[1]*q[1])||1),x=q[0]*s,y=q[1]*s,w=q[3]*2.1;for(let b=Math.max(0,Math.ceil((y-w)/CS+CM));b<=Math.min(CN-1,(y+w)/CS+CM);b++)for(let a=Math.max(0,Math.ceil((x-w)/CS+CM));a<=Math.min(CN-1,(x+w)/CS+CM);a++){
+        const i=b*CN+a;if(far[i]>big)continue;const k=sn[i]*RAD,X=(a-CM)*CS*k-q[0],Y=(b-CM)*CS*k-q[1],Z=cs[i]*RAD*e-q[2];h[i]+=pit(Math.sqrt(X*X+Y*Y+Z*Z)/q[3],q[4],q[5],q[3])}if(q[3]>4)yield}
+    for(let i=0;i<NN;i++)if(h[i]<.08)h[i]=.08;yield;
+    for(let b=1;b<CN-1;b++){for(let a=1;a<CN-1;a++){const i=b*CN+a,D=far[i];if(D>big)continue;const p=(a-CM)*CS,q=(b-CM)*CS,nx=(h[i-1]-h[i+1])*SEDGE,nz=(h[i-CN]-h[i+CN])*SEDGE,l=127/Math.sqrt(nx*nx+4*CS*CS+nz*nz),o=i*20;
+        vf[i*5]=p;vf[i*5+1]=h[i]*SEDGE-(D>RIMD?.03+(D-RIMD)*.12:0);vf[i*5+2]=q;vs[o+12]=nx*l;vs[o+13]=2*CS*l;vs[o+14]=nz*l;dust(p*sn[i],q*sn[i],cs[i]*e,(lon[i]+W)%W,HH+e*lat[i]);vb[o+16]=hue[0];vb[o+17]=hue[1];vb[o+18]=hue[2];vb[o+19]=clamp(h[i]/3.2,0,1)*255}if(b&1)yield}
+    G.push({v,vb,d:e,b:null})}
+  // and the picture of the whole ball, as it hangs in the sky
+  const bp=new Uint8Array(OW*OH*4);
+  for(let y=0;y<OH;y++){const A=(y+.5)/OH*Math.PI,D=Math.min(A,Math.PI-A)*RAD,g=G[y*2<OH?0:1].vb,ty=Math.round((HH+Math.atanh(-Math.cos(A))*RAD)/H*OH-.5);for(let x=0;x<OW;x++){const o=(y*OW+x)*4;let s=px,k;
+      if(D<RIMD){const l=(x+.5)/OW*6.2831853;s=g;k=(Math.round(Math.sin(l)*D/CS+CM)*CN+Math.round(Math.cos(l)*D/CS+CM))*20+16}else k=(clamp(ty,0,OH-1)*OW+x)*4;bp[o]=s[k];bp[o+1]=s[k+1];bp[o+2]=s[k+2];bp[o+3]=s[k+3]}if(!(y&15))yield}
+  mCaps=G;bPx=bp;mFresh=true}
 const deepOf=L=>L===LOOKS[0]?[26,78,132]:L.sea[1].map((v,q)=>255*(v*.75+L.sea[0][q]*.12));
 function* makeEarth(){const DEEP=deepOf(SKIN);  // how the Earth looks from out there: today's land and sea, clouds, and the lights of its cities
   const px=new Uint8Array(OW*OH*4);if(!cloudy){const c=new Uint8Array(OW*OH);for(let y=0;y<OH;y++){const[q,Z]=row(y,OH);for(let x=0;x<OW;x++){const l=(x+.5)/OW*6.2831853,X=Math.cos(l)*q,Y=Math.sin(l)*q;c[y*OW+x]=sstep(.51,.60,ballN(X,Y,Z*1.7,30)*.75+ballN(X,Y,Z,90)*.25)*210}if(!(y&3))yield}cloudy=c}
@@ -1155,25 +1188,35 @@ function* makeEarth(){const DEEP=deepOf(SKIN);  // how the Earth looks from out 
   ePx=px;eFresh=true}
 function afar(rdt){ // keeps both pictures ready, and moves a trip along
   if(!mh&&!jobs.length&&frameNo>40)jobs.push(makeMoon());if((moonOn||trip)&&!jobs.length&&A.time()-ePxT>12){ePxT=A.time();jobs.push(makeEarth())}
-  busy(trip||moonOn?9:3);
-  if(!mTex){const mk=(q)=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);groundPar();gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);picture(t,1,1,new Uint8Array(q));return t};mTex=mk([150,148,144,100]);eTex=mk([40,92,140,255])}
-  if(mFresh&&mPx){picture(mTex,OW,OH,mPx);mFresh=false}if(eFresh&&ePx){picture(eTex,OW,OH,ePx);eFresh=false}
+  busy(moonOn&&!mCaps?16:trip||moonOn?9:3);
+  if(!mTex){const mk=(q)=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);groundPar();gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);picture(t,1,1,new Uint8Array(q));return t};mTex=mk([150,148,144,100]);bTex=mk([150,148,144,100]);eTex=mk([40,92,140,255])}
+  if(mFresh&&mPx){picture(mTex,OW,OH,mPx);if(bPx)picture(bTex,OW,OH,bPx);mFresh=false}if(eFresh&&ePx){picture(eTex,OW,OH,ePx);eFresh=false}
   if(mh&&trip&&trip.on&&!moonOn)moonLand(4);
   if(!trip)return;if(!trip.done){trip.q=Math.min(1,trip.q+rdt/1.05);if(trip.q>=1){trip.done=true;trip.fade=1;if(trip.on!==moonOn){while(!mh&&jobs.length)busy(50);moonOn=trip.on;FL=moonOn?mh:vh;C.first=true;frozen=null;if(moonOn)moonLand(40);else freeMoon()}const f=trip.swap;if(f)f()}}
   else{trip.fade-=rdt/.45;if(trip.fade<=0)trip=null}}
 // fly to the Moon or back. swap runs at the moment the other world fills the view. With now set, there is no flight
 function travel(on,swap,now){earthX=on?cam.x:earthX;if(on===moonOn&&!now){if(swap)swap();return}if(!mh&&!jobs.length)jobs.push(makeMoon());trip={on,swap,q:now?1:0,done:false,fade:0};if(now){afar(0);trip=null}}
 function moonLand(n){ // the ground of the Moon, piece by piece, the nearest first
-  if(!mChunks){mChunks=[];for(let cy=0;cy<NCY;cy++)for(let cx=0;cx<NCX;cx++)mChunks.push({cx,cy,x0:cx*CX,y0:cy*CY,x1:(cx+1)*CX,y1:(cy+1)*CY,land:null,hi:3});mSkirt={b:gl.createBuffer(),n:0};buildSkirt(mSkirt,true)}
+  if(!mChunks){mChunks=[];for(let cy=0;cy<NCY;cy++)for(let cx=0;cx<NCX;cx++)mChunks.push({cx,cy,x0:cx*CX,y0:cy*CY,x1:(cx+1)*CX,y1:(cy+1)*CY,land:null,hi:3})}
   const mx=moonOn?cam.x:320,my=moonOn?cam.y:HH,L=mChunks.filter(c=>!c.land);if(!L.length)return;const D=c=>hyp(c.x0+CX/2-mx,c.y0+CY/2-my);L.sort((a,b)=>D(a)-D(b));for(const c of L.slice(0,n)){c.land=gl.createBuffer();buildLand(c,mh)}}
-function freeMoon(){if(!mChunks)return;for(const c of mChunks)if(c.land)gl.deleteBuffer(c.land);gl.deleteBuffer(mSkirt.b);mChunks=null}
+function freeMoon(){if(!mChunks)return;for(const c of mChunks)if(c.land)gl.deleteBuffer(c.land);for(const c of mCaps||[])if(c.b){gl.deleteBuffer(c.b);c.b=null}mChunks=null}
+// the ground at the poles, when it is in view
+let capN=0,capN2=0;
+function capIndex(){const mk=s=>{const id=[],r=RIMD+CS*2.9*s,D=(a,b)=>Math.hypot(a-CM,b-CM)*CS<r;for(let b=CM%s;b<CN-s;b+=s)for(let a=CM%s;a<CN-s;a+=s){const i=b*CN+a;if(D(a,b)&&D(a+s,b)&&D(a,b+s)&&D(a+s,b+s))id.push(i,i+s*CN,i+s,i+s,i+s*CN,i+s*CN+s)}return new Uint16Array(id)},a=mk(1),b=mk(2);capN=a.length;capN2=b.length;const all=new Uint16Array(capN+capN2);all.set(a);all.set(b,capN);capIdx=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,capIdx);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,all,gl.STATIC_DRAW)}
+function capSeen(c){const e=c.d*RAD/B.s,p=[0,B.t*e-B.r,B.s*e],r=(RIMD+3)/B.s,b=p[1]-C.py,d=p[2]-C.pz,a=-C.px,q=a*C.f[0]+b*C.f[1]+d*C.f[2],ey=C.py+B.r,E=Math.hypot(C.px,ey,C.pz);if(q<-r)return false;
+  if(Math.acos(clamp(c.d*(B.t*ey+B.s*C.pz)/E,-1,1))-RIMD/RAD>Math.acos(Math.min(1,B.r/E))+.2)return false;
+  const X=Math.abs(a*C.r[0]+d*C.r[2]),Y=Math.abs(a*C.u[0]+b*C.u[1]+d*C.u[2]),kx=CWp/2/C.F,ky=CHp/2/C.F;return X<q*kx+r*Math.sqrt(1+kx*kx)&&Y<q*ky+r*Math.sqrt(1+ky*ky)}
+function drawCaps(P){const L=(mCaps||[]).filter(capSeen);if(!L.length)return;const p=use(P);common(p);if(!capIdx)capIndex();gl.disable(gl.CULL_FACE);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,capIdx);const lo=cam.z<9,l=B.x/RAD,s=Math.sin(l),c=Math.cos(l);
+  for(const q of L){if(!q.b){q.b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,q.b);gl.bufferData(gl.ARRAY_BUFFER,q.v,gl.STATIC_DRAW)}gl.uniformMatrix3fv(p.u.uM,false,[-s,B.s*c,-B.t*c,0,q.d*B.t,q.d*B.s,c,B.s*s,-B.t*s]);
+    const at={aP:[q.b,3,5126,false,20,0,0]};if('aC'in p.a){at.aN=[q.b,4,5120,true,20,12,0];at.aC=[q.b,4,5121,true,20,16,0]}attrs(p,at);const n=lo?capN2:capN;gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_SHORT,lo?capN*2:0);calls++;tris+=n/3}
+  gl.enable(gl.CULL_FACE)}
 // where the other ball hangs on the screen: up and to the right of this one, moving off as you come closer
 function orbSpot(){const a=Math.min(CWp*.44,CHp*.33),r=clamp(a*(moonOn?.3:.24),20,moonOn?64:52),s=a+r+30,top=CHp/2-104-r,zr=cam.z/out();let x=Math.max(0,Math.min(CWp/2-r-20,s*.62)),y=Math.sqrt(s*s-x*x);if(y>top){y=Math.max(0,top);x=Math.min(CWp/2-r-16,Math.sqrt(Math.max(0,s*s-y*y)))}return[x*zr,y*zr,r*Math.sqrt(zr),a]}
 function orb(){
   let[x,y,r,a]=orbSpot(),al=C.sp;const toMoon=!moonOn;if(moonOn)al=sstep(3.4,1.7,cam.z/out());let earth=moonOn,fly=0;
   if(trip){const q=trip.q,e=q*q*(3-2*q);fly=e;x*=1-e;y*=1-e;r=mix(r,a,e*e*.6+e*.4);al=trip.done?trip.fade:1;earth=!trip.on}
   if(al<=.01)return;const p=use(P.orb),u=p.u,t=earth?-.12:.1,l=earth?mix(A.time()*.004,earthX/W,trip?1:0):.5;
-  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,earth?eTex:mTex);gl.uniform1i(u.uMap,0);
+  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,earth?eTex:bTex);gl.uniform1i(u.uMap,0);
   gl.uniform4f(u.uO,x/(CWp/2),y/(CHp/2),r/(CWp/2),r/(CHp/2));gl.uniform4f(u.uTurn,l,Math.cos(t),Math.sin(t),0);const L=[.62,.42,.66];gl.uniform3f(u.uL,L[0],L[1],L[2]);gl.uniform1f(u.uPx,r*canvas.width/CWp);gl.uniform1f(u.uA,al);gl.uniform1f(u.uAir,earth?1:0);
   attrs(p,{aQ:[quad,2,5126,false,0,0,0]});gl.drawArrays(gl.TRIANGLES,0,6);gl.enable(gl.DEPTH_TEST);gl.disable(gl.BLEND)}
 // ---------- the other planet, once somebody has found it ----------
@@ -1246,10 +1289,10 @@ function frameMoon(rdt,w,h){
   gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.depthMask(true);let p;
   if(Q.shadow){shadowTarget(Q.shadow);if(Q.shadow&&cam.z>3&&(frameNo%Q.skip===0||trip)){sunView();const near=all.filter(c=>{const q=chunkBall(c);return Math.hypot(q[0],q[2])<R+q[3]*.8&&q[1]>-B.r});
     gl.bindFramebuffer(gl.FRAMEBUFFER,shFb);gl.viewport(0,0,shSize,shSize);gl.clearColor(1,1,1,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);
-    p=use(P.landD);common(p);drawLand(p,near);p=use(P.propD);common(p);drawLists(p,lists);p=use(P.bodyD);common(p);drawBodies(p,false);gl.bindFramebuffer(gl.FRAMEBUFFER,null)}}else if(!shTex)shadowTarget(16);
+    p=use(P.landD);common(p);drawLand(p,near);drawCaps(P.capD);p=use(P.propD);common(p);drawLists(p,lists);p=use(P.bodyD);common(p);drawBodies(p,false);gl.bindFramebuffer(gl.FRAMEBUFFER,null)}}else if(!shTex)shadowTarget(16);
   gl.viewport(0,0,w,h);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.disable(gl.CULL_FACE);gl.depthMask(false);p=use(P.sky);gl.uniform3fv(p.u.uA,E.top);gl.uniform3fv(p.u.uBt,E.bot);space(p.u);attrs(p,{aQ:[quad,2,5126,false,0,0,0]});gl.drawArrays(gl.TRIANGLES,0,6);if(!trip)orb();
-  gl.depthMask(true);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);p=use(P.moon);common(p);gl.bindTexture(gl.TEXTURE_2D,mTex);drawLand(p,seenC);
-  p=use(P.prop);common(p);attrs(p,iset(mset(mSkirt.b),oneInst,0));inst(mSkirt.n,1);drawLists(p,lists);p=use(P.body);common(p);drawBodies(p,false);
+  gl.depthMask(true);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);p=use(P.moon);common(p);gl.bindTexture(gl.TEXTURE_2D,mTex);drawLand(p,seenC);drawCaps(P.cap);
+  p=use(P.prop);common(p);drawLists(p,lists);p=use(P.body);common(p);drawBodies(p,false);
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);p=use(P.prop);common(p);drawLists(p,ghosts);gl.depthMask(false);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.disable(gl.CULL_FACE);
   if(sprN){p=use(P.spr);common(p);gl.bindBuffer(gl.ARRAY_BUFFER,sprBuf);gl.bufferData(gl.ARRAY_BUFFER,spr.subarray(0,sprN*12),gl.DYNAMIC_DRAW);attrs(p,iset({aQ:[quad,2,5126,false,0,0,0]},sprBuf,0));inst(6,sprN)}
   if(trip)orb();gl.depthMask(true);gl.disable(gl.BLEND);
@@ -1348,7 +1391,7 @@ function tap(sx,sy){ // what is under a finger: {person} or {town} or null
 
 // phones drop the 3D context when the app sleeps: build it again when it comes back
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true});
-function reset(){enabled.fill(0);div.fill(0);shTex=null;for(const s of[lists,ghosts,bodies])for(const n in s)s[n].b=null;mChunks=null;mTex=eTex=null;mFresh=eFresh=true}
+function reset(){enabled.fill(0);div.fill(0);shTex=null;for(const s of[lists,ghosts,bodies])for(const n in s)s[n].b=null;mChunks=null;mTex=eTex=bTex=capIdx=null;for(const c of mCaps||[])c.b=null;mFresh=eFresh=true}
 canvas.addEventListener('webglcontextrestored',()=>{if(getGL()){reset();build();lost=false}});
 try{build();aim(0)}catch(e){if(globalThis.console)console.warn('3D view unavailable',e);return null}
 return {travel,hop(v){hopping=v;hop=0},look(L){if(L===SKIN)return;SKIN=L;PAL=L.pal;ePxT=-99},get moon(){return moonOn},get trip(){return !!trip},whole:()=>{CWp=A.CW;CHp=A.CH;return out()},frame,pick,pan,hold,heightAt,depthAt,project,tap,clampCam,setLevel,pace,Q,DEF_YAW,DEF_PITCH,MIN_PITCH,MAX_PITCH,all(){topoAll=true;C.first=true;seen.clear();routeT=0},aim,

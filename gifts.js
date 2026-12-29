@@ -3,8 +3,8 @@
 // borders.js moves the people who go; this file decides who goes where and what comes of it.
 'use strict';
 globalThis.PVGifts=function(G){
-const {W,H,S,borders:B}=G,rnd=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>v<a?a:v>b?b:v,pick=a=>a[(Math.random()*a.length)|0];
-const DAYS=12,GIFTS=['gold','sage','fete','hero'],land=B.land,far=(i,j)=>Math.hypot(i%W-j%W,((i/W)|0)-((j/W)|0));
+const {geo:{wx,wd,hyp,idx,we,ea,midX},W,H,S,borders:B}=G,rnd=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>v<a?a:v>b?b:v,pick=a=>a[(Math.random()*a.length)|0];
+const DAYS=12,GIFTS=['gold','sage','fete','hero'],land=B.land,far=(i,j)=>hyp(i%W-j%W,((i/W)|0)-((j/W)|0));
 const key=(a,b)=>a<b?a*64+b:b*64+a,other=(r,id)=>land(r.a===id?r.b:r.a),towns=L=>G.members(L).filter(t=>t.founded);
 const list=()=>Array.isArray(S.boons)?S.boons:(S.boons=[]),boon=id=>list().find(b=>b.land===id&&b.until>S.day)||null;
 const grown=p=>p.age>=14&&!p.dead&&!p.held,brave=p=>(p.traits||[]).includes('brave');
@@ -21,8 +21,8 @@ const wants=(L,r)=>r.st==='ally'?'help':r.st==='feud'?'raid':r.mood+nature(L)>=0
 const tiesOf=L=>(S.ties||[]).filter(r=>(r.a===L.id||r.b===L.id)&&land(r.a)&&land(r.b)&&B.shares(r));
 
 // ---------- giving ----------
-function townAt(x,y){let best=null,bd=1e9;for(const t of G.towns){if(!t.founded)continue;const d=Math.hypot(t.c%W+.5-x,((t.c/W)|0)+.5-y)-t.stage*3;if(d<bd){bd=d;best=t}}
-  if(best&&bd<11)return best;const o=G.own[clamp(y|0,0,H-1)*W+clamp(x|0,0,W-1)],L=o&&land(o);return L?towns(L).sort((a,b)=>Math.hypot(a.c%W-x,((a.c/W)|0)-y)-Math.hypot(b.c%W-x,((b.c/W)|0)-y))[0]||null:null}
+function townAt(x,y){let best=null,bd=1e9;for(const t of G.towns){if(!t.founded)continue;const d=hyp(t.c%W+.5-x,((t.c/W)|0)+.5-y)-t.stage*3;if(d<bd){bd=d;best=t}}
+  if(best&&bd<11)return best;const o=G.own[idx(Math.floor(wx(x)),clamp(y|0,0,H-1))],L=o&&land(o);return L?towns(L).sort((a,b)=>hyp(a.c%W-x,((a.c/W)|0)-y)-hyp(b.c%W-x,((b.c/W)|0)-y))[0]||null:null}
 function bestHero(t){let b=null,bv=-1;for(const p of G.people){if(p.town!==t||!grown(p)||p.hero||p.trip||p.age>p.life-12)continue;const v=(brave(p)?3:0)+((p.traits||[]).includes('strong')?1:0)+p.health/100+(p.age>18&&p.age<45?1:0);if(v>bv){bv=v;b=p}}return b}
 function give(t,k,part){ // what the place itself gets. part: 1 for the place you tapped, less for the rest of its country
   if(k==='gold'){t.food+=t.pop*8*part;t.wood+=70*part;t.stone+=60*part}
@@ -30,7 +30,7 @@ function give(t,k,part){ // what the place itself gets. part: 1 for the place yo
   else if(k==='fete'){for(const p of G.people)if(p.town===t){p.health=Math.min(100,p.health+35);p.energy=100;p.sick=0}G.grief(t)}
   return ''}
 function cast(k,x,y){
-  const t=townAt(x,y),i=clamp(y|0,0,H-1)*W+clamp(x|0,0,W-1);
+  const t=townAt(x,y),i=idx(Math.floor(wx(x)),clamp(y|0,0,H-1));
   if(!t){G.notify('Tap a village or a country to give it this',k,i);return}
   const tx=t.c%W+.5,ty=((t.c/W)|0)+.5,L=land(t.land);let what='',h=null;
   if(k==='hero'){h=bestHero(t);if(!h){G.notify('No one in '+t.name+' can be a hero right now','hero',t.c);return}
@@ -122,7 +122,7 @@ function fought(r,P,g,L,O,t){
   const T=towns(O),cap=t.id===O.cap&&T.length>1,last=T.length<2;let msg;
   if(!win){msg=t.name+' drove the raiders of '+L.name+' away';t.tb=Math.max(t.tb||0,48);const b=boon(L.id);if(b)b.until=Math.min(b.until,S.day+2);r.shift=clamp((r.shift||0)+(e?1:-1)*1.5,-7,7)}
   else{
-    let burnt=0;for(let k=0;k<60&&burnt<(t.stage?2:1);k++){const X=(sx+rnd(-5,5))|0,Y=(sy+rnd(-5,5))|0;if(X<0||Y<0||X>=W||Y>=H)continue;const i=Y*W+X;if(G.struct[i]===G.K.S_HOUSE&&G.raze(i,'Raiders from '+L.name+' burned a house'))burnt++}
+    let burnt=0;for(let k=0;k<60&&burnt<(t.stage?2:1);k++){const X=Math.floor(sx+rnd(-5,5)),Y=(sy+rnd(-5,5))|0;if(Y<0||Y>=H)continue;const i=idx(X,Y);if(G.struct[i]===G.K.S_HOUSE&&G.raze(i,'Raiders from '+L.name+' burned a house'))burnt++}
     if(!cap&&(!last||S.lands.length>2)&&G.members(L).length<14){t.land=L.id;G.dirty();t.planNow=true;G.log(t,'Taken by '+L.name);msg=L.name+' took '+t.name+' from '+O.name;if(last)msg+=', and '+O.name+' is no more'}
     else{const home=A[0]&&A[0].town||towns(L)[0];const n=[];for(const k of['food','wood','stone']){const v=Math.floor(t[k]*.4);if(v>5){t[k]-=v;home[k]+=v;n.push(v+' '+k)}}msg='Raiders from '+L.name+' beat '+t.name+(n.length?' and carried off '+n.join(', '):'')}
     r.shift=clamp((r.shift||0)+(e?-1:1)*4,-7,7);G.dirty()}

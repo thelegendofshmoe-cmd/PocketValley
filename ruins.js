@@ -3,14 +3,14 @@
 // A ruined building belongs to -1 minus the number of its ruin, so nothing treats it as part of a living village.
 'use strict';
 globalThis.PVRuins=function(G){
-const {W,H,S,K:{G:GR,WA,FO,MO,FA,RU,SA,S_HOUSE,S_WELL,S_GRAN,S_DOCK,S_WALL,S_TEMPLE,S_MARKET,S_HALL,S_PART}}=G,N=W*H,MOST=40;
-const rnd=(a,b)=>a+Math.random()*(b-a),luck=p=>Math.random()<p,cheb=(a,b)=>Math.max(Math.abs(a%W-b%W),Math.abs(((a/W)|0)-((b/W)|0)));
+const {geo:{wx,wd,hyp,idx,we,ea,midX},W,H,S,K:{G:GR,WA,FO,MO,FA,RU,SA,S_HOUSE,S_WELL,S_GRAN,S_DOCK,S_WALL,S_TEMPLE,S_MARKET,S_HALL,S_PART}}=G,N=W*H,MOST=40;
+const rnd=(a,b)=>a+Math.random()*(b-a),luck=p=>Math.random()<p,cheb=(a,b)=>Math.max(Math.abs(wd(a%W-b%W)),Math.abs(((a/W)|0)-((b/W)|0)));
 const hash=n=>{const s=Math.sin(n*91.7+13.1)*43758.5453;return s-Math.floor(s)};
 const list=()=>Array.isArray(S.ruins)?S.ruins:(S.ruins=[]),by=new Map();
 const index=()=>{by.clear();for(const r of list())by.set(-1-r.id,r)};
 const solid=s=>s===S_HOUSE||s===S_GRAN||s===S_TEMPLE||s===S_MARKET||s===S_HALL,big=s=>s===S_MARKET||s===S_HALL;
 const alive=r=>r.back?G.townById(r.back):null,title=r=>r.name?'Ruins of '+r.name:'Old ruins';
-function box(c,r,f){const x0=c%W,y0=(c/W)|0;for(let y=Math.max(0,y0-r);y<=Math.min(H-1,y0+r);y++)for(let x=Math.max(0,x0-r);x<=Math.min(W-1,x0+r);x++)f(y*W+x)}
+function box(c,r,f){const x0=c%W,y0=(c/W)|0;for(let y=Math.max(0,y0-r);y<=Math.min(H-1,y0+r);y++)for(let x=x0-r;x<=x0+r;x++)f(idx(x,y))}
 
 // how far gone a building is: 0 lived in, 1 dark and empty, 2 broken open, 3 low walls under moss
 const of=i=>{const o=G.structTown[i];return o<-1?by.get(o)||null:null};
@@ -30,7 +30,7 @@ function drop(r,clear){for(let i=0;i<N;i++)if(G.structTown[i]===-1-r.id){if(clea
   S.ruins=list().filter(q=>q!==r);index()}
 // one building disappears, and a tree may take its place
 function gone(i,tree){
-  const s=G.struct[i];for(const j of big(s)?[i,i+1,i+W,i+W+1]:[i]){if(j!==i&&G.struct[j]!==S_PART)continue;G.struct[j]=0;G.structTown[j]=-1;G.houseLvl[j]=0;if(tree)sprout(j);else touch(j)}G.moved()}
+  const s=G.struct[i];for(const j of big(s)?[i,ea(i),i+W,ea(i)+W]:[i]){if(j!==i&&G.struct[j]!==S_PART)continue;G.struct[j]=0;G.structTown[j]=-1;G.houseLvl[j]=0;if(tree)sprout(j);else touch(j)}G.moved()}
 function touch(i){G.markTile(i);G.redrawAround(i);G.changed(i)}
 function sprout(i){const t=G.ter[i];if(t!==GR&&t!==RU&&t!==SA||G.bush[i])return touch(i);G.ter[i]=FO;G.woodA[i]=.1;G.trailSt[i]=0;touch(i)}
 
@@ -79,17 +79,17 @@ function load(){
   index();const st=G.struct,ow=G.structTown,L=[];for(let i=0;i<N;i++){if(ow[i]<-1&&!by.has(ow[i]))ow[i]=-1;if(ow[i]===-1&&st[i]&&st[i]!==S_DOCK&&st[i]!==S_PART&&st[i]!==2)L.push(i)}
   const left=new Set(L);for(const s of L){if(!left.delete(s))continue;const g=[s];for(let k=0;k<g.length;k++)for(const j of left)if(cheb(g[k],j)<5){left.delete(j);g.push(j)}
     const n=g.filter(i=>solid(st[i])).length;if(n<3||list().length>=MOST)continue;
-    const mx=g.reduce((a,i)=>a+i%W,0)/g.length,my=g.reduce((a,i)=>a+((i/W)|0),0)/g.length,m=Math.round(my)*W+Math.round(mx);let c=-1,cd=1e9;
-    box(m,8,i=>{const d=Math.hypot(i%W-mx,((i/W)|0)-my);if(d<cd&&!st[i]&&G.pass(i)&&G.ter[i]!==WA){cd=d;c=i}});if(c<0)continue;
+    const mx=midX(g.map(i=>i%W)),my=g.reduce((a,i)=>a+((i/W)|0),0)/g.length,m=idx(Math.round(mx),Math.round(my));let c=-1,cd=1e9;
+    box(m,8,i=>{const d=hyp(i%W-mx,((i/W)|0)-my);if(d<cd&&!st[i]&&G.pass(i)&&G.ter[i]!==WA){cd=d;c=i}});if(c<0)continue;
     const r={id:S.nextTown=Math.max(S.nextTown||1,...G.towns.map(t=>t.id+1)),name:'',c,born:0,day:S.day-12,pk:0,n,back:0,told:1};S.nextTown++;list().push(r);
-    for(const i of g){ow[i]=-1-r.id;if(big(st[i]))for(const j of[i+1,i+W,i+W+1])if(st[j]===S_PART)ow[j]=-1-r.id}
+    for(const i of g){ow[i]=-1-r.id;if(big(st[i]))for(const j of[ea(i),i+W,ea(i)+W])if(st[j]===S_PART)ow[j]=-1-r.id}
     box(c,10,i=>{if(ow[i]===-1&&G.ter[i]===FA&&!st[i])ow[i]=-1-r.id})}
   index()}
 
 // ---------- what you see of it ----------
 const shown=()=>list().filter(r=>!alive(r));
 const text=r=>title(r)+'. '+(r.name?'Empty since day '+(r.day+1)+(r.pk>1?', once home to '+r.pk+' people':''):'Nobody remembers who lived here');
-const near=(x,y)=>{const i=(y|0)*W+(x|0),r=i>=0&&i<N?of(i):null;if(r&&!alive(r))return r;return shown().find(r=>Math.hypot(r.c%W+.5-x,((r.c/W)|0)+.5-y)<2)||null};
+const near=(x,y)=>{const i=idx(Math.floor(wx(x)),y|0),r=i>=0&&i<N?of(i):null;if(r&&!alive(r))return r;return shown().find(r=>hyp(r.c%W+.5-x,((r.c/W)|0)+.5-y)<2)||null};
 function html(esc){const L=shown().sort((a,b)=>b.day-a.day);if(!L.length)return'';
   return '<h4>Ruins</h4>'+L.slice(0,12).map(r=>`<button class="place" data-go="${r.c}"><span class="dot" style="background:#7d8a6a"></span><b>${esc(r.name||'Old ruins')}</b><span>${r.name?'Empty since day '+(r.day+1):'Long forgotten'}</span></button>`).join('')}
 return{day,fall,look,of,site,at,named,settle,load,index,html,text,title,near,shown,get list(){return list()}}};

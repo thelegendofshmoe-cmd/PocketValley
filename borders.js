@@ -2,11 +2,11 @@
 // Each pair of neighbors has a tie with a mood from -100 to 100. Nobody dies in an ordinary quarrel. gifts.js adds help and invasions after a gift from the player. game.js calls day(), tick() and march(); both views draw posts() and spots().
 'use strict';
 globalThis.PVBorders=function(G){
-const {W,H,S}=G,N=W*H,{WA,FO,HI,MO,FA,RU}=G.K;
+const {geo:{wx,wd,hyp,idx,we,ea,midX},W,H,S}=G,N=W*H,{WA,FO,HI,MO,FA,RU}=G.K;
 const rnd=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>v<a?a:v>b?b:v,pick=a=>a[(Math.random()*a.length)|0];
 const land=id=>(S.lands||[]).find(L=>L.id===id),key=(a,b)=>a<b?a*64+b:b*64+a,tk=r=>key(r.a,r.b);
 const ties=()=>S.ties||(S.ties=[]),tie=(a,b)=>ties().find(r=>tk(r)===key(a,b))||null,byKey=k=>ties().find(r=>tk(r)===k)||null;
-const tx=i=>i%W+.5,ty=i=>((i/W)|0)+.5,far=(i,j)=>Math.hypot(i%W-j%W,((i/W)|0)-((j/W)|0));
+const tx=i=>i%W+.5,ty=i=>((i/W)|0)+.5,far=(i,j)=>hyp(i%W-j%W,((i/W)|0)-((j/W)|0));
 const both=r=>[land(r.a),land(r.b)],names=r=>{const[a,b]=both(r);return a.name+' and '+b.name};
 const nearest=(L,i)=>{let b=null,bd=1e9;for(const t of G.members(L)){if(!t.founded)continue;const d=far(t.c,i);if(d<bd){bd=d;b=t}}return b};
 
@@ -15,7 +15,7 @@ let touch=new Map(),seenVer=-1,postList=[];
 function scan(){
   if(seenVer===G.ownVer)return touch;seenVer=G.ownVer;touch=new Map();const own=G.own;
   if((S.lands||[]).length>1)for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,o=own[i];if(!o)continue;
-    for(const[dx,dy]of[[1,0],[0,1]])for(let k=1;k<4;k++){const X=x+dx*k,Y=y+dy*k;if(X>=W||Y>=H)break;const j=Y*W+X,p=own[j];if(!p)continue;if(p!==o){const q=key(o,p);let t=touch.get(q);if(!t)touch.set(q,t={at:[]});t.at.push(o<p?[i,j]:[j,i])}break}}
+    for(const[dx,dy]of[[1,0],[0,1]])for(let k=1;k<4;k++){const X=x+dx*k,Y=y+dy*k;if(Y>=H)break;const j=idx(X,Y),p=own[j];if(!p)continue;if(p!==o){const q=key(o,p);let t=touch.get(q);if(!t)touch.set(q,t={at:[]});t.at.push(o<p?[i,j]:[j,i])}break}}
   // a pair of flags every few steps along the line
   postList=[];for(const[k,t]of touch){const mine=[];for(const[i,j]of t.at){if(mine.some(q=>far(q,i)<6))continue;const ok=n=>G.pass(n)&&G.ter[n]!==WA&&!G.struct[n]&&!G.road[n]&&!G.plan[n];if(!ok(i)&&!ok(j))continue;mine.push(i);if(ok(i))postList.push({i,k,l:own[i]});if(ok(j))postList.push({i:j,k,l:own[j]})}}
   return touch}
@@ -28,7 +28,7 @@ function findSpot(r){
   c.sort((p,q)=>p[0]-q[0]);const tried=[];
   for(const[,s,a,b]of c){if(tried.some(q=>far(q,s)<5))continue;tried.push(s);if(tried.length>4)break;const w1=G.way(a.c,s,G.has(a,'boats')),w2=w1&&G.way(b.c,s,G.has(b,'boats'));if(w1&&w2&&w1.length<200&&w2.length<200)return s}
   return -1}
-function ground(i){let f=0,h=0,w=0,m=0,x0=i%W,y0=(i/W)|0;for(let y=-4;y<=4;y++)for(let x=-4;x<=4;x++){const X=x0+x,Y=y0+y;if(X<0||Y<0||X>=W||Y>=H)continue;const k=G.ter[Y*W+X];if(k===FO)f++;else if(k===HI)h++;else if(k===WA)w++;else if(k===MO)m++}
+function ground(i){let f=0,h=0,w=0,m=0,x0=i%W,y0=(i/W)|0;for(let y=-4;y<=4;y++)for(let x=-4;x<=4;x++){const X=x0+x,Y=y0+y;if(Y<0||Y>=H)continue;const k=G.ter[idx(X,Y)];if(k===FO)f++;else if(k===HI)h++;else if(k===WA)w++;else if(k===MO)m++}
   const b=Math.max(f,h,w,m);return b<9?'meadows':b===f?'woods':b===w?'shore':b===h?'hills':'mountain pass'}
 function claim(r){const t=scan().get(tk(r)),i=r.spot>=0?r.spot:t?t.at[(t.at.length/2)|0][0]:-1,q=i>=0?[nearest(land(r.a),i),nearest(land(r.b),i)].filter(Boolean).sort((a,b)=>far(a.c,i)-far(b.c,i))[0]:null;return 'the '+(i>=0?ground(i):'land')+(q?' near '+q.name:'')}
 
@@ -36,19 +36,19 @@ function claim(r){const t=scan().get(tk(r)),i=r.spot>=0?r.spot:t?t.at[(t.at.leng
 const NEED={meet:2,fest:7,stand:6,aid:6,raid:14},LAST={meet:3,fest:9,stand:6,aid:4,raid:8},AWAY=g=>g.k==='aid'||g.k==='raid';
 function tilesAt(s,dx,dy,k,R=4.3){ // the ground around the spot: each side gets its own half, closest first
   const q=[s],see=new Set(q),A=[],B=[];
-  for(let n=0;n<q.length&&q.length<(R>5?130:90);n++){const i=q[n],x=i%W,y=(i/W)|0;for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const X=x+a,Y=y+b;if(X<0||Y<0||X>=W||Y>=H||Math.hypot(X+.5-tx(s),Y+.5-ty(s))>R)continue;const j=Y*W+X;if(see.has(j)||!G.pass(j)||G.ter[j]===WA||G.struct[j])continue;see.add(j);q.push(j)}}
-  for(const i of q){const vx=tx(i)-tx(s),vy=ty(i)-ty(s),d=vx*dx+vy*dy,e=Math.abs(vx*dy-vy*dx);if(i===s)continue;const v=k==='stand'||k==='raid'?Math.abs(Math.abs(d)-1.25)*2+e:Math.abs(Math.hypot(vx,vy)-(k==='fest'?2.3:1.2))+Math.random()*.4;(d<0?A:B).push([v,i])}
+  for(let n=0;n<q.length&&q.length<(R>5?130:90);n++){const i=q[n],x=i%W,y=(i/W)|0;for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const X=x+a,Y=y+b;if(Y<0||Y>=H||hyp(X+.5-tx(s),Y+.5-ty(s))>R)continue;const j=idx(X,Y);if(see.has(j)||!G.pass(j)||G.ter[j]===WA||G.struct[j])continue;see.add(j);q.push(j)}}
+  for(const i of q){const vx=wd(tx(i)-tx(s)),vy=ty(i)-ty(s),d=vx*dx+vy*dy,e=Math.abs(vx*dy-vy*dx);if(i===s)continue;const v=k==='stand'||k==='raid'?Math.abs(Math.abs(d)-1.25)*2+e:Math.abs(Math.hypot(vx,vy)-(k==='fest'?2.3:1.2))+Math.random()*.4;(d<0?A:B).push([v,i])}
   const o=a=>a.sort((p,q)=>p[0]-q[0]).map(p=>p[1]);return[o(A),o(B)]}
 function crew(L,s,n,part=.2,fit,only){ // who goes: grown, well and not busy hauling, from the nearest places. fit: heroes and the brave first
   const out=[],all=fit?G.people.filter(p=>p.town&&p.town.land===L.id).sort((a,b)=>rank(b)-rank(a)):G.people;for(const t of G.members(L).filter(t=>t.founded&&(only?t===only:t.pop>=5&&far(t.c,s)<90)).sort((a,b)=>far(a.c,s)-far(b.c,s)).slice(0,3)){
-    let left=Math.max(1,Math.floor(t.pop*part));for(const p of all){if(out.length>=n||left<=0)break;if(p.town!==t||p.trip||p.held||p.carry||p.dead||p.sick>0||p.age<14||p.age>p.life-4||p.health<60||Math.hypot(p.x-tx(t.c),p.y-ty(t.c))>16)continue;out.push(p);left--}}
+    let left=Math.max(1,Math.floor(t.pop*part));for(const p of all){if(out.length>=n||left<=0)break;if(p.town!==t||p.trip||p.held||p.carry||p.dead||p.sick>0||p.age<14||p.age>p.life-4||p.health<60||hyp(p.x-tx(t.c),p.y-ty(t.c))>16)continue;out.push(p);left--}}
   return out}
 const rank=p=>(p.hero?9:0)+((p.traits||[]).includes('brave')?1:0);
 function gather(r,k,why){
   if(r.g)return false;const s=findSpot(r);if(s<0)return false;const[A,B]=both(r),a=nearest(A,s),b=nearest(B,s);
   const n=NEED[k];if(!send(r,k,s,[crew(A,s,n),crew(B,s,n)],[a,b],{why:why||''}))return false;r.spot=s;return true}
 function send(r,k,s,P,[a,b],o){ // two groups set out for one spot. a and b: a place on each side, to know who stands where
-  if(r.g)return false;let dx=tx(b.c)-tx(a.c),dy=ty(b.c)-ty(a.c);const d=Math.hypot(dx,dy)||1;dx/=d;dy/=d;const T=tilesAt(s,dx,dy,k);
+  if(r.g)return false;let dx=wd(tx(b.c)-tx(a.c)),dy=ty(b.c)-ty(a.c);const d=Math.hypot(dx,dy)||1;dx/=d;dy/=d;const T=tilesAt(s,dx,dy,k);
   if(!T[0].length||!T[1].length||!P[0].length||!P[1].length)return false;
   const id=S.nextId++;r.g={id,k,s,t:0,on:0,dx,dy,n:[P[0].length,P[1].length],...o};
   P.forEach((c,e)=>c.forEach((p,m)=>{G.endTask(p);p.inHouse=false;p.scared=0;p.trip=G.asTrip({from:p.town.id,to:(e?a:b).id,k,tie:tk(r),g:id,x:T[e][m%T[e].length],s:e,n:m,re:m*.12})}));
@@ -100,8 +100,8 @@ function push(r,P){
 // the strips won and lost, laid over the land each settlement holds. Nobody loses the ground right around a home
 function tug(){const own=G.own;for(const r of ties()){const v=Math.abs(r.shift||0);if(v<1||!(r.spot>=0))continue;const win=r.shift>0?r.a:r.b,lose=win===r.a?r.b:r.a,R=16,sx=r.spot%W,sy=(r.spot/W)|0;let q=[];const T=G.towns.filter(t=>t.land===lose&&far(t.c,r.spot)<R+5),see=new Set();
     const free=i=>{const d=far(i,r.spot);return d<R&&own[i]===lose&&!see.has(i)&&!T.some(t=>far(t.c,i)<3+t.stage*2)};
-    const step=(from,k)=>{const out=[];for(const i of from){const x=i%W,y=(i/W)|0;for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]])for(let n=1;n<=(k?1:3);n++){const X=x+a*n,Y=y+b*n;if(X<0||Y<0||X>=W||Y>=H)break;const j=Y*W+X;if(!k&&!own[j])continue;if(free(j)&&k<v*(1-(far(j,r.spot)/R)**2)){see.add(j);out.push(j)}break}}return out};
-    for(let y=Math.max(0,sy-R);y<=Math.min(H-1,sy+R);y++)for(let x=Math.max(0,sx-R);x<=Math.min(W-1,sx+R);x++)if(own[y*W+x]===win)q.push(y*W+x);
+    const step=(from,k)=>{const out=[];for(const i of from){const x=i%W,y=(i/W)|0;for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]])for(let n=1;n<=(k?1:3);n++){const X=x+a*n,Y=y+b*n;if(Y<0||Y>=H)break;const j=idx(X,Y);if(!k&&!own[j])continue;if(free(j)&&k<v*(1-(far(j,r.spot)/R)**2)){see.add(j);out.push(j)}break}}return out};
+    for(let y=Math.max(0,sy-R);y<=Math.min(H-1,sy+R);y++)for(let x=sx-R;x<=sx+R;x++)if(own[idx(x,y)]===win)q.push(idx(x,y));
     for(let k=0;k<8&&q.length;k++)q=step(q,k);for(const i of see)own[i]=win}}
 // two allies become one country, ruled from the bigger one's capital
 function union(r){

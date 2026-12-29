@@ -1,8 +1,8 @@
 // The plague that stays, and the nuke that ends a world. game.js calls hour() once a village hour and tick() in real seconds; view3d.js draws both in 3D.
 'use strict';
 globalThis.PVDoom=function(G){
-const {W,H,S}=G,N=W*H,{G:GR,FO,HI,MO,WA,SA,RU,FA,TU,BR,S_CENTER}=G.K;
-const rnd=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>v<a?a:v>b?b:v,many=(n,a,b)=>n+' '+(n===1?a:b),far=(x,y,X,Y)=>Math.hypot(x-X,y-Y);
+const {geo:{wx,wd,hyp,idx,we,ea,midX},W,H,S}=G,N=W*H,{G:GR,FO,HI,MO,WA,SA,RU,FA,TU,BR,S_CENTER}=G.K;
+const rnd=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>v<a?a:v>b?b:v,many=(n,a,b)=>n+' '+(n===1?a:b),far=(x,y,X,Y)=>hyp(x-X,y-Y);
 const now=()=>S.day*24+S.time,cx=t=>t.c%W+.5,cy=t=>((t.c/W)|0)+.5;
 
 // ---------- plague ----------
@@ -43,8 +43,8 @@ function townHtml(t){let n=0;for(const p of G.people)if(p.town===t&&p.pl)n++;ret
 // ---------- the nuke ----------
 let b=null,rings=null;const FALL=2.6,LAST=17;
 function launch(x,y,then){
-  if(b)return false;x=clamp(x,1,W-1);y=clamp(y,1,H-1);rings=[];let most=0;
-  for(let i=0;i<N;i++){const d=Math.hypot(i%W+.5-x,((i/W)|0)+.5-y)|0;(rings[d]||(rings[d]=[])).push(i);if(d>most)most=d}
+  if(b)return false;x=wx(x);y=clamp(y,1,H-1);rings=[];let most=0;
+  for(let i=0;i<N;i++){const d=hyp(i%W+.5-x,((i/W)|0)+.5-y)|0;(rings[d]||(rings[d]=[])).push(i);if(d>most)most=d}
   b={k:'nuke',id:1,x,y,h:30,t:0,r:0,T:LAST,most,done:-1,then:then||'',people:G.people.length,places:G.towns.filter(t=>t.founded).length,day:S.day+1,before:G.keep()};
   G.quiet(true);G.start(b);return true}
 const speed=e=>e<.5?14:14+Math.min(46,(e-.5)*26);

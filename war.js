@@ -2,8 +2,8 @@
 // People fall, places change hands, houses are left broken, and it takes both sides weeks to get over it. borders.js decides who quarrels; this file starts, runs and ends the wars.
 'use strict';
 globalThis.PVWar=function(G){
-const {W,H,S,borders:B}=G,rnd=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>v<a?a:v>b?b:v,pick=a=>a[(Math.random()*a.length)|0],luck=p=>Math.random()<p;
-const {S_HOUSE,S_GRAN,S_WALL,S_TEMPLE,S_MARKET,WA,FA}=G.K,land=B.land,far=(i,j)=>Math.hypot(i%W-j%W,((i/W)|0)-((j/W)|0)),tx=i=>i%W+.5,ty=i=>((i/W)|0)+.5;
+const {geo:{wx,wd,hyp,idx,we,ea,midX},W,H,S,borders:B}=G,rnd=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>v<a?a:v>b?b:v,pick=a=>a[(Math.random()*a.length)|0],luck=p=>Math.random()<p;
+const {S_HOUSE,S_GRAN,S_WALL,S_TEMPLE,S_MARKET,WA,FA}=G.K,land=B.land,far=(i,j)=>hyp(i%W-j%W,((i/W)|0)-((j/W)|0)),tx=i=>i%W+.5,ty=i=>((i/W)|0)+.5;
 const list=()=>Array.isArray(S.wars)?S.wars:(S.wars=[]),names=a=>{const n=a.map(id=>land(id)).filter(Boolean).map(L=>L.name);return n.length<2?n.join(''):n.slice(0,-1).join(', ')+' and '+n[n.length-1]};
 const REST=20,ARMY=26,LAST=9,SCAR=26;
 const side=(w,id)=>w.s[0].includes(id)?0:w.s[1].includes(id)?1:-1,of=id=>list().find(w=>side(w,id)>=0)||null;
@@ -27,7 +27,7 @@ function start(r,yours){
   for(const id of[...w.s[0],...w.s[1]])for(const t of places(id))G.log(t,'The country is at war');return true}
 
 // ---------- an army ----------
-function slots(s,a,b,n){let dx=tx(b)-tx(a),dy=ty(b)-ty(a);const d=Math.hypot(dx,dy)||1;dx/=d;dy/=d;return[dx,dy,B.tilesAt(s,dx,dy,'raid',5.6)]}
+function slots(s,a,b,n){let dx=wd(tx(b)-tx(a)),dy=ty(b)-ty(a);const d=Math.hypot(dx,dy)||1;dx/=d;dy/=d;return[dx,dy,B.tilesAt(s,dx,dy,'raid',5.6)]}
 function call(p,o){G.endTask(p);p.inHouse=false;p.scared=0;p.trip=G.asTrip({k:'war',from:p.town.id,re:(o.n||0)*.1,...o})}
 // the way to a place, and open ground just outside it
 function road(home,t){
@@ -42,7 +42,7 @@ function raise(w){ // one side gathers its people and picks the next place to ma
     goals.sort((a,b)=>a[0]-b[0]);
     for(const[,t,h]of goals.slice(0,3)){const s=road(h,t);if(s<0)continue;const L=land(id),P=B.crew(L,h.c,ARMY-6,.42,true);for(const o of w.s[e])if(o!==id&&land(o))P.push(...B.crew(land(o),h.c,6,.25,true));
       if(P.length<4)continue;const[dx,dy,T]=slots(s,h.c,t.c);if(!T[0].length||!T[1].length)continue;
-      const near=[];for(let r=2;r<7&&near.length<P.length;r++)for(let y=-r;y<=r;y++)for(let x=-r;x<=r;x++){if(Math.max(Math.abs(x),Math.abs(y))!==r)continue;const X=h.c%W+x,Y=((h.c/W)|0)+y;if(X<0||Y<0||X>=W||Y>=H)continue;const i=Y*W+X;if(G.pass(i)&&G.ter[i]!==WA&&!G.struct[i]&&G.ter[i]!==FA)near.push(i)}
+      const near=[];for(let r=2;r<7&&near.length<P.length;r++)for(let y=-r;y<=r;y++)for(let x=-r;x<=r;x++){if(Math.max(Math.abs(x),Math.abs(y))!==r)continue;const X=h.c%W+x,Y=((h.c/W)|0)+y;if(Y<0||Y>=H)continue;const i=idx(X,Y);if(G.pass(i)&&G.ter[i]!==WA&&!G.struct[i]&&G.ter[i]!==FA)near.push(i)}
       if(!near.length)near.push(h.c);
       w.A={id:S.nextId++,e,L:id,h:h.id,t:t.id,s,dx,dy,st:'muster',c:0,n:[P.length,0],lost:[0,0],q:0};P.forEach((p,n)=>call(p,{to:t.id,g:w.A.id,x:near[n%near.length],s:0,n}));
       G.notify(L.name+' is gathering an army at '+h.name,'spear',h.c);return true}}
@@ -96,11 +96,11 @@ function settle(w,A,t,win){ // who holds the place when the dust is gone
   for(const r of S.ties||[]){const o=r.a===L.id?r.b:r.b===L.id?r.a:0;if(o&&side(w,o)<0)r.mood=clamp(r.mood-5,-100,100)}
   over(w)}
 function wreck(t,s,n){ // houses broken in the fighting. A few are gone for good, the rest wait for repairs
-  const c=[];for(let y=-15;y<=15;y++)for(let x=-15;x<=15;x++){const X=t.c%W+x,Y=((t.c/W)|0)+y;if(X<0||Y<0||X>=W||Y>=H)continue;const i=Y*W+X,k=G.struct[i];if(G.structTown[i]===t.id&&(k===S_HOUSE||k===S_GRAN||k===S_WALL||k===S_TEMPLE||k===S_MARKET)&&!dm.has(i))c.push([far(i,s)*(k===S_WALL?.8:1)+rnd(0,7),i,k])}
+  const c=[];for(let y=-15;y<=15;y++)for(let x=-15;x<=15;x++){const X=t.c%W+x,Y=((t.c/W)|0)+y;if(Y<0||Y>=H)continue;const i=idx(X,Y),k=G.struct[i];if(G.structTown[i]===t.id&&(k===S_HOUSE||k===S_GRAN||k===S_WALL||k===S_TEMPLE||k===S_MARKET)&&!dm.has(i))c.push([far(i,s)*(k===S_WALL?.8:1)+rnd(0,7),i,k])}
   c.sort((a,b)=>a[0]-b[0]);let k=0,gone=0,walls=0;for(const[,i,s2]of c){if(k>=n)break;if(s2===S_WALL){if(walls++>=n)continue}else k++;if(s2===S_HOUSE&&n>3&&gone<1+t.stage&&luck(.25)){G.raze(i,'');gone++;continue}hurt(i)}
   redo()}
 function hurt(i,more=0){const D=dmg();D.push([i,S.day+more]);if(more)dm.set(i,S.day+more);while(D.length>600){const[j]=D.shift();G.markTile(j);dm.delete(j)}G.markTile(i)}
-function trample(t,s,k){for(let y=-9;y<=9;y++)for(let x=-9;x<=9;x++){const X=s%W+x,Y=((s/W)|0)+y;if(X<0||Y<0||X>=W||Y>=H)continue;const i=Y*W+X;if(G.ter[i]===FA&&G.structTown[i]===t.id&&luck(k)){G.crop[i]=0;G.cropSt[i]=0;G.markTile(i)}}}
+function trample(t,s,k){for(let y=-9;y<=9;y++)for(let x=-9;x<=9;x++){const X=s%W+x,Y=((s/W)|0)+y;if(Y<0||Y>=H)continue;const i=idx(X,Y);if(G.ter[i]===FA&&G.structTown[i]===t.id&&luck(k)){G.crop[i]=0;G.cropSt[i]=0;G.markTile(i)}}}
 const bit=(...a)=>B.bit(...a);
 function sparks(A){const now=performance.now();if(now-spark<85)return;spark=now;const s=A.s,w=()=>rnd(-4,4),j=rnd(-.8,.8),k=w(),x=tx(s)+A.dx*j-A.dy*k,y=ty(s)+A.dy*j+A.dx*k;
   for(let n=0;n<4;n++)bit(x,y,.3+Math.random()*.4,n<2?'#ffe27a':'#c9b48c',{vx:rnd(-1.5,1.5),vy:rnd(-1.5,0),vh:rnd(.3,1.8),vz:rnd(-1.5,1.5),life:.6,max:.6,r:rnd(.05,.16),g:n<2?1:0,soft:n<2?0:1});

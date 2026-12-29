@@ -19,10 +19,10 @@ async function readCode(text){
     return d&&d.v&&d.S&&d.arr&&Array.isArray(d.towns)&&Array.isArray(d.people)&&Array.isArray(d.animals)?d:null}catch(_){return null}
 }
 // If the pasted world won't open, the world that was open goes back exactly as it was.
-function openWorld(d){
+async function openWorld(d){
   const before=G.started()?JSON.stringify(G.serialize()):null;let ok=false;
-  try{ok=G.deserialize(d)}catch(_){}
-  if(!ok){if(before)G.deserialize(JSON.parse(before));return false}
+  try{await G.prepare(d);ok=G.deserialize(d)}catch(_){}
+  if(!ok){if(before){const b=JSON.parse(before);await G.prepare(b);G.deserialize(b)}return false}
   G.opened();return true;
 }
 
@@ -38,7 +38,7 @@ function draw(el){
   const FAIL='That world could not be opened here.'+(APP?' The app may need an update first.':'')+(G.started()?' Yours is unchanged.':'');
   const got=async t=>{const d=await readCode(t);
     if(!d)return show({box:'',text:t?'That isn\'t a whole world code. Copy your world again, then paste it here.':'Paste your world below.'});
-    if(!G.hasWorld())return openWorld(d)?void(state=null):show({box:'',text:FAIL});
+    if(!G.hasWorld())return await openWorld(d)?void(state=null):show({box:'',text:FAIL});
     show({world:d,text:`Found day ${(d.S.day|0)+1} with ${d.people.length} people. Opening it replaces the world you have here.`})};
   const act={
     async copy(){const code=await worldCode();let ok=false;
@@ -46,7 +46,7 @@ function draw(el){
       if(ok)return show({text:APP?'Your world is copied. On the web version, open World and tap Bring a world here.':'Your world is copied. Now open the Pocket Valley app and tap Bring a world here.'});
       show({box:code,ro:true,text:'Select all of this and copy it, then paste it in the other Pocket Valley.'});const x=el.querySelector('#mvBox');x.focus();x.select()},
     bring:()=>APP?got(APP.paste()):show({box:'',text:'Paste your world below.'}),
-    go(){const d=state.world;if(openWorld(d))state=null;else show({box:'',text:FAIL})},
+    async go(){const d=state.world;if(await openWorld(d))state=null;else show({box:'',text:FAIL})},
     no:()=>show(null)};
   for(const b of el.querySelectorAll('[data-mv]'))b.onclick=()=>act[b.dataset.mv]();
   if(m.text&&el.lastElementChild.scrollIntoView)el.lastElementChild.scrollIntoView({block:'nearest'}); // on a small screen the answer can land below the edge
